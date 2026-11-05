@@ -74,3 +74,15 @@ public interface IFogRepellerSpan
     /// <summary>World height of its top.</summary>
     float RepelTopY { get; }
 }
+
+/// <summary>
+/// A repeller with a rim the fog has to be under to be held back — a river run's chain, whose
+/// points sit on the run's rim top. In place of the Fog Map's height window: it counts while the
+/// fog plane over it is below its rim top, and the fog passes straight over it once it rises
+/// above.
+/// </summary>
+public interface IFogRepellerRim
+{
+    /// <summary>World height of the rim top, the highest point of the river there.</summary>
+    float RimTopY { get; }
+}

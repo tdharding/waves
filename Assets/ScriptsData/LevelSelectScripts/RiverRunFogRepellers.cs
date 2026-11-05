@@ -16,9 +16,9 @@ using UnityEngine.Splines;
 /// MULTIPLIES its obstacles rather than taking the nearest, precisely so overlapping ones clear
 /// their shared ground completely, which is this case exactly.
 ///
-/// HEIGHT DOES NOT COME INTO IT. The fog is a flat field and a repeller has no Y — IFogRepeller
-/// says only .xz is read. A run twenty units overhead clears the ground below it because what
-/// the fog sees of any obstacle is its footprint, and that is all it has ever seen.
+/// HEIGHT: each circle sits on the run's rim top and counts only while the fog plane over it is
+/// below that rim (IFogRepellerRim), in place of the Fog Map's height window. Fog risen above
+/// the rim passes over the river untouched.
 ///
 /// Every number lives on the FogMap, like the rocks and the lamps: the run owns none of them.
 /// Spacing is the one that matters, because each circle counts against the Repel and Mask Limits.
@@ -33,12 +33,16 @@ public class RiverRunFogRepellers : MonoBehaviour
     /// in the hierarchy and nothing gained. Its numbers are read live off the map rather than
     /// copied in, so tuning the fog map moves the fog while you watch it.
     /// </summary>
-    class FogRunRepeller : IFogRepeller
+    class FogRunRepeller : IFogRepeller, IFogRepellerRim
     {
         public RiverRunFogRepellers Owner;
         public Vector3 Centre;
 
         public Vector3 RepelCentre     => Centre;
+
+        // The run's spline is its rim top (y = 0 of the profile), so the point already stands
+        // at the highest point of the river there.
+        public float   RimTopY         => Centre.y;
         public float   RepelRadius     => FogFieldManager.RunRepelRadius;
 
         // The circle's radius IS the whole standoff. A second distance on top would be the same

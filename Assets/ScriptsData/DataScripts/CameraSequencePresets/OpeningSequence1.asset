@@ -218,7 +218,7 @@ MonoBehaviour:
           m_RotationOrder: 4
       pressAnyKey: 1
       lines:
-      - text: You are to release the souls
+      - text: You are to release the souls, but remember they need souljuice to swim in...
         hold: 2
         pressAnyKey: 1
         fadeIn: 1
@@ -246,7 +246,7 @@ MonoBehaviour:
   - cameraLink: 358af943b3bf41f698a9a80e1b0e4130
     orbitPointLink: 
     endCameraLink: a30aab53fa1a40aaabee65a575b1ba0f
-    viewTargetLink: c17eb5d52c304cca9a5915421ab24336
+    viewTargetLink: 
     characterLinks: []
     shot:
       camera: {fileID: 0}
@@ -262,7 +262,7 @@ MonoBehaviour:
           m_RotationOrder: 4
       pressAnyKey: 1
       lines:
-      - text: There is a smal outlet for the waters of Nom Kabar here... this is where you can safely enter the installation...
+      - text: There is a small outlet for the waters of Nom Kabar here... this is where you can safely enter the installation...
         hold: 2
         pressAnyKey: 1
         fadeIn: 1
@@ -306,7 +306,7 @@ MonoBehaviour:
           m_RotationOrder: 4
       pressAnyKey: 1
       lines:
-      - text: I will not be able to follow and guide you in this installation whilst the turrets are active...
+      - text: Go forth my friend and discover the mysteries of Nom Kabar!
         hold: 2
         pressAnyKey: 1
         fadeIn: 1
@@ -314,7 +314,7 @@ MonoBehaviour:
       textFades: 1
       audio: {fileID: 0}
       fogCentre: 1
-      overrideFogDistance: 1
+      overrideFogDistance: 0
       fogDistance: 163.3
       viewTarget: {fileID: 0}
       viewTargetPath: PlayerBoat/LevelSelectBoat/Boat/TheBoat1v3/BoatDesign2026/BoatDesign2026
@@ -380,7 +380,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 154.92767, y: -10.6852045, z: -84.75594}
+    position: {x: 154.92767, y: -10.685204, z: -84.75594}
     rotation: {x: -0.07221167, y: -0.67747366, z: -0.076225616, w: 0.7280141}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -469,7 +469,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 85.855804, y: 13.991723, z: 46.270508}
+    position: {x: 85.626236, y: 40.051746, z: 49.49627}
     rotation: {x: 0.0077255354, y: -0.70706457, z: 0.70706457, w: 0.0077255354}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -488,7 +488,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 85.8629, y: 18.431793, z: 46.140335}
+    position: {x: 55.144886, y: 32.731804, z: 86.84123}
     rotation: {x: 0.0077255354, y: -0.70706457, z: 0.70706457, w: 0.0077255354}
     localScale: {x: 1, y: 1, z: 1}
     components:

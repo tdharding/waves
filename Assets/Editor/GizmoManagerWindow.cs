@@ -473,7 +473,8 @@ static class SceneViewWhiteFade
     const float NoGradientBottom = 1e6f;
 
     static bool  _swapped;
-    static float _savedOpacity, _savedBottom;
+    static float _savedOpacity, _savedBottom, _savedSaturation;
+    static readonly int SaturationId = Shader.PropertyToID("_WhiteFadeSaturationShift");
 
     static SceneViewWhiteFade()
     {
@@ -497,10 +498,12 @@ static class SceneViewWhiteFade
 
         _savedOpacity = Shader.GetGlobalFloat(OpacityId);
         _savedBottom  = Shader.GetGlobalFloat(GradientBottomId);
+        _savedSaturation = Shader.GetGlobalFloat(SaturationId);
         _swapped = true;
 
         Shader.SetGlobalFloat(OpacityId,        0f);
         Shader.SetGlobalFloat(GradientBottomId, NoGradientBottom);
+        Shader.SetGlobalFloat(SaturationId,     0f);
     }
 
     static void PutBack(ScriptableRenderContext context, Camera cam)
@@ -508,6 +511,7 @@ static class SceneViewWhiteFade
         if (!_swapped) return;
         Shader.SetGlobalFloat(OpacityId,        _savedOpacity);
         Shader.SetGlobalFloat(GradientBottomId, _savedBottom);
+        Shader.SetGlobalFloat(SaturationId,     _savedSaturation);
         _swapped = false;
     }
 }

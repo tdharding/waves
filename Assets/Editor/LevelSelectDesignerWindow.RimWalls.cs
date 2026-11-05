@@ -255,12 +255,7 @@ public partial class LevelSelectDesignerWindow
         float thickness = wall.thickness;
         bool  occlusion = wall.occlusion;
         var   occlusionStyle = wall.occlusionStyle;
-        float head      = wall.doorHeadRadius;
-        float body      = wall.doorBodyHeight;
-        float neck      = wall.doorNeckWidth;
-        float doorTop   = wall.doorHeight;
-        float shoulder  = wall.doorShoulderWidth;
-        float round     = wall.doorShoulderRoundness;
+        var   preset    = wall.doorwayPreset;
         var   doorways  = new List<string>(wall.doorways ?? new List<string>());
         if (on)
         {
@@ -293,32 +288,28 @@ public partial class LevelSelectDesignerWindow
             if (arrivals.Any(a => doorways.Contains(a.neighbourId)))
             {
                 EditorGUI.indentLevel++;
-                head = Mathf.Max(0.001f, EditorGUILayout.FloatField(
-                    new GUIContent("Head Radius", "Radius of the keyhole's round head."), head));
-                body = Mathf.Max(0f, EditorGUILayout.FloatField(
-                    new GUIContent("Body Height", "Height of the body, up from the rim top: its sides run " +
-                                                  "in from the river's width at the foot to the neck " +
-                                                  "here, then curve up into the head."), body));
-                neck = Mathf.Max(0.001f, EditorGUILayout.FloatField(
-                    new GUIContent("Neck Width", "Width across the neck, where the body meets the head."), neck));
-                shoulder = Mathf.Max(0f, EditorGUILayout.FloatField(
-                    new GUIContent("Shoulder Width", "Width across the shoulders, at the top of the body. " +
-                                                     "Wider than the neck, the side runs up from the foot " +
-                                                     "to this width and curves round and in to the neck. " +
-                                                     "0 leaves the sides running straight in to the neck."),
-                    shoulder));
-                using (new EditorGUI.DisabledScope(shoulder <= neck))
-                    round = EditorGUILayout.Slider(
-                        new GUIContent("Shoulder Roundness", "How round the shoulders are: 0 a flat shoulder " +
-                                                             "meeting the side at a corner, 1 a full curve from " +
-                                                             "the side round to the neck."),
-                        round, 0f, 1f);
-                doorTop = Mathf.Max(0.001f, EditorGUILayout.FloatField(
-                    new GUIContent("Total Height", "Top of the head above the rim top. Taller than the " +
-                                                   "wall cuts through its top."), doorTop));
-                EditorGUILayout.LabelField("The foot is the river's channel width. Every doorway on " +
-                                           "this pool is cut to the same keyhole.",
-                                           EditorStyles.wordWrappedMiniLabel);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    var picked = LevelSelectRiverPresetLibrary.DrawPicker(new GUIContent("Doorway Preset",
+                        "The keyhole's shape and the gate filling it. Presets are kept in " +
+                        DoorwayTuner.Folder + " and tuned in the Doorway Tuner."), preset, DoorwayTuner.Folder);
+                    preset = (DoorwayPreset)EditorGUILayout.ObjectField(
+                        picked, typeof(DoorwayPreset), false, GUILayout.Width(120f));
+
+                    if (GUILayout.Button(new GUIContent("Tuner",
+                            "Opens this preset in the Doorway Tuner — or, with none, this pool's own numbers, " +
+                            "ready to Save as New."), GUILayout.Width(50f)))
+                    {
+                        if (preset != null) DoorwayTuner.Open(preset);
+                        else                DoorwayTuner.OpenFrom(p => SeedDoorwayPreset(p, wall));
+                        GUIUtility.ExitGUI();
+                    }
+                }
+                EditorGUILayout.LabelField(preset != null
+                        ? "Every doorway on this pool is cut to the same keyhole."
+                        : "No preset: the doorways keep this pool's own numbers, and " +
+                          "the gate the material's own look.",
+                    EditorStyles.wordWrappedMiniLabel);
                 EditorGUI.indentLevel--;
             }
         }
@@ -332,16 +323,70 @@ public partial class LevelSelectDesignerWindow
         wall.occlusion      = occlusion;
         wall.occlusionStyle = occlusionStyle;
         wall.doorways       = doorways;
-        wall.doorHeadRadius = head;
-        wall.doorBodyHeight = body;
-        wall.doorNeckWidth  = neck;
-        wall.doorHeight     = doorTop;
-        wall.doorShoulderWidth     = shoulder;
-        wall.doorShoulderRoundness = round;
+        wall.doorwayPreset  = preset;
 
         MarkDirty();
         RebuildAfterTowerEdit("PoolRimWall:" + pool.nodeId, () => RebuildPoolRimWall(pool));
         Repaint();
+    }
+
+    // A pool's own door numbers, from before it had a preset, into a preset — the gate's look
+    // left at the preset's defaults, which are the gate material's.
+    private static void SeedDoorwayPreset(DoorwayPreset p, LevelSelectDesignerData.PoolRimWall wall)
+    {
+        p.headRadius        = wall.doorHeadRadius;
+        p.headHeight        = OwnHeadHeight(wall);
+        p.neckWidth         = wall.doorNeckWidth;
+        p.shoulderWidth     = wall.doorShoulderWidth;
+        p.smoothness        = wall.doorShoulderRoundness;
+    }
+
+    // Where a pool's own numbers put the middle of the head: a radius under their Total Height.
+    private static float OwnHeadHeight(LevelSelectDesignerData.PoolRimWall wall) =>
+        Mathf.Max(0f, wall.doorHeight - wall.doorHeadRadius);
+
+    /// <summary>
+    /// The keyhole a pool's doorways are cut to: its preset's — the Doorway Tuner's while that is
+    /// live on it — or, with none, the pool's own numbers.
+    /// </summary>
+    private static RiverMeshBuilder.PoolDoorway DoorwayShapeFor(LevelSelectDesignerData.PoolRimWall wall)
+    {
+        if (wall.doorwayPreset != null)
+        {
+            var p = DoorwayPreset.Resolve(wall.doorwayPreset);
+            return new RiverMeshBuilder.PoolDoorway
+            {
+                headRadius        = p.headRadius,
+                headHeight        = p.headHeight,
+                neckWidth         = p.neckWidth,
+                shoulderWidth     = p.shoulderWidth,
+                smoothness        = p.smoothness,
+            };
+        }
+
+        return new RiverMeshBuilder.PoolDoorway
+        {
+            headRadius        = wall.doorHeadRadius,
+            headHeight        = OwnHeadHeight(wall),
+            neckWidth         = wall.doorNeckWidth,
+            shoulderWidth     = wall.doorShoulderWidth,
+            smoothness        = wall.doorShoulderRoundness,
+        };
+    }
+
+    /// <summary>
+    /// The Doorway Tuner moved a preset's shape (live, saved or handed back): the pools wearing it
+    /// rebuild their walls and gates, after the usual rebuild pause.
+    /// </summary>
+    private void OnDoorwayShapeChanged(DoorwayPreset preset)
+    {
+        if (_data?.pools == null || preset == null) return;
+        foreach (var pool in _data.pools)
+        {
+            if (pool?.rimWall == null || !pool.rimWall.enabled || pool.rimWall.doorwayPreset != preset) continue;
+            var p = pool;
+            RebuildAfterTowerEdit("PoolRimWall:" + p.nodeId, () => RebuildPoolRimWall(p));
+        }
     }
 
     // Which way a direction points on the map, as a compass word — +z north, +x east.
@@ -548,19 +593,16 @@ public partial class LevelSelectDesignerWindow
             return;
         }
 
-        var mesh = SaveGeneratedMesh(name, RiverMeshBuilder.BuildPoolRimWall(
+        var built = RiverMeshBuilder.BuildPoolRimWall(
             profile, record.poolRadius, ToPoolMouths(record.mouths, pool),
             wall.height, wall.thickness, MeshEdge, StoneShadingForBuild,
-            DoorwaysAtMouths(record, pool),
-            new RiverMeshBuilder.PoolDoorway
-            {
-                headRadius = wall.doorHeadRadius,
-                bodyHeight = wall.doorBodyHeight,
-                neckWidth  = wall.doorNeckWidth,
-                height     = wall.doorHeight,
-                shoulderWidth     = wall.doorShoulderWidth,
-                shoulderRoundness = wall.doorShoulderRoundness,
-            }));
+            DoorwaysAtMouths(record, pool), DoorwayShapeFor(wall));
+
+        // A natural pool's wall wears the landscape material, as the pool does (RunMaterialFor),
+        // so it is marked as the pool is. It stands at identity on the pool.
+        if (IsNaturalRun(PoolPath(pool))) ShadeAsNaturalRun(built, record.transform.localToWorldMatrix);
+
+        var mesh = SaveGeneratedMesh(name, built);
         if (mesh == null) return;
 
         GameObject go;
@@ -587,6 +629,82 @@ public partial class LevelSelectDesignerWindow
         go.transform.localScale    = Vector3.one;
 
         ApplyOcclusion(go, wall.occlusion, wall.occlusionStyle);
+
+        RefreshSoulFishGate(go, record, pool, profile);
+    }
+
+    private const string SoulFishGateChild = "SoulFishGate";
+
+    private const string SoulFishGateMaterialPath =
+        "Assets/TextureMatShader/LevelSelectMaterials/SoulFishGateMat.mat";
+
+    /// <summary>
+    /// The one material every soul fish gate shares — the white grid, made the first time it is
+    /// asked for. Its look is tuned in the asset.
+    /// </summary>
+    private static Material SoulFishGateMaterial()
+    {
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(SoulFishGateMaterialPath);
+        if (mat != null) return mat;
+
+        var shader = Shader.Find("Waves/SoulFishGate");
+        if (shader == null)
+        {
+            Debug.LogWarning("[LevelSelectDesigner] Waves/SoulFishGate shader not found — soul fish " +
+                             "gates are left without a material.");
+            return null;
+        }
+
+        mat = new Material(shader) { name = "SoulFishGateMat" };
+        AssetDatabase.CreateAsset(mat, SoulFishGateMaterialPath);
+        AssetDatabase.SaveAssets();
+        return mat;
+    }
+
+    /// <summary>
+    /// The gate filling a Soul Fish Area pool's doorways, under its rim wall — built afresh each
+    /// time the wall is, and left off when the pool is not a Soul Fish Area or has no doorway.
+    /// A gate puzzle on a screen nearby opens it (<see cref="LevelSelectSoulFishGate"/>).
+    /// </summary>
+    private void RefreshSoulFishGate(GameObject wallObject, RiverPoolMesh record,
+                                     LevelSelectDesignerData.DesignerPool pool, RiverProfile profile)
+    {
+        var old = wallObject.transform.Find(SoulFishGateChild);
+        if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
+
+        string name  = $"SoulFishGate_{record.meshAssetName.Replace("RiverPool_", string.Empty)}";
+        string asset = $"{GeneratedDir}/{name}.asset";
+
+        var wall      = pool.rimWall;
+        var doorways  = DoorwaysAtMouths(record, pool);
+        bool anyDoor  = doorways != null && doorways.Contains(true);
+        if (!pool.soulFishArea || !anyDoor)
+        {
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(asset) != null) AssetDatabase.DeleteAsset(asset);
+            return;
+        }
+
+        var built = RiverMeshBuilder.BuildPoolDoorwayGates(
+            profile, record.poolRadius, ToPoolMouths(record.mouths, pool),
+            wall.height, wall.thickness, MeshEdge, doorways, DoorwayShapeFor(wall),
+            _data.WaterSurfaceDrop + pool.gateDrop);
+        if (built.vertexCount == 0) return;
+
+        var mesh = SaveGeneratedMesh(name, built);
+        if (mesh == null) return;
+
+        var go = new GameObject(SoulFishGateChild);
+        Undo.RegisterCreatedObjectUndo(go, "Generate Soul Fish Gate");
+        go.transform.SetParent(wallObject.transform, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var renderer = go.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial    = SoulFishGateMaterial();
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        var gate = go.AddComponent<LevelSelectSoulFishGate>();
+        gate.poolNodeId = pool.nodeId;
+        gate.preset     = wall.doorwayPreset;
+        gate.gateCamera = pool.gateCamera ? FindGateCamera(pool.nodeId) : null;
     }
 
     /// <summary>
@@ -633,6 +751,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildPoolRimWall(LevelSelectDesignerData.DesignerPool pool)
     {
+        if (HeldByGenerateLock("RebuildPoolRimWall", pool?.nodeId)) return;
         if (pool == null || string.IsNullOrEmpty(pool.nodeId)) return;
 
         string poolName = PoolMeshName(pool);

@@ -20,6 +20,10 @@ using UnityEngine.Experimental.Rendering;
 /// Inside a pool the band's light carries farther: its whole fall-off is stretched by the pool's
 /// width of water over its river's channel width, so the pool's walls are lit as a river's are.
 ///
+/// Each soul juice tank's pool fill gives light too, from a slot of its own after the routes': the
+/// pool's water out as far as the fill can ever reach from under the spout, cut into patches that
+/// each know how far they lie from it. Its glow spreads as the fill grows, out to Pool Fill Radius.
+///
 /// Every point keeps the glow of the ONE route that lights it most (routes do not add on top of
 /// one another), and from how far along that route its light comes — the middle and the spread.
 /// The River Glow shader shows a point's glow only once that route's band front has passed there,
@@ -45,6 +49,12 @@ public static class SoulPathGlowBaker
     // Two atlases of the same size, so half the river glow's limit keeps them both within 64 MB.
     private const int MostPoints = RiverGlowBaker.MostPoints / 2;
 
+    // How brightly a tank's pool fill glows, against a route's band of the same water.
+    private const float FillBrightness = 0.3f;
+
+    // How much of the pool's stretch a tank's pool fill takes: 1 all of it, 0 none (lit as a river is).
+    private const float FillStretch = 0.5f;
+
     // How far above the route's line the drop onto the water starts, and how far it looks.
     private const float DropFrom   = 5f;
     private const float DropLength = 100f;
@@ -65,14 +75,38 @@ public static class SoulPathGlowBaker
         return routes;
     }
 
-    /// <summary>True when the light's bake gave its slots to the routes the designer data has now.</summary>
+    /// <summary>
+    /// Every generated soul juice tank in the open scenes, by its pool node, in the slots left after
+    /// the routes'.
+    /// </summary>
+    private static List<SoulJuiceTankBowl> Tanks(int routeCount)
+    {
+        var tanks = new List<SoulJuiceTankBowl>();
+        foreach (var bowl in Object.FindObjectsOfType<SoulJuiceTankBowl>())
+            if (bowl != null && !string.IsNullOrEmpty(bowl.poolNodeId)) tanks.Add(bowl);
+        tanks.Sort((a, b) => string.CompareOrdinal(a.poolNodeId, b.poolNodeId));
+        int room = Mathf.Max(0, SoulPathGlow.MaxRoutes - routeCount);
+        if (tanks.Count > room) tanks.RemoveRange(room, tanks.Count - room);
+        return tanks;
+    }
+
+    /// <summary>Every slot's id, in slot order: the routes', then the tanks' pool fills.</summary>
+    private static List<string> SlotIds(List<LevelSelectDesignerData.SoulRoute> routes, List<SoulJuiceTankBowl> tanks)
+    {
+        var ids = routes.ConvertAll(route => route.routeId);
+        foreach (var tank in tanks) ids.Add(SoulPathGlow.FillSlotId(tank.poolNodeId));
+        return ids;
+    }
+
+    /// <summary>True when the light's bake gave its slots to the routes and tanks there are now.</summary>
     public static bool RoutesMatch(LevelSelectLight light, LevelSelectDesignerData data)
     {
         var routes = Routes(data);
+        var ids    = SlotIds(routes, Tanks(routes.Count));
         var baked  = light.soulGlowRouteIds;
-        if (baked == null || baked.Count != routes.Count) return false;
-        for (int i = 0; i < routes.Count; i++)
-            if (baked[i] != routes[i].routeId) return false;
+        if (baked == null || baked.Count != ids.Count) return false;
+        for (int i = 0; i < ids.Count; i++)
+            if (baked[i] != ids[i]) return false;
         return true;
     }
 
@@ -149,6 +183,27 @@ public static class SoulPathGlowBaker
                 bands.Add(band);
                 union.AddRange(band);
             }
+
+            // Every soul juice tank's pool fill, in the slots after the routes'.
+            var tanks = Tanks(routes.Count);
+            int allTanks = Tanks(0).Count;
+            if (allTanks > tanks.Count)
+                Debug.LogWarning($"[{Tag}] Routes and tanks share {SoulPathGlow.MaxRoutes} slots — " +
+                                 $"{allTanks - tanks.Count} soul juice tank pool fill(s) are left out. Raise " +
+                                 "SoulPathGlow.MaxRoutes and SOULGLOW_MAX_ROUTES in RiverGlow.hlsl together.");
+            int fillPatches = 0;
+            foreach (var tank in tanks)
+            {
+                var fill = FillPatches(tank, patchSize, waterPhysics, stretches, pools);
+                if (fill.Length == 0)
+                    Debug.LogWarning($"[{Tag}] The soul juice tank on '{tank.poolNodeId}' has no pool water " +
+                                     "round it — its pool fill gets no glow.", tank);
+                bands.Add(fill);
+                union.AddRange(fill);
+                fillPatches += fill.Length;
+            }
+            var slotIds = SlotIds(routes, tanks);
+
             if (union.Count == 0)
             {
                 Debug.LogWarning($"[{Tag}] No soul route has a line to glow along. No glow baked.");
@@ -189,7 +244,7 @@ public static class SoulPathGlowBaker
             var arcs    = new Vector4[count];
             var compute = new bool[count];
             float soften = patchSize * patchSize;
-            for (int r = 0; r < routes.Count; r++)
+            for (int r = 0; r < bands.Count; r++)
             {
                 if (bands[r].Length == 0) continue;
 
@@ -202,7 +257,7 @@ public static class SoulPathGlowBaker
                 foreach (var p in bands[r]) most = Mathf.Max(most, p.Stretch);
                 var patches = RiverGlowBaker.GroupPatches(bands[r], patchSize, reach * most);
                 if (!RiverGlowBaker.CastToPatches(physics, level, compute, inside, patches, reach, soften,
-                                                  $"route {r + 1} of {routes.Count}", Title, Tag, ref rays,
+                                                  $"slot {r + 1} of {bands.Count}", Title, Tag, ref rays,
                                                   glow, arcs))
                     return;
 
@@ -230,14 +285,15 @@ public static class SoulPathGlowBaker
             light.soulGlowOrigin     = new Vector4(level.origin.x, level.origin.y, level.origin.z, level.spacing);
             light.soulGlowBakedReach      = look.glowReach;
             light.soulGlowBakedResolution = light.soulGlowResolution;
-            light.soulGlowRouteIds   = routes.ConvertAll(route => route.routeId);
+            light.soulGlowRouteIds   = slotIds;
             EditorUtility.SetDirty(light);
             EditorSceneManager.MarkSceneDirty(scene);
 
             LevelSelectLight.Push();
             SceneView.RepaintAll();
 
-            Debug.Log($"[{Tag}] Baked {routes.Count} route(s) with a reach of {reach:0.##} m in " +
+            Debug.Log($"[{Tag}] Baked {routes.Count} route(s) and {tanks.Count} tank pool fill(s) " +
+                      $"({fillPatches} patches) with a reach of {reach:0.##} m in " +
                       $"{timer.Elapsed.TotalSeconds:0.#} s — {union.Count} band patches {patchSize:0.##} m " +
                       $"across, dropped onto {water.Count} water surfaces ({waterSummary})" +
                       (notOnWater > 0 ? $", {notOnWater} with no water under them left on the route's line" : "") +
@@ -333,12 +389,7 @@ public static class SoulPathGlowBaker
                 else
                     notOnWater++;
 
-                float stretch = 1f;
-                foreach (var pool in pools)
-                {
-                    float dx = at.x - pool.centre.x, dz = at.z - pool.centre.z;
-                    if (dx * dx + dz * dz < pool.radius * pool.radius) stretch = Mathf.Max(stretch, pool.stretch);
-                }
+                float stretch = StretchAt(at, pools);
                 if (stretch > 1f) inPools++;
 
                 band.Add(new RiverGlowBaker.Patch
@@ -353,6 +404,82 @@ public static class SoulPathGlowBaker
             }
         }
         return band.ToArray();
+    }
+
+    /// <summary>The most any pool round <paramref name="at"/> stretches the light; 1 outside every pool.</summary>
+    private static float StretchAt(Vector3 at, List<PoolStretch> pools)
+    {
+        float stretch = 1f;
+        foreach (var pool in pools)
+        {
+            float dx = at.x - pool.centre.x, dz = at.z - pool.centre.z;
+            if (dx * dx + dz * dz < pool.radius * pool.radius) stretch = Mathf.Max(stretch, pool.stretch);
+        }
+        return stretch;
+    }
+
+    /// <summary>
+    /// A soul juice tank's pool fill cut into patches about <paramref name="size"/> across, facing
+    /// up, on the water: the pool's water between its island and its edge, out as far from under
+    /// the spout as the fill ever reaches (Pool Fill Radius 1). Each knows how far it lies from
+    /// under the spout — the fill's radius is its front. The pool and the fill's middle are found
+    /// as <see cref="TravellingSoulFishController"/> finds them.
+    /// </summary>
+    private static RiverGlowBaker.Patch[] FillPatches(SoulJuiceTankBowl tank, float size, PhysicsScene water,
+                                                      List<PoolStretch> stretches, IList<RiverPoolMesh> pools)
+    {
+        var disc = new List<RiverGlowBaker.Patch>();
+
+        // The generated pool nearest the tank that reaches it.
+        Vector3 c = tank.transform.position;
+        RiverPoolMesh pool = null;
+        float best = float.MaxValue, radius = 0f, island = 0f;
+        foreach (var p in pools)
+        {
+            if (p == null) continue;
+            float r    = p.poolRadius * Mathf.Abs(p.transform.lossyScale.x);
+            float dist = new Vector2(p.transform.position.x - c.x, p.transform.position.z - c.z).magnitude;
+            if (dist <= r && dist < best)
+            {
+                best   = dist;
+                pool   = p;
+                radius = r;
+                island = Mathf.Min(r, p.islandRadius * Mathf.Abs(p.transform.lossyScale.x));
+            }
+        }
+        if (pool == null || radius <= 0f) return disc.ToArray();
+
+        Vector3 centre = tank.HasFlow ? tank.SpoutWorld : c;
+        Vector3 offset = centre - c;
+        float   reach  = radius + new Vector2(offset.x, offset.z).magnitude;
+        Vector3 poolAt = pool.transform.position;
+
+        int n = Mathf.CeilToInt(reach / size);
+        for (int z = -n; z < n; z++)
+        for (int x = -n; x < n; x++)
+        {
+            float ox = (x + 0.5f) * size, oz = (z + 0.5f) * size;
+            float d  = Mathf.Sqrt(ox * ox + oz * oz);
+            if (d > reach) continue;
+
+            var   at = new Vector3(centre.x + ox, poolAt.y, centre.z + oz);
+            float px = at.x - poolAt.x, pz = at.z - poolAt.z;
+            float fromPool = Mathf.Sqrt(px * px + pz * pz);
+            if (fromPool > radius || fromPool < island) continue;
+            if (!water.Raycast(at + Vector3.up * DropFrom, Vector3.down, out RaycastHit hit, DropLength)) continue;
+            at.y = hit.point.y;
+
+            disc.Add(new RiverGlowBaker.Patch
+            {
+                position = at,
+                normal   = Vector3.up,
+                area     = size * size * FillBrightness,
+                arc      = d,
+                arcSq    = d * d + size * size / 12f,
+                stretch  = 1f + (StretchAt(at, stretches) - 1f) * FillStretch,
+            });
+        }
+        return disc.ToArray();
     }
 
     /// <summary>

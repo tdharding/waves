@@ -101,42 +101,107 @@ public class PipeMesh : MonoBehaviour
     /// hold it, so two bends never overlap.
     /// </summary>
     public static List<Vector3> CentreLine(IList<Vector3> nodes, float bendRadius)
+        => CentreLine(nodes, bendRadius, null, null);
+
+    /// <summary>How many pieces a straight leg is cut into when its two ends are different thicknesses.</summary>
+    public const int TaperSteps = 8;
+
+    /// <summary>
+    /// The same centre line for a pipe that can be a different thickness at every node:
+    /// <paramref name="thicknesses"/> is the thickness at each of <paramref name="nodes"/>, and
+    /// each bend is rounded to its own node's. <paramref name="lineThicknesses"/> comes back
+    /// with the thickness at every point of the line — eased from one node's to the next, level
+    /// at each node, the way a river's width override eases.
+    /// </summary>
+    public static List<Vector3> CentreLine(IList<Vector3> nodes, IList<float> thicknesses,
+                                           out List<float> lineThicknesses)
+    {
+        lineThicknesses = new List<float>();
+        return CentreLine(nodes, 0f, thicknesses, lineThicknesses);
+    }
+
+    static List<Vector3> CentreLine(IList<Vector3> nodes, float bendRadius,
+                                    IList<float> thick, List<float> lineThick)
     {
         var line = new List<Vector3>();
         if (nodes == null || nodes.Count == 0) return line;
 
-        line.Add(nodes[0]);
+        bool  tapered = thick != null && lineThick != null && thick.Count == nodes.Count;
+        float Bend(int i)       => tapered ? thick[i] : bendRadius;
+        float On(int leg, float t) =>
+            tapered ? Mathf.Lerp(thick[leg], thick[leg + 1], Mathf.SmoothStep(0f, 1f, t)) : 0f;
+
+        // Extra points down a straight leg whose two ends differ, so the taper follows the ease.
+        void Taper(int leg, float from, float to)
+        {
+            if (!tapered || Mathf.Abs(thick[leg] - thick[leg + 1]) < 1e-5f) return;
+            for (int j = 1; j < TaperSteps; j++)
+            {
+                float t = Mathf.Lerp(from, to, j / (float)TaperSteps);
+                AddPoint(line, lineThick, Vector3.Lerp(nodes[leg], nodes[leg + 1], t), On(leg, t));
+            }
+        }
+
+        AddPoint(line, lineThick, nodes[0], tapered ? thick[0] : 0f);
+        float legStart = 0f;   // how far along the leg just begun the line has already reached
         for (int i = 1; i < nodes.Count - 1; i++)
         {
             Vector3 p  = nodes[i];
+            float   tp = tapered ? thick[i] : 0f;
             Vector3 a  = p - nodes[i - 1];
             Vector3 b  = nodes[i + 1] - p;
             float   la = a.magnitude, lb = b.magnitude;
-            if (la < 1e-5f || lb < 1e-5f) { AddPoint(line, p); continue; }
+            if (la < 1e-5f || lb < 1e-5f) { Taper(i - 1, legStart, 1f); AddPoint(line, lineThick, p, tp); legStart = 0f; continue; }
 
             Vector3 da = a / la, db = b / lb;
             float   turn = Mathf.Acos(Mathf.Clamp(Vector3.Dot(da, db), -1f, 1f));
-            if (turn < 0.01f) { AddPoint(line, p); continue; }
+            if (turn < 0.01f) { Taper(i - 1, legStart, 1f); AddPoint(line, lineThick, p, tp); legStart = 0f; continue; }
 
             // How far back up each leg the bend starts, for a round bend of this radius.
-            float d = Mathf.Max(0f, bendRadius) * Mathf.Tan(Mathf.Min(turn, 3.0f) * 0.5f);
+            float d = Mathf.Max(0f, Bend(i)) * Mathf.Tan(Mathf.Min(turn, 3.0f) * 0.5f);
             d = Mathf.Min(d, la * 0.5f, lb * 0.5f);
-            if (d < 1e-4f) { AddPoint(line, p); continue; }
+            if (d < 1e-4f) { Taper(i - 1, legStart, 1f); AddPoint(line, lineThick, p, tp); legStart = 0f; continue; }
+
+            float tFrom = 1f - d / la, tTo = d / lb;
+            Taper(i - 1, legStart, tFrom);
 
             Vector3 from = p - da * d, to = p + db * d;
+            float   thFrom = On(i - 1, tFrom), thTo = On(i, tTo);
             for (int k = 0; k <= BendSteps; k++)
             {
                 float t = k / (float)BendSteps, s = 1f - t;
-                AddPoint(line, s * s * from + 2f * s * t * p + t * t * to);
+                AddPoint(line, lineThick, s * s * from + 2f * s * t * p + t * t * to,
+                         s * s * thFrom + 2f * s * t * tp + t * t * thTo);
             }
+            legStart = tTo;
         }
-        AddPoint(line, nodes[nodes.Count - 1]);
+        if (nodes.Count >= 2) Taper(nodes.Count - 2, legStart, 1f);
+        AddPoint(line, lineThick, nodes[nodes.Count - 1], tapered ? thick[nodes.Count - 1] : 0f);
         return line;
     }
 
-    static void AddPoint(List<Vector3> line, Vector3 p)
+    static void AddPoint(List<Vector3> line, List<float> lineThick, Vector3 p, float thickness)
     {
-        if (line.Count == 0 || (line[line.Count - 1] - p).sqrMagnitude > 1e-10f) line.Add(p);
+        if (line.Count > 0 && (line[line.Count - 1] - p).sqrMagnitude <= 1e-10f) return;
+        line.Add(p);
+        lineThick?.Add(thickness);
+    }
+
+    /// <summary>
+    /// The thicknesses to go with <see cref="WithLeadIns"/>'s points: each lead-in takes its
+    /// hub node's thickness, so the pipe is one thickness all the way through the hub.
+    /// </summary>
+    public static List<float> ThicknessesWithLeadIns(IList<float> thicknesses, int nodeCount, IList<int> leadIns)
+    {
+        var line = new List<float>(nodeCount + 2 * (leadIns?.Count ?? 0));
+        for (int i = 0; i < nodeCount; i++)
+        {
+            bool lead = leadIns != null && leadIns.Contains(i);
+            if (lead && i > 0)             line.Add(thicknesses[i]);
+            line.Add(thicknesses[i]);
+            if (lead && i < nodeCount - 1) line.Add(thicknesses[i]);
+        }
+        return line;
     }
 
     /// <summary>
@@ -152,6 +217,39 @@ public class PipeMesh : MonoBehaviour
 
         position = straight;
         tangent  = (nodes[leg + 1] - nodes[leg]).normalized;
+        if (NearestOnLine(line, straight, out Vector3 q, out Vector3 t, out _, out _))
+        {
+            position = q;
+            tangent  = t;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="SupportOnLine"/>, also handing back the pipe's thickness where the support
+    /// stands, off <paramref name="lineThicknesses"/> (one per point of the line).
+    /// </summary>
+    public static void SupportOnLine(IList<Vector3> nodes, List<Vector3> line, IList<float> lineThicknesses,
+                                     Support support, out Vector3 position, out Vector3 tangent,
+                                     out float thickness)
+    {
+        SupportOnLine(nodes, line, support, out position, out tangent);
+        thickness = ThicknessNear(line, lineThicknesses, position);
+    }
+
+    /// <summary>The pipe's thickness on the centre line nearest <paramref name="point"/>.</summary>
+    public static float ThicknessNear(List<Vector3> line, IList<float> lineThicknesses, Vector3 point)
+    {
+        if (lineThicknesses == null || lineThicknesses.Count == 0) return 0f;
+        if (!NearestOnLine(line, point, out _, out _, out int seg, out float t)) return lineThicknesses[0];
+        return Mathf.Lerp(lineThicknesses[seg], lineThicknesses[seg + 1], t);
+    }
+
+    // The nearest point of the centre line, the way the line runs there, and which piece of it
+    // (from point seg to seg + 1) and how far along that piece it is.
+    static bool NearestOnLine(List<Vector3> line, Vector3 point,
+                              out Vector3 position, out Vector3 tangent, out int seg, out float along)
+    {
+        position = point; tangent = Vector3.right; seg = -1; along = 0f;
 
         float best = float.MaxValue;
         for (int i = 0; i < line.Count - 1; i++)
@@ -160,15 +258,18 @@ public class PipeMesh : MonoBehaviour
             float   len2 = ab.sqrMagnitude;
             if (len2 < 1e-10f) continue;
 
-            float   t = Mathf.Clamp01(Vector3.Dot(straight - a, ab) / len2);
+            float   t = Mathf.Clamp01(Vector3.Dot(point - a, ab) / len2);
             Vector3 q = a + ab * t;
-            float   dist = (q - straight).sqrMagnitude;
+            float   dist = (q - point).sqrMagnitude;
             if (dist >= best) continue;
 
             best     = dist;
             position = q;
             tangent  = ab / Mathf.Sqrt(len2);
+            seg      = i;
+            along    = t;
         }
+        return seg >= 0;
     }
 
     /// <summary>
@@ -182,12 +283,18 @@ public class PipeMesh : MonoBehaviour
     /// <paramref name="lineNodes"/>, when given, is what the centre line is drawn through instead
     /// of the nodes — the nodes with each hub's lead-ins put in. Supports still stand on the
     /// nodes' own legs. <paramref name="hubs"/> are built on the pipe as they come.
+    ///
+    /// <paramref name="lineThicknesses"/>, when given, is the pipe's thickness at each point the
+    /// centre line is drawn through (one per <paramref name="lineNodes"/>, or per node), in place
+    /// of <paramref name="pipeThickness"/> everywhere; the pipe eases between them, its wall
+    /// staying the one thickness.
     /// </summary>
     public static Mesh Build(IList<Vector3> nodes, IList<Support> supports,
                              float pipeThickness, float wallThickness,
                              float supportThickness, float ringOverhang, float bottomY,
                              RiverRunShadingSettings shading = null,
-                             IList<Vector3> lineNodes = null, IList<Hub> hubs = null)
+                             IList<Vector3> lineNodes = null, IList<Hub> hubs = null,
+                             IList<float> lineThicknesses = null)
     {
         var verts = new List<Vector3>();
         var norms = new List<Vector3>();
@@ -199,14 +306,33 @@ public class PipeMesh : MonoBehaviour
         StoneFaceKind Choice(System.Func<RiverRunShadingSettings, StoneFaceKind> pick) =>
             shading != null ? pick(shading) : StoneFaceKind.Auto;
 
-        float outer = Mathf.Max(0.005f, pipeThickness * 0.5f);
-        float inner = outer - Mathf.Max(0f, wallThickness);
+        float wall  = Mathf.Max(0f, wallThickness);
         float stemR = Mathf.Max(0.0025f, supportThickness * 0.5f);
 
-        var line = CentreLine(lineNodes ?? nodes, outer * 2f);
+        // The pipe's outside radius at each point of the centre line.
+        var   through = lineNodes ?? nodes;
+        bool  tapered = lineThicknesses != null && lineThicknesses.Count == through.Count;
+        List<Vector3> line;
+        var outers = new List<float>();
+        if (tapered)
+        {
+            line = CentreLine(through, lineThicknesses, out var thick);
+            foreach (float t in thick) outers.Add(Mathf.Max(0.005f, t * 0.5f));
+        }
+        else
+        {
+            float r = Mathf.Max(0.005f, pipeThickness * 0.5f);
+            line = CentreLine(through, r * 2f);
+            foreach (var _ in line) outers.Add(r);
+        }
+        var inners = new List<float>(outers.Count);
+        foreach (float o in outers) inners.Add(Mathf.Max(0f, o - wall));
+        float OuterAt(Vector3 p) => tapered ? Mathf.Max(0.005f, ThicknessNear(line, outers, p))
+                                            : outers.Count > 0 ? outers[0] : 0.005f;
+
         if (line.Count >= 2)
         {
-            AppendTube(verts, norms, tris, line, outer, inner,
+            AppendTube(verts, norms, tris, line, outers, inners,
                        kinds, Choice(s => s.pipeOutside), Choice(s => s.pipeInside));
             StoneFaces.Part(parts, tris, 0);
             PartLabels.Mark("Pipe", verts, tris);
@@ -218,7 +344,7 @@ public class PipeMesh : MonoBehaviour
                     Vector3 axis = hub.axis.sqrMagnitude > 1e-8f ? hub.axis.normalized : Vector3.right;
                     float   sr   = Mathf.Max(0.001f, hub.sleeveRadius);
 
-                    AppendRing(verts, norms, tris, hub.centre, axis, outer, sr, Mathf.Max(0.0005f, hub.sleeveThickness * 0.5f));
+                    AppendRing(verts, norms, tris, hub.centre, axis, OuterAt(hub.centre), sr, Mathf.Max(0.0005f, hub.sleeveThickness * 0.5f));
                     StoneFaces.Tag(kinds, tris, Choice(s => s.pipeHubSleeve));
                     StoneFaces.Part(parts, tris, 3);
                     PartLabels.Mark("Hub Sleeve", verts, tris);
@@ -240,6 +366,7 @@ public class PipeMesh : MonoBehaviour
                 foreach (var support in supports)
                 {
                     SupportOnLine(nodes, line, support, out Vector3 at, out Vector3 along);
+                    float outer = OuterAt(at);
 
                     if (ringOverhang > 0.0001f)
                     {
@@ -296,31 +423,39 @@ public class PipeMesh : MonoBehaviour
     /// bend is covered by the two capsules meeting at the node rather than cut into pieces.
     /// It reaches a little past the outside of a sharp bend, which is what wanting few
     /// capsules costs.
+    ///
+    /// <paramref name="nodeThicknesses"/>, when given, is the pipe's thickness at each node; a
+    /// leg's capsule is as thick as the thicker of its two ends.
     /// </summary>
     public static List<Rod> CollisionRods(IList<Vector3> nodes, IList<Support> supports,
                                           float pipeThickness, float supportThickness,
-                                          float bottomY)
+                                          float bottomY, IList<float> nodeThicknesses = null)
     {
         var rods = new List<Rod>();
         if (nodes == null || nodes.Count < 2) return rods;
 
-        float outer = Mathf.Max(0.005f, pipeThickness * 0.5f);
+        bool  tapered = nodeThicknesses != null && nodeThicknesses.Count == nodes.Count;
+        float outerAll = Mathf.Max(0.005f, pipeThickness * 0.5f);
         float stemR = Mathf.Max(0.0025f, supportThickness * 0.5f);
+        float OuterOf(float thickness) => Mathf.Max(0.005f, thickness * 0.5f);
 
         for (int i = 0; i < nodes.Count - 1; i++)
         {
             if ((nodes[i + 1] - nodes[i]).sqrMagnitude < 1e-8f) continue;
-            rods.Add(new Rod { from = nodes[i], to = nodes[i + 1], radius = outer });
+            float r = tapered ? OuterOf(Mathf.Max(nodeThicknesses[i], nodeThicknesses[i + 1])) : outerAll;
+            rods.Add(new Rod { from = nodes[i], to = nodes[i + 1], radius = r });
         }
 
         if (supports == null) return rods;
 
-        var line = CentreLine(nodes, outer * 2f);
+        List<float> lineThick = null;
+        var line = tapered ? CentreLine(nodes, nodeThicknesses, out lineThick) : CentreLine(nodes, outerAll * 2f);
         if (line.Count < 2) return rods;
 
         foreach (var support in supports)
         {
             SupportOnLine(nodes, line, support, out Vector3 at, out Vector3 along);
+            float outer = tapered ? OuterOf(ThicknessNear(line, lineThick, at)) : outerAll;
 
             // The same reach up to the pipe's underside the stem itself is built with.
             float level = Mathf.Max(0.2f, new Vector2(along.x, along.z).magnitude);
@@ -341,6 +476,18 @@ public class PipeMesh : MonoBehaviour
     // ── The pipe: an outside, an inside, and a flat ring closing each open end ──
     internal static void AppendTube(List<Vector3> verts, List<Vector3> norms, List<int> tris,
                            List<Vector3> line, float outer, float inner,
+                           List<float> kinds, StoneFaceKind outsideKind, StoneFaceKind insideKind,
+                           int sides = PipeSides)
+    {
+        var outers = new float[line.Count];
+        var inners = new float[line.Count];
+        for (int i = 0; i < line.Count; i++) { outers[i] = outer; inners[i] = inner; }
+        AppendTube(verts, norms, tris, line, outers, inners, kinds, outsideKind, insideKind, sides);
+    }
+
+    // The same, its outside and inside radius set at each point of the line.
+    internal static void AppendTube(List<Vector3> verts, List<Vector3> norms, List<int> tris,
+                           List<Vector3> line, IList<float> outers, IList<float> inners,
                            List<float> kinds, StoneFaceKind outsideKind, StoneFaceKind insideKind,
                            int sides = PipeSides)
     {
@@ -366,19 +513,21 @@ public class PipeMesh : MonoBehaviour
             ups[i]    = Vector3.ProjectOnPlane(u, tangents[i]).normalized;
         }
 
-        bool hollow = inner > 0.001f;
+        bool hollow = false;
+        for (int i = 0; i < count; i++) hollow |= inners[i] > 0.001f;
 
         // The outside all the way along, then the inside, so each can take its own stone.
         for (int i = 0; i < count - 1; i++)
         {
+            float o0 = outers[i], o1 = outers[i + 1];
             for (int k = 0; k < sides; k++)
             {
                 Vector3 n0a = Around(tangents[i],     ups[i],     k, sides), n0b = Around(tangents[i],     ups[i],     k + 1, sides);
                 Vector3 n1a = Around(tangents[i + 1], ups[i + 1], k, sides), n1b = Around(tangents[i + 1], ups[i + 1], k + 1, sides);
 
                 Quad(verts, norms, tris,
-                     line[i] + n0a * outer, line[i] + n0b * outer,
-                     line[i + 1] + n1b * outer, line[i + 1] + n1a * outer,
+                     line[i] + n0a * o0, line[i] + n0b * o0,
+                     line[i + 1] + n1b * o1, line[i + 1] + n1a * o1,
                      n0a, n0b, n1b, n1a);
             }
         }
@@ -388,14 +537,15 @@ public class PipeMesh : MonoBehaviour
         {
             for (int i = 0; i < count - 1; i++)
             {
+                float i0 = inners[i], i1 = inners[i + 1];
                 for (int k = 0; k < sides; k++)
                 {
                     Vector3 n0a = Around(tangents[i],     ups[i],     k, sides), n0b = Around(tangents[i],     ups[i],     k + 1, sides);
                     Vector3 n1a = Around(tangents[i + 1], ups[i + 1], k, sides), n1b = Around(tangents[i + 1], ups[i + 1], k + 1, sides);
 
                     Quad(verts, norms, tris,
-                         line[i] + n0a * inner, line[i] + n0b * inner,
-                         line[i + 1] + n1b * inner, line[i + 1] + n1a * inner,
+                         line[i] + n0a * i0, line[i] + n0b * i0,
+                         line[i + 1] + n1b * i1, line[i + 1] + n1a * i1,
                          -n0a, -n0b, -n1b, -n1a);
                 }
             }
@@ -403,8 +553,8 @@ public class PipeMesh : MonoBehaviour
         }
 
         // The flat ends take the outside's stone.
-        EndFace(verts, norms, tris, line[0],         -tangents[0],         tangents[0],         ups[0],         outer, inner, sides);
-        EndFace(verts, norms, tris, line[count - 1],  tangents[count - 1], tangents[count - 1], ups[count - 1], outer, inner, sides);
+        EndFace(verts, norms, tris, line[0],         -tangents[0],         tangents[0],         ups[0],         outers[0],         inners[0],         sides);
+        EndFace(verts, norms, tris, line[count - 1],  tangents[count - 1], tangents[count - 1], ups[count - 1], outers[count - 1], inners[count - 1], sides);
         StoneFaces.Tag(kinds, tris, outsideKind);
     }
 

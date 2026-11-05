@@ -9,6 +9,9 @@ using UnityEngine;
 /// keeps the routes in slot order on <see cref="LevelSelectLight.soulGlowRouteIds"/>; the shader
 /// reads route N's front from slot N of <c>_SoulGlowFronts</c>.
 ///
+/// Each soul juice tank's pool fill has a slot of its own after the routes' (<see cref="FillSlotId"/>):
+/// its front is how far the fill has grown out from under the spout, so its glow spreads with it.
+///
 /// In play mode <see cref="TravellingSoulFishController"/> hands over its fronts every frame. Out
 /// of play mode nothing draws out, so every route is shown whole — that is how the bake is seen
 /// while it is being tuned. In play mode with no controller handing fronts over, none shows.
@@ -25,16 +28,27 @@ public static class SoulPathGlow
     private static readonly int     FrontsId = Shader.PropertyToID("_SoulGlowFronts");
     private static readonly float[] Fronts   = new float[MaxRoutes];
 
+    // 1 where the slot is a tank's pool fill (lit by the light's Pool Glow Strength), 0 a route.
+    private static readonly int     IsPoolId = Shader.PropertyToID("_SoulGlowIsPool");
+    private static readonly float[] IsPool   = new float[MaxRoutes];
+    private const string FillPrefix = "fill:";
+
     private static IReadOnlyDictionary<string, float> _fronts;
+    private static IReadOnlyDictionary<string, float> _fills;
     private static int _frontsFrame = -1;
 
+    /// <summary>The slot id the bake gives the pool fill of the soul juice tank on this pool node.</summary>
+    public static string FillSlotId(string poolNodeId) => FillPrefix + poolNodeId;
+
     /// <summary>
-    /// Every open route's band front, in world units along the route, keyed by route id. Called
-    /// every frame by the controller; a route missing from it shows no glow.
+    /// Every open route's band front, in world units along the route, keyed by route id, and every
+    /// filling or filled tank's pool fill radius, world units, keyed by <see cref="FillSlotId"/>.
+    /// Called every frame by the controller; a route or tank missing from them shows no glow.
     /// </summary>
-    public static void SetFronts(IReadOnlyDictionary<string, float> fronts)
+    public static void SetFronts(IReadOnlyDictionary<string, float> fronts, IReadOnlyDictionary<string, float> fills)
     {
         _fronts      = fronts;
+        _fills       = fills;
         _frontsFrame = Time.frameCount;
         PushFronts(LevelSelectLight.Current);
     }
@@ -51,16 +65,20 @@ public static class SoulPathGlow
 
         for (int i = 0; i < MaxRoutes; i++)
         {
+            string slotId = ids != null && i < ids.Count ? ids[i] : null;
+            IsPool[i] = slotId != null && slotId.StartsWith(FillPrefix) ? 1f : 0f;
+
             if (!driven)
             {
                 Fronts[i] = Application.isPlaying ? NotYet : Whole;
                 continue;
             }
 
-            string id = ids != null && i < ids.Count ? ids[i] : null;
-            Fronts[i] = id != null && _fronts.TryGetValue(id, out float front) ? front : NotYet;
+            Fronts[i] = slotId != null && (_fronts.TryGetValue(slotId, out float front) ||
+                                           _fills != null && _fills.TryGetValue(slotId, out front)) ? front : NotYet;
         }
 
         Shader.SetGlobalFloatArray(FrontsId, Fronts);
+        Shader.SetGlobalFloatArray(IsPoolId, IsPool);
     }
 }

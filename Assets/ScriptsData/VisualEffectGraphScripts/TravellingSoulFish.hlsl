@@ -24,9 +24,10 @@ float4 _TravelSoulFishPositions[TRAVELFISH_MAX];
 float  _TravelSoulFishCount;
 float  _TravelSoulFishSize;      // world-space width/height of one fish
 float  _TravelSoulFishStrength;  // master multiplier on the result
+float4 _TravelSoulFishGlow;      // x = glow radius (world units), y = glow intensity 0–1
 
 // WorldPos : fragment world position (Position node, World space)
-// Colour   : RGBA of the fish covering this pixel
+// Colour   : RGBA of the fish covering this pixel, over its white glow on the water
 // Alpha    : coverage on its own — lerp the water toward white with this
 void TravellingSoulFish_float(
     float3 WorldPos,
@@ -35,9 +36,11 @@ void TravellingSoulFish_float(
 {
     float4 accum = float4(0.0, 0.0, 0.0, 0.0);
     float  cover = 0.0;
+    float  glow  = 0.0;
 
     int   count = min((int)_TravelSoulFishCount, TRAVELFISH_MAX);
     float gsize = max(_TravelSoulFishSize, 1e-4);
+    float glowR = max(_TravelSoulFishGlow.x, 1e-4);
 
     for (int i = 0; i < TRAVELFISH_MAX; i++)
     {
@@ -66,10 +69,20 @@ void TravellingSoulFish_float(
         // Strongest wins, so fish passing over each other don't blow out to white.
         accum = max(accum, t);
         cover = max(cover, t.a);
+
+        // A soft white glow on the water round each river fish. Only the river's: a fish in a
+        // tank's bowl carries its own size in .w and gets none.
+        float g = (1.0 - smoothstep(0.0, glowR, length(d))) * (P.w > 0.0 ? 0.0 : 1.0);
+        glow = max(glow, g);
     }
 
-    Colour = accum * _TravelSoulFishStrength;
-    Alpha  = cover * _TravelSoulFishStrength;
+    // The fish laid over its glow. No glow = exactly the fish as before.
+    glow *= saturate(_TravelSoulFishGlow.y);
+    float  a   = cover + glow * (1.0 - cover);
+    float3 rgb = a > 1e-4 ? (accum.rgb * cover + glow * (1.0 - cover)) / a : accum.rgb;
+
+    Colour = float4(rgb, a) * _TravelSoulFishStrength;
+    Alpha  = a * _TravelSoulFishStrength;
 }
 
 // Half variant — Shader Graph appends _float or _half depending on node/graph precision, and a

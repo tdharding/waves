@@ -166,6 +166,7 @@ public partial class LevelSelectDesignerWindow
             centreXZ       = at,
             height         = _data.fogHeightOffset,
             boundsCentreXZ = at,
+            blobCount      = _data.fogMap != null ? _data.fogMap.blobCount : 0,
         };
         zone.boundsSizeXZ = new Vector2(zone.size, zone.size);
         _data.fogZones.Add(zone);
@@ -521,6 +522,14 @@ public partial class LevelSelectDesignerWindow
                                         "squares. 0 = none."),
             zone.smoothing, 0, 20);
 
+        // A zone from before this setting reads 0 and follows the Fog Map; it shows the map's count
+        // until it is moved.
+        int mapCount  = _data.fogMap != null ? _data.fogMap.blobCount : 12;
+        int blobCount = EditorGUILayout.IntSlider(
+            new GUIContent("Blob Count", "How many fog masses are kept alive round the boat while it " +
+                                         "is in this zone, in place of the Fog Map's Blob Count."),
+            zone.blobCount > 0 ? zone.blobCount : mapCount, 1, 80);
+
         EditorGUILayout.LabelField("Bounds", EditorStyles.miniBoldLabel);
         Vector2 boundsCentre = EditorGUILayout.Vector2Field(
             new GUIContent("Centre", "Centre of the zone's bounds, world X and Z."), zone.boundsCentreXZ);
@@ -540,6 +549,7 @@ public partial class LevelSelectDesignerWindow
             zone.subdivisions       = subdivisions;
             zone.landscapeInfluence = landscapeInfluence;
             zone.smoothing          = smoothing;
+            if (blobCount != (zone.blobCount > 0 ? zone.blobCount : mapCount)) zone.blobCount = blobCount;
             zone.boundsCentreXZ = boundsCentre;
             zone.boundsSizeXZ   = boundsSize;
             MarkDirty();
@@ -582,6 +592,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildFogZones()
     {
+        if (HeldByGenerateLock("RebuildFogZones")) return;
         if (_data == null) return;
 
         bool anyZones = _data.fogZones != null && _data.fogZones.Count > 0;
@@ -610,6 +621,7 @@ public partial class LevelSelectDesignerWindow
     /// <summary>Rebuilds one zone, in place.</summary>
     private void RebuildFogZone(LevelSelectDesignerData.DesignerFogZone zone)
     {
+        if (HeldByGenerateLock("RebuildFogZone", zone?.zoneId)) return;
         if (zone == null) return;
         BuildFogZone(zone, FogZonesRoot(true));
         ApplyFogPlaneMode();
@@ -723,7 +735,7 @@ public partial class LevelSelectDesignerWindow
         var fz = root.GetComponent<FogZone>();
         if (fz == null) fz = Undo.AddComponent<FogZone>(root);
         Undo.RecordObject(fz, "Configure Fog Zone");
-        fz.Configure(mr, box, zone.size, zone.edgeFade, _data.fogZoneFadeTime, zone.shape);
+        fz.Configure(mr, box, zone.size, zone.edgeFade, _data.fogZoneFadeTime, zone.shape, zone.blobCount);
         EditorUtility.SetDirty(fz);
     }
 

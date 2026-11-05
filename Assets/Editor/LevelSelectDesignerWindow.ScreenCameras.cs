@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Unity.Cinemachine;
 using UnityEditor;
@@ -13,7 +14,7 @@ using UnityEngine.Rendering;
 /// <see cref="LevelSelectScreenCamera"/> for the runtime.
 ///
 /// Screen Camera follows Camera Influence: switching it on spawns ScreenCamera_&lt;node&gt;_&lt;L/R&gt;
-/// under SCREENCAMERAS, square in front of the screen and far enough back to frame it; Tweak in
+/// under SCREENCAMERAS, at the hand-set puzzle screen angle and far enough back to frame it; Tweak in
 /// Cinemachine View opens it there to set by hand. SCREENCAMERAS is never cleared — the cameras are
 /// set by hand — so switching it off only switches the camera off. It is pinned to its screen: each
 /// time the screen is rebuilt somewhere else the camera is moved and turned with it. It is removed
@@ -26,6 +27,16 @@ public partial class LevelSelectDesignerWindow
 
     // How much of the view's height (or width, whichever is tighter) a fresh camera gives the screen.
     private const float ScreenCameraFill = 0.8f;
+
+    // Where a fresh camera stands and how it is turned: the angle set by hand on World2's first fish
+    // pool puzzle screen (2026-11-04). The place is in the screen's own frame, as shares of the
+    // straight-on distance above: out along its facing, along its right (Cross(up, facing)) and up.
+    private const float ScreenCameraOut   =  0.7104804f;
+    private const float ScreenCameraRight = -0.4973279f;
+    private const float ScreenCameraUp    =  0.0234717f;
+    // Turned round from looking straight at the screen, and tipped (Unity's x: negative looks up).
+    private const float ScreenCameraYaw   = -37.574047f;
+    private const float ScreenCameraPitch = -0.21f;
 
     private const string RimNodeScreenPictureMaterialPath =
         "Assets/TextureMatShader/LevelSelectMaterials/RimNodeScreenPictureMat.mat";
@@ -54,10 +65,19 @@ public partial class LevelSelectDesignerWindow
         if (edited.interact == null || !edited.interact.enabled) return;
 
         EditorGUI.indentLevel++;
-        edited.screenFadeTime = Mathf.Max(0f, EditorGUILayout.FloatField(
-            new GUIContent("Fade Time", "How long the picture takes to fade in on the screen once the " +
-                                        "key is pressed, in seconds. Pressing it again takes it straight down."),
-            edited.screenFadeTime));
+        edited.screenShows = (LevelSelectDesignerData.ScreenShows)EditorGUILayout.EnumPopup(
+            new GUIContent("Shows", "Poster: the poster above fades in on the screen. Gate Puzzle: drag the " +
+                                    "sphere N → S → W → E to open a Soul Fish Area pool's gate."),
+            edited.screenShows);
+
+        if (edited.screenShows == LevelSelectDesignerData.ScreenShows.GatePuzzle)
+            DrawGatePuzzleFields(edited);
+
+        if (edited.screenShows == LevelSelectDesignerData.ScreenShows.Poster)
+            edited.screenFadeTime = Mathf.Max(0f, EditorGUILayout.FloatField(
+                new GUIContent("Fade Time", "How long the picture takes to fade in on the screen once the " +
+                                            "key is pressed, in seconds. Pressing it again takes it straight down."),
+                edited.screenFadeTime));
 
         edited.screenCamera = EditorGUILayout.ToggleLeft(new GUIContent("Screen Camera",
             "A camera standing in front of this screen. While its picture is up the view cuts to it, and " +
@@ -83,9 +103,135 @@ public partial class LevelSelectDesignerWindow
         EditorGUI.indentLevel--;
     }
 
+    /// <summary>
+    /// The gate puzzle's preset, with a button into the Gate Puzzle Tuner, and which pool's gate it
+    /// opens — every Soul Fish Area pool, or the nearest gate.
+    /// </summary>
+    private void DrawGatePuzzleFields(LevelSelectDesignerData.RimNodeTopping edited)
+    {
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            var picked = LevelSelectRiverPresetLibrary.DrawPicker(new GUIContent("Preset",
+                "How the puzzle looks, plays and sounds. Presets are kept in " + GatePuzzleTuner.Folder +
+                " and tuned in the Gate Puzzle Tuner. None: the defaults."), edited.gatePuzzlePreset,
+                GatePuzzleTuner.Folder);
+            edited.gatePuzzlePreset = (GatePuzzlePreset)EditorGUILayout.ObjectField(
+                picked, typeof(GatePuzzlePreset), false, GUILayout.Width(120f));
+
+            if (GUILayout.Button(new GUIContent("Tuner", "Opens this preset in the Gate Puzzle Tuner."),
+                                 GUILayout.Width(50f)))
+            {
+                GatePuzzleTuner.Open(edited.gatePuzzlePreset);
+                GUIUtility.ExitGUI();
+            }
+        }
+
+        var pools  = _data.pools.FindAll(p => p != null && p.soulFishArea);
+        var ids    = new List<string> { "" };
+        var labels = new List<GUIContent> { new GUIContent("Nearest gate") };
+        foreach (var pool in pools)
+        {
+            ids.Add(pool.nodeId);
+            labels.Add(new GUIContent(NodeLabel(pool.nodeId).Replace('/', '-')));
+        }
+
+        string current = edited.opensGate ?? "";
+        int    index   = ids.IndexOf(current);
+        if (index < 0)
+        {
+            ids.Add(current);
+            labels.Add(new GUIContent("(pool no longer a Soul Fish Area)"));
+            index = ids.Count - 1;
+        }
+
+        int chosen = EditorGUILayout.Popup(new GUIContent("Opens Gate",
+            "Which Soul Fish Area pool's gate solving the puzzle opens. Nearest gate: whichever stands " +
+            "closest to this screen."), index, labels.ToArray());
+        edited.opensGate = ids[chosen];
+    }
+
     // ─────────────────────────────────────────────
     // BUILDING
     // ─────────────────────────────────────────────
+
+    private const string GatePuzzleChild = "Puzzle";
+
+    /// <summary>
+    /// The Gate Puzzle Tuner moved the shape of <paramref name="preset"/>: every rim node with a
+    /// screen showing a gate puzzle in it is rebuilt after the Rebuild Delay, so the tuner's edits
+    /// show without a Generate.
+    /// </summary>
+    private void OnGatePuzzleShapeChanged(GatePuzzlePreset preset)
+    {
+        if (_data?.rimNodes == null || preset == null) return;
+        foreach (var rim in _data.rimNodes)
+        {
+            if (rim == null) continue;
+            if (!WearsGatePuzzle(rim.ToppingOn(1), preset) &&
+                !(rim.side == LevelSelectDesignerData.RimNodeSide.Both && WearsGatePuzzle(rim.ToppingOn(-1), preset)))
+                continue;
+
+            string nodeId = rim.nodeId;
+            s_towerFieldsEdited = true;   // the paused rebuild — the tuner's fields are dragged
+            RebuildAfterTowerEdit("RimNode:" + nodeId, () => RebuildRimNodesAt(nodeId));
+        }
+        Repaint();
+    }
+
+    private static bool WearsGatePuzzle(LevelSelectDesignerData.RimNodeTopping topping, GatePuzzlePreset preset)
+        => topping != null && topping.screen
+           && topping.screenShows == LevelSelectDesignerData.ScreenShows.GatePuzzle
+           && topping.gatePuzzlePreset == preset;
+
+    // How far in front of the screen's glow the puzzle's slab stands, in metres.
+    private const float GatePuzzleOffset = 0.001f;
+
+    /// <summary>
+    /// The gate puzzle on a screen, built as river run stone like every other generated piece and
+    /// drawn in the river material: the slab with its grooves and cups, and the sphere on its rod
+    /// resting in the middle, under a frame that undoes the screen's stretch so it is all in metres. The
+    /// shape comes from the screen's preset (the Gate Puzzle Tuner's while it is live on it), the
+    /// stones from the Run Shading Tuner's Gate Puzzles Designation. What the puzzle was built to
+    /// is handed to <paramref name="puzzle"/>, which plays by it.
+    /// </summary>
+    private void BuildGatePuzzle(GameObject screen, LevelSelectGatePuzzleInteract puzzle, string nodeId, int side,
+                                 float rimTopWorldY)
+    {
+        string label = $"{SanitiseAssetName(nodeId)}_{(side > 0 ? "R" : "L")}";
+
+        Vector3 s      = screen.transform.lossyScale;
+        float   width  = Mathf.Max(Mathf.Abs(s.x), 1e-4f);
+        float   height = Mathf.Max(Mathf.Abs(s.y), 1e-4f);
+
+        var frame = new GameObject(GatePuzzleChild);
+        Undo.RegisterCreatedObjectUndo(frame, "Place Gate Puzzle");
+        frame.transform.SetParent(screen.transform, false);
+        frame.transform.localPosition = new Vector3(0f, 0f, -GatePuzzleOffset);
+        frame.transform.localScale    = new Vector3(1f / width, 1f / height, 1f / Mathf.Max(Mathf.Abs(s.z), 1e-4f));
+
+        // The rim top in the frame's own height, which the waterline is placed off — measured up
+        // the screen's lean, so a leaning screen's frame reads it as it stands.
+        float rimTopY = (rimTopWorldY - frame.transform.position.y) / Mathf.Max(frame.transform.up.y, 0.1f);
+
+        var built = GatePuzzleMesh.Build(GatePuzzlePreset.Resolve(puzzle.preset), width, height,
+                                         StoneShadingForBuild, rimTopY);
+
+        var backdrop = SaveGeneratedMesh($"GatePuzzle_{label}", built.backdrop);
+        var handle   = SaveGeneratedMesh($"GatePuzzleHandle_{label}", built.handle);
+        if (backdrop != null) NewMeshChild(frame, "Backdrop", backdrop);
+        if (handle != null)
+        {
+            var go = NewMeshChild(frame, "Handle", handle);
+            go.transform.localPosition = Vector3.zero;
+            puzzle.handle = go.transform;
+        }
+
+        puzzle.armX         = built.armX;
+        puzzle.armY         = built.armY;
+        puzzle.nodeRadius   = built.nodeRadius;
+        puzzle.sphereRadius = built.sphereRadius;
+        puzzle.sphereZ      = built.sphereZ;
+    }
 
     /// <summary>
     /// The one material every screen's picture shares — plain unlit, see-through, so the picture is
@@ -123,12 +269,13 @@ public partial class LevelSelectDesignerWindow
     }
 
     /// <summary>
-    /// Everything a screen carries once it is placed: the picture quad just in front of it, the
-    /// point that notices the boat, the interaction, and its camera brought up to date. With
-    /// Interact off none of it is left on the screen, so generating again takes it away.
+    /// Everything a screen carries once it is placed: the picture quad just in front of it (or the
+    /// gate puzzle on it), the point that notices the boat, the interaction, and its camera brought
+    /// up to date. With Interact off none of it is left on the screen, so generating again takes it
+    /// away. <paramref name="rimTopWorldY"/> is the rim top beside the screen, in the world.
     /// </summary>
     private void ApplyScreenInteract(GameObject screen, LevelSelectDesignerData.RimNodeTopping topping,
-                                     string nodeId, int side, float width, float height)
+                                     string nodeId, int side, float width, float height, float rimTopWorldY)
     {
         var interact = topping.interact;
 
@@ -136,6 +283,23 @@ public partial class LevelSelectDesignerWindow
         var camera = RefreshScreenCamera(screen.transform, topping, nodeId, side, width, height);
 
         if (interact == null || !interact.enabled) return;
+
+        if (topping.screenShows == LevelSelectDesignerData.ScreenShows.GatePuzzle)
+        {
+            var puzzlePoint = Undo.AddComponent<LevelSelectInteractPoint>(screen);
+            var puzzle      = Undo.AddComponent<LevelSelectGatePuzzleInteract>(screen);
+
+            puzzlePoint.prompt  = interact.prompt;
+            puzzlePoint.radius  = interact.radius;
+            puzzle.preset       = topping.gatePuzzlePreset;
+            puzzle.opensGate    = topping.opensGate ?? "";
+            puzzle.screenCamera = camera;
+            BuildGatePuzzle(screen, puzzle, nodeId, side, rimTopWorldY);
+
+            EditorUtility.SetDirty(puzzlePoint);
+            EditorUtility.SetDirty(puzzle);
+            return;
+        }
 
         // Just in front of the glow, the size of the screen (the parent's scale), hidden until pressed.
         var picture = new GameObject(ScreenPictureChild);
@@ -213,8 +377,9 @@ public partial class LevelSelectDesignerWindow
     }
 
     /// <summary>
-    /// A new camera for a screen: square in front of it, looking straight at its middle, far enough
-    /// back that the screen fills most of the view, with the follow camera's lens and a near clip
+    /// A new camera for a screen: at the angle set by hand on World2's first fish pool puzzle screen,
+    /// sized to the screen (the straight-on distance at which it would fill most of the view, scaled
+    /// by that angle's place), with the follow camera's lens and a near clip
     /// close enough not to cut into it. Kept switched off — the follow camera stands where it does.
     /// </summary>
     private LevelSelectScreenCamera SpawnScreenCamera(string nodeId, int side, Vector3 centre, Vector3 facing,
@@ -231,13 +396,18 @@ public partial class LevelSelectDesignerWindow
         float back    = Mathf.Max(0.5f * height / tanHalf, 0.5f * width / (tanHalf * aspect)) / ScreenCameraFill;
         lens.NearClipPlane = Mathf.Min(lens.NearClipPlane, back * 0.25f);
 
-        Vector3 at = centre + facing * back;
+        Vector3 right = Vector3.Cross(Vector3.up, facing);
+        Vector3 at    = centre + back * (facing * ScreenCameraOut + right * ScreenCameraRight
+                                         + Vector3.up * ScreenCameraUp);
+        Quaternion look = Quaternion.AngleAxis(ScreenCameraYaw, Vector3.up)
+                        * Quaternion.LookRotation(-facing, Vector3.up)
+                        * Quaternion.Euler(ScreenCameraPitch, 0f, 0f);
 
         var parent = FindOrCreateParent(ScreenCamerasParent);
         var go     = new GameObject(ScreenCameraName(nodeId, side));
         Undo.RegisterCreatedObjectUndo(go, "Screen Camera");
         go.transform.SetParent(parent.transform, false);
-        go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-facing, Vector3.up));
+        go.transform.SetPositionAndRotation(at, look);
 
         var cam = go.AddComponent<CinemachineCamera>();
         cam.Lens    = lens;

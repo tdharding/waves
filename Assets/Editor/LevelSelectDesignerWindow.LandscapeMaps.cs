@@ -234,6 +234,25 @@ public partial class LevelSelectDesignerWindow
                 PushLandscapeMaps(true);
             }
 
+            if (MapsTextureTab)
+            {
+                EditorGUILayout.Space(4);
+                EditorGUILayout.LabelField("Soften Edges", EditorStyles.boldLabel);
+
+                EditorGUI.BeginChangeCheck();
+                float red    = SoftenEdgesSlider("Red",    _mapsWorking.softenRed);
+                float blue   = SoftenEdgesSlider("Blue",   _mapsWorking.softenBlue);
+                float yellow = SoftenEdgesSlider("Yellow", _mapsWorking.softenYellow);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    Undo.RecordObject(this, "Landscape Map Soften Edges");
+                    _mapsWorking.softenRed    = red;
+                    _mapsWorking.softenBlue   = blue;
+                    _mapsWorking.softenYellow = yellow;
+                    PushLandscapeMaps(false);   // shading only — nothing stands on it to re-place
+                }
+            }
+
             EditorGUILayout.Space(4);
             EditorGUILayout.LabelField("Brush", EditorStyles.boldLabel);
             if (MapsTextureTab) DrawMapsTextureColour();
@@ -293,6 +312,14 @@ public partial class LevelSelectDesignerWindow
             }
         }
     }
+
+    private static float SoftenEdgesSlider(string colour, float value) =>
+        EditorGUILayout.Slider(
+            new GUIContent(colour,
+                           $"How soft the edges of the {colour} areas are, where they meet the other colours " +
+                           "and the unpainted Landscape. 0 is a crisp line that still runs in smooth curves; " +
+                           "1 fades the colour out across the cells. The canvas shows it as the ground will."),
+            value, 0f, 1f);
 
     /// <summary>The Height and Noise tabs' brush: mode, Draw's blend mode, the grey and the eye dropper.</summary>
     private void DrawMapsGreyBrush()
@@ -569,6 +596,8 @@ public partial class LevelSelectDesignerWindow
         {
             PlaceAllSpikes();
             PlaceAllNomKabarTrees();
+            PlaceAllBlobStructures();
+            PlaceAllStructureSpheres();
             PlaceAllStructures();
         }
         Repaint();
@@ -651,6 +680,7 @@ public partial class LevelSelectDesignerWindow
         Grid(maps.noise);
         Add(-9f);
         if (maps.texture != null) Grid(maps.texture);
+        Add(maps.softenRed); Add(maps.softenBlue); Add(maps.softenYellow);
         return h;
     }
 
@@ -912,8 +942,9 @@ public partial class LevelSelectDesignerWindow
         var area = MapGridArea(grid);
         if (grid.IsEmpty || area.width <= 0f || area.height <= 0f) return;
 
+        int scale = MapsOverlayScale(grid);
         if (_mapsOverlayDirty || _mapsOverlayTab != _mapsTab || _mapsOverlay == null ||
-            _mapsOverlay.width != grid.cellsX || _mapsOverlay.height != grid.cellsZ)
+            _mapsOverlay.width != grid.cellsX * scale || _mapsOverlay.height != grid.cellsZ * scale)
             BuildLandscapeMapsOverlay(grid);
 
         // X is negated on the canvas: the world's max X is the left edge, its min Z the top.
@@ -927,33 +958,52 @@ public partial class LevelSelectDesignerWindow
         GUI.color = prev;
     }
 
+    // The Texture tab's canvas is drawn at several pixels a cell, so the painted areas show with
+    // the edges their Soften Edges gives them on the ground — capped at about this many pixels
+    // across, as it is rebuilt on every stroke.
+    private const int MapsTextureOverlayPixels = 512, MapsTextureOverlayMaxScale = 8;
+
+    /// <summary>Pixels per cell the canvas overlay is built at: the cells themselves, but on the Texture tab several.</summary>
+    private int MapsOverlayScale(LandscapeMapGrid grid)
+    {
+        if (!MapsTextureTab) return 1;
+        int cells = Mathf.Max(1, Mathf.Max(grid.cellsX, grid.cellsZ));
+        return Mathf.Clamp(MapsTextureOverlayPixels / cells, 1, MapsTextureOverlayMaxScale);
+    }
+
     private void BuildLandscapeMapsOverlay(LandscapeMapGrid grid)
     {
-        int w = grid.cellsX, h = grid.cellsZ;
+        bool texture = MapsTextureTab;
+        int  scale   = MapsOverlayScale(grid);
+        int  w = grid.cellsX * scale, h = grid.cellsZ * scale;
         if (_mapsOverlay == null || _mapsOverlay.width != w || _mapsOverlay.height != h)
         {
             if (_mapsOverlay != null) DestroyImmediate(_mapsOverlay);
             _mapsOverlay = new Texture2D(w, h, TextureFormat.RGBA32, false)
             {
                 hideFlags  = HideFlags.HideAndDontSave,
-                filterMode = FilterMode.Point,   // the cells as painted
                 wrapMode   = TextureWrapMode.Clamp,
             };
         }
+        // Greys as the cells were painted; the Texture tab's softened edges smoothed between its pixels.
+        _mapsOverlay.filterMode = texture ? FilterMode.Bilinear : FilterMode.Point;
         if (_mapsOverlayPixels == null || _mapsOverlayPixels.Length != w * h) _mapsOverlayPixels = new Color32[w * h];
 
         // Pixel (i, j): i runs screen left to right (world X high to low), j screen bottom to top
         // (world Z high to low) — GUI.DrawTexture puts row 0 at the bottom.
-        bool texture = MapsTextureTab;
         for (int j = 0; j < h; j++)
         for (int i = 0; i < w; i++)
         {
-            float cell = grid.cells[(h - 1 - j) * w + (w - 1 - i)];
-            if (texture)   // the colours as painted; unpainted cells left clear, so the map shows through
+            if (texture)   // the colours as the ground will wear them; unpainted left clear, so the map shows through
             {
-                _mapsOverlayPixels[j * w + i] = MapsTextureCanvas[Mathf.Clamp(Mathf.RoundToInt(cell), 0, 3)];
+                // In cells from the min X / min Z edge, cell centres on whole numbers.
+                float u = grid.cellsX - (i + 0.5f) / scale - 0.5f;
+                float v = grid.cellsZ - (j + 0.5f) / scale - 0.5f;
+                _mapsWorking.PaintWeights(u, v, out float red, out float blue, out float yellow);
+                _mapsOverlayPixels[j * w + i] = MapsTexturePixel(red, blue, yellow);
                 continue;
             }
+            float cell = grid.cells[(h - 1 - j) * w + (w - 1 - i)];
             byte g = (byte)Mathf.RoundToInt(cell * 255f);
             _mapsOverlayPixels[j * w + i] = new Color32(g, g, g, 255);
         }
@@ -962,6 +1012,22 @@ public partial class LevelSelectDesignerWindow
 
         _mapsOverlayDirty = false;
         _mapsOverlayTab   = _mapsTab;
+    }
+
+    /// <summary>The canvas colours mixed by how much of the point each has, as see-through as the Landscape left.</summary>
+    private static Color32 MapsTexturePixel(float red, float blue, float yellow)
+    {
+        float sum = red + blue + yellow;
+        if (sum <= 1e-4f) return MapsTextureCanvas[LandscapeMaps.TextureNone];
+
+        Color32 r = MapsTextureCanvas[LandscapeMaps.TextureRed];
+        Color32 b = MapsTextureCanvas[LandscapeMaps.TextureBlue];
+        Color32 y = MapsTextureCanvas[LandscapeMaps.TextureYellow];
+        float   k = 1f / sum;
+        return new Color32((byte)Mathf.RoundToInt((r.r * red + b.r * blue + y.r * yellow) * k),
+                           (byte)Mathf.RoundToInt((r.g * red + b.g * blue + y.g * yellow) * k),
+                           (byte)Mathf.RoundToInt((r.b * red + b.b * blue + y.b * yellow) * k),
+                           (byte)Mathf.RoundToInt(Mathf.Clamp01(sum) * 255f));
     }
 
     /// <summary>The brush's size round the mouse, Landscape Maps mode only.</summary>

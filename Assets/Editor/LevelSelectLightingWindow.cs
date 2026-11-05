@@ -12,7 +12,7 @@ using UnityEngine;
 /// view, is live at once. A <see cref="LevelSelectLightingPreset"/> keeps a copy of its values:
 /// Load puts them on the light, Save writes the light's back.
 /// </summary>
-public class LevelSelectLightingWindow : EditorWindow
+public partial class LevelSelectLightingWindow : EditorWindow
 {
     [MenuItem("Tools/Tuners/Level Select Lighting", false, 219)]
     public static void Open() => GetWindow<LevelSelectLightingWindow>("Lighting");
@@ -42,13 +42,32 @@ public class LevelSelectLightingWindow : EditorWindow
         }
 
         EditorApplication.update += RemindToSave;
+        OnEnableLitAreas();
     }
 
-    private void OnDisable() => EditorApplication.update -= RemindToSave;
+    private void OnDisable()
+    {
+        EditorApplication.update -= RemindToSave;
+        OnDisableLitAreas();
+    }
 
     private void OnGUI()
     {
+        // An edit, Load or Save brings the "unsaved changes?" check forward, so closing straight
+        // after asks right. In a finally, so a button that ends in ExitGUI still counts.
+        EditorGUI.BeginChangeCheck();
+        try     { DrawTuner(); }
+        finally { if (EditorGUI.EndChangeCheck()) _saveReminder.Edited(); }
+    }
+
+    private void DrawTuner()
+    {
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
+
+        // First, so the light can be found in the scene quickly.
+        var current = LevelSelectLight.Current;
+        if (current != null && GUILayout.Button("Select Light Object"))
+            Selection.activeGameObject = current.gameObject;
 
         EditorGUILayout.LabelField(
             "The made-up light the river runs, the landscape and the spikes are all turned " +
@@ -66,6 +85,13 @@ public class LevelSelectLightingWindow : EditorWindow
                 "unlit.",
                 MessageType.Warning);
             if (GUILayout.Button("Spawn Light")) Spawn();
+
+            // Neither of these needs the light: the outer glow is on the scene's
+            // BrightnessGlowController, the fade on the world's White Fade Preset.
+            DrawOuterGlow();
+            EditorGUILayout.Space();
+            WhiteFadeTunerSection.Draw();
+
             EditorGUILayout.EndScrollView();
             return;
         }
@@ -76,15 +102,21 @@ public class LevelSelectLightingWindow : EditorWindow
         DrawShadowBake(light);
         DrawRiverGlow(light);
         DrawSoulPathGlow(light);
+        DrawLitAreas(light);
+        DrawOuterGlow();
 
         EditorGUILayout.Space();
-        if (GUILayout.Button("Select Light Object")) Selection.activeGameObject = light.gameObject;
+        WhiteFadeTunerSection.Draw();
 
         EditorGUILayout.EndScrollView();
     }
 
     // The scene view moving the light, or a bake finishing, should show here without a hover.
-    private void OnInspectorUpdate() => Repaint();
+    private void OnInspectorUpdate()
+    {
+        TickLitAreas();
+        Repaint();
+    }
 
     private static void DrawLight(LevelSelectLight light)
     {
@@ -128,7 +160,8 @@ public class LevelSelectLightingWindow : EditorWindow
         EditorGUILayout.LabelField(
             "A pool of light round the boat on the river runs, the landscape hills and the river " +
             "water, with the faces turned towards the boat brightening more. Not on the spikes " +
-            "or the trees. Facing Strength leaves the water out — it faces straight up.",
+            "or the trees. Facing Strength leaves the water out — it faces straight up. Wave " +
+            "Bands & Ripples brightens the water's lines inside the pool.",
             EditorStyles.wordWrappedMiniLabel);
 
         var so = new SerializedObject(light);
@@ -139,6 +172,7 @@ public class LevelSelectLightingWindow : EditorWindow
         EditorGUILayout.PropertyField(so.FindProperty("boatLightStrength"), new GUIContent("Strength"));
         EditorGUILayout.PropertyField(so.FindProperty("boatLightFacing"), new GUIContent("Facing Strength"));
         EditorGUILayout.PropertyField(so.FindProperty("boatLightColour"), new GUIContent("Colour"));
+        EditorGUILayout.PropertyField(so.FindProperty("boatLightWaterLines"), new GUIContent("Wave Bands & Ripples"));
         if (EditorGUI.EndChangeCheck())
         {
             so.ApplyModifiedProperties();
@@ -188,7 +222,11 @@ public class LevelSelectLightingWindow : EditorWindow
                                        "moving anything that casts them.",
                                        EditorStyles.wordWrappedMiniLabel);
 
-        if (GUILayout.Button("Bake Shadows")) LevelSelectShadowBaker.Bake(light);
+        if (GUILayout.Button("Bake Shadows"))
+        {
+            LevelSelectShadowBaker.Bake(light);
+            CheckAllLitAreas(light);
+        }
     }
 
     /// <summary>
@@ -205,6 +243,8 @@ public class LevelSelectLightingWindow : EditorWindow
         so.Update();
         EditorGUI.BeginChangeCheck();
         EditorGUILayout.PropertyField(so.FindProperty("glowStrength"), new GUIContent("Glow Strength"));
+        EditorGUILayout.PropertyField(so.FindProperty("glowKeepColour"), new GUIContent("Keep Bank Colour"));
+        EditorGUILayout.PropertyField(so.FindProperty("glowFacing"), new GUIContent("Glow Facing"));
         EditorGUILayout.PropertyField(so.FindProperty("glowReach"), new GUIContent("Glow Reach"));
         EditorGUILayout.PropertyField(so.FindProperty("riverGlowResolution"), new GUIContent("Resolution"));
         if (EditorGUI.EndChangeCheck())
@@ -251,6 +291,7 @@ public class LevelSelectLightingWindow : EditorWindow
         so.Update();
         EditorGUI.BeginChangeCheck();
         EditorGUILayout.PropertyField(so.FindProperty("soulGlowResolution"), new GUIContent("Resolution"));
+        EditorGUILayout.PropertyField(so.FindProperty("soulPoolGlowStrength"), new GUIContent("Pool Glow Strength"));
         if (EditorGUI.EndChangeCheck())
         {
             so.ApplyModifiedProperties();
@@ -283,10 +324,47 @@ public class LevelSelectLightingWindow : EditorWindow
                                     $"at {light.soulGlowBakedResolution:0.##}. Bake again to change it.",
                                     MessageType.Warning);
         else if (!SoulPathGlowBaker.RoutesMatch(light, data))
-            EditorGUILayout.HelpBox("The soul routes have changed since the glow was baked. Bake " +
+            EditorGUILayout.HelpBox("The soul routes or soul juice tanks have changed since the glow was baked. Bake " +
                                     "again to match.", MessageType.Warning);
 
         if (GUILayout.Button("Bake Soul Path Glow")) SoulPathGlowBaker.Bake(light, data, look);
+    }
+
+    /// <summary>
+    /// How the angel's and the boat's outer glow meet the picture. These live on the scene's
+    /// BrightnessGlowController, not the light, so they are not part of a lighting preset.
+    /// </summary>
+    private static void DrawOuterGlow()
+    {
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("Angel / Boat Glow", EditorStyles.boldLabel);
+
+        var glow = Object.FindFirstObjectByType<BrightnessGlowController>();
+        if (glow == null)
+        {
+            EditorGUILayout.HelpBox("No BrightnessGlowController in the scene, so there is no angel " +
+                                    "or boat glow.", MessageType.Info);
+            return;
+        }
+
+        EditorGUILayout.LabelField(
+            "Set on the scene's BrightnessGlowController, so a lighting preset does not keep them.",
+            EditorStyles.wordWrappedMiniLabel);
+
+        var so = new SerializedObject(glow);
+        so.Update();
+        DrawGlowField(so, "angelGlowBlend", "Angel Glow Blend");
+        DrawGlowField(so, "angelGlowSaturation", "Angel Glow Saturation");
+        DrawGlowField(so, "boatGlowBlend", "Boat Glow Blend");
+        DrawGlowField(so, "boatGlowSaturation", "Boat Glow Saturation");
+        so.ApplyModifiedProperties();
+    }
+
+    // Own label, the controller's tooltip.
+    private static void DrawGlowField(SerializedObject so, string field, string label)
+    {
+        var prop = so.FindProperty(field);
+        EditorGUILayout.PropertyField(prop, new GUIContent(label, prop.tooltip));
     }
 
     private static void Refresh()
@@ -370,11 +448,11 @@ public class LevelSelectLightingWindow : EditorWindow
         Repaint();
     }
 
-    private void SaveToPreset(LevelSelectLight light, string reminder = null)
+    private void SaveToPreset(LevelSelectLight light, string reminder = null, bool ask = true)
     {
         if (!TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)) return;
 
-        if (!EditorUtility.DisplayDialog(
+        if (ask && !EditorUtility.DisplayDialog(
                 "Save Lighting",
                 reminder +
                 $"Overwrite '{activePreset.name}' with the current light values?\n\n" +
@@ -390,16 +468,25 @@ public class LevelSelectLightingWindow : EditorWindow
         Debug.Log($"[LevelSelectLightingWindow] Saved to {activePreset.name}");
     }
 
-    // Ten minutes of changes the preset hasn't got, and Save asks for itself.
+    // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
     private void RemindToSave()
     {
         var light = LevelSelectLight.Current;
-        if (light == null) return;
 
-        _saveReminder.Tick(
-            () => TunerLoadedPreset.IsLoaded(activePreset, loadedPreset) &&
-                  TunerSaveChanges.List(activePreset, p => p.CopyFrom(light)).Count > 0,
+        _saveReminder.Tick(this, activePreset,
+            () => light != null && TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)
+                ? TunerSaveChanges.List(activePreset, p => p.CopyFrom(light))
+                : null,
+            (unsaved, message) => (hasUnsavedChanges, saveChangesMessage) = (unsaved, message),
             reminder => SaveToPreset(light, reminder));
+    }
+
+    // Save on the "unsaved changes" prompt when closing — that prompt has listed them already.
+    public override void SaveChanges()
+    {
+        var light = LevelSelectLight.Current;
+        if (light != null) SaveToPreset(light, ask: false);
+        base.SaveChanges();
     }
 
     private void SaveAsNewPreset(LevelSelectLight light)

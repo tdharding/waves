@@ -218,7 +218,21 @@ static class SceneViewFogGizmos
         // point counts at — the plane within Below under it or Above over it — and green carries
         // on past both ends, where it is skipped. The boat is never height-tested, so has none.
         // A column is tested base to top, so its red runs from Above under its base to Below over its top.
-        if (!ReferenceEquals(r, mgr.BoatRepeller))
+        // A river run point is tested against its rim instead: red is every fog height under the
+        // rim top (where it counts), green from the rim top up (fog passing over the river).
+        if (r is IFogRepellerRim rim)
+        {
+            float rimY = rim.RimTopY;
+            Vector3 at = new Vector3(c.x, rimY, c.z);
+            float len  = Mathf.Max(HandleUtility.GetHandleSize(at) * 0.6f, 0.05f);
+            float a    = (active ? 0.8f : 0.25f) * opacity;
+
+            Handles.color = new Color(0.95f, 0.25f, 0.2f, a);
+            Handles.DrawLine(new Vector3(c.x, rimY - len, c.z), at, 2f);
+            Handles.color = new Color(0.35f, 0.85f, 0.35f, a);
+            Handles.DrawLine(at, new Vector3(c.x, rimY + len, c.z), 2f);
+        }
+        else if (!ReferenceEquals(r, mgr.BoatRepeller))
         {
             var   span    = r as IFogRepellerSpan;
             float baseY   = span != null ? span.RepelBottomY : r.RepelCentre.y;

@@ -127,6 +127,7 @@ public partial class LevelSelectDesignerWindow
         string river = string.IsNullOrEmpty(path.riverName) ? $"river {_data.paths.IndexOf(path) + 1}" : path.riverName;
         DrawNodeReferenceButton($"River node {index} of {river}", nodeId,
                                 node != null ? $"({node.worldPosition.x:0.##}, {node.worldPosition.y:0.##}, {node.worldPosition.z:0.##})" : null);
+        if (node != null) DrawNodePingButton(node.worldPosition);
     }
 
     /// <summary>
@@ -169,6 +170,7 @@ public partial class LevelSelectDesignerWindow
         var node = wall.nodes[index];
         DrawNodeReferenceButton($"Node {index + 1} of {WallLabel(wall)}", node.nodeId,
                                 $"x {node.positionXZ.x:0.##}, z {node.positionXZ.y:0.##}");
+        DrawNodePingButton(WallNodeWorld(wall, index));
     }
 
     // Set by Paste on a wall node's box, carried out once the node list has finished drawing.
@@ -244,6 +246,7 @@ public partial class LevelSelectDesignerWindow
                 cameraInfluenceBoxOffsetAcross = node.cameraInfluenceBoxOffsetAcross,
                 cameraInfluenceBoxOffsetAlong  = node.cameraInfluenceBoxOffsetAlong,
                 cameraInfluenceFade      = node.cameraInfluenceFade,
+                cameraInfluencePriority  = node.cameraInfluencePriority,
                 cameraInfluenceHeight    = node.cameraInfluenceHeight,
                 cameraInfluenceAcross    = node.cameraInfluenceAcross,
                 cameraInfluenceAim       = node.cameraInfluenceAim,
@@ -255,6 +258,7 @@ public partial class LevelSelectDesignerWindow
                 cameraInfluenceOverrideFog       = node.cameraInfluenceOverrideFog,
                 cameraInfluenceFogDistance       = node.cameraInfluenceFogDistance,
                 cameraInfluenceFocusOnViewTarget = node.cameraInfluenceFocusOnViewTarget,
+                cameraInfluenceFocusTrackBoat    = node.cameraInfluenceFocusTrackBoat,
             },
         };
 
@@ -439,6 +443,7 @@ public partial class LevelSelectDesignerWindow
         // Camera Influence, and its camera stood the same way to the river here.
         node.cameraInfluence          = src.sound.cameraInfluence;
         node.cameraInfluenceMode      = src.sound.cameraInfluenceMode;
+        node.cameraInfluencePriority  = src.sound.cameraInfluencePriority;
         node.cameraInfluenceLength    = src.sound.cameraInfluenceLength;
         node.cameraInfluenceBoxHeight = src.sound.cameraInfluenceBoxHeight;
         node.cameraInfluenceBoxWidth  = src.sound.cameraInfluenceBoxWidth;
@@ -457,6 +462,7 @@ public partial class LevelSelectDesignerWindow
         node.cameraInfluenceOverrideFog       = src.sound.cameraInfluenceOverrideFog;
         node.cameraInfluenceFogDistance       = src.sound.cameraInfluenceFogDistance;
         node.cameraInfluenceFocusOnViewTarget = src.sound.cameraInfluenceFocusOnViewTarget;
+        node.cameraInfluenceFocusTrackBoat    = src.sound.cameraInfluenceFocusTrackBoat;
         if (src.hasCamera) PasteInfluenceCamera(node, src);
 
         // Outposts: this node's own go, the copied ones stand the same distance from it.

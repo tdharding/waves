@@ -90,6 +90,9 @@ public class SoulJuiceTank
     [Tooltip("The intake's thickness, across the outside. Its bend is rounded to match it.")]
     [Min(0.002f)] public float intakeThickness = 0.1f;
 
+    [Tooltip("How the tap pours once the tank is released — its waterfall and splash.")]
+    public SoulJuiceTap tap = new SoulJuiceTap();
+
     // How much of the tap's thickness is its wall — the rest is the open mouth.
     const float TapWall = 0.25f;
 
@@ -126,7 +129,37 @@ public class SoulJuiceTank
         }
     }
 
-    public SoulJuiceTank Clone() => (SoulJuiceTank)MemberwiseClone();
+    /// <summary>Where the tap turns down, in the tower's own space.</summary>
+    Vector3 TapCorner => Vector3.up * OrbCentreY +
+                         SideDir * (Mathf.Max(0.001f, orbRadius) + Mathf.Max(0f, sideHubThickness) + Mathf.Max(0f, tapReach));
+
+    /// <summary>The middle of the tap's open mouth, in the tower's own space — where the flow pours from.</summary>
+    public Vector3 TapMouth => TapCorner + Vector3.down * Mathf.Max(0f, tapDrop);
+
+    /// <summary>
+    /// The top of the tap, in the tower's own space — where the angel perches. The last flat bit
+    /// of its run out before it rounds the bend down, so she stands right over the spout.
+    /// </summary>
+    public Vector3 TapTop
+    {
+        get
+        {
+            float tapR    = Mathf.Max(0.001f, tapThickness * 0.5f);
+            float hubFace = Mathf.Max(0.001f, orbRadius) + Mathf.Max(0f, sideHubThickness);
+            float along   = Mathf.Max(hubFace, hubFace + Mathf.Max(0f, tapReach) - tapR * 2f);
+            return Vector3.up * (OrbCentreY + tapR) + SideDir * along;
+        }
+    }
+
+    /// <summary>Radius of the tap's open mouth — the inside of its wall, and the flow's radius.</summary>
+    public float TapMouthRadius => Mathf.Max(0.001f, tapThickness * 0.5f) * (1f - TapWall);
+
+    public SoulJuiceTank Clone()
+    {
+        var copy = (SoulJuiceTank)MemberwiseClone();
+        copy.tap = tap != null ? tap.Clone() : new SoulJuiceTap();
+        return copy;
+    }
 
     /// <summary>
     /// A copy with every size multiplied by <paramref name="scale"/> — the placement's own scale.
@@ -200,11 +233,10 @@ public class SoulJuiceTank
         PartLabels.Mark("Side Hub", verts, tris);
 
         // Tap: from inside the side hub straight out, round one bend, then down to its open mouth.
-        float   hubOut = R + Mathf.Max(0f, sideHubThickness);
         float   tapR   = Mathf.Max(0.001f, tapThickness * 0.5f);
         Vector3 start  = centre + side * HubFoot(R, sideHubRadius);
-        Vector3 corner = centre + side * (hubOut + Mathf.Max(0f, tapReach));
-        Vector3 mouth  = corner + Vector3.down * Mathf.Max(0f, tapDrop);
+        Vector3 corner = TapCorner;
+        Vector3 mouth  = TapMouth;
         var tapLine = PipeMesh.CentreLine(new List<Vector3> { start, corner, mouth }, tapR * 2f);
         if (tapLine.Count >= 2)
         {
@@ -218,6 +250,54 @@ public class SoulJuiceTank
         var mesh = ToMesh("SoulJuiceTankBody", verts, norms, uvs, tris);
         return RiverMeshBuilder.ShadeAsStone(mesh, 0f, 0f, kinds, parts,
                                              designation: StoneDesignation.SoulJuiceTanks);
+    }
+
+    // ─────────────────────────────────────────────
+    // FLOW
+    // ─────────────────────────────────────────────
+
+    const int FlowSides = 16;
+
+    // What the flow tells the river water's edge lines (UV1): both waterlines this far away, so
+    // no bank lines fall on it — it has no banks.
+    const float FlowEdgeDistance = 1000f;
+
+    /// <summary>
+    /// The soul juice pouring out of the tap: a round column as wide as the tap's open mouth,
+    /// top at its own origin and one unit long, straight down. Placed at <see cref="TapMouth"/>
+    /// and stretched down to the water by its y scale, so it can pour out over time. Drawn in
+    /// the river water material; the soul juice look is painted onto it by the Travelling Soul
+    /// Zone, which covers it fully.
+    /// </summary>
+    public Mesh BuildFlow()
+    {
+        float r     = TapMouthRadius;
+        var   verts = new List<Vector3>();
+        var   norms = new List<Vector3>();
+        var   uvs   = new List<Vector2>();
+        var   edges = new List<Vector4>();
+        var   tris  = new List<int>();
+
+        for (int i = 0; i <= FlowSides; i++)
+        {
+            float   a = i * Mathf.PI * 2f / FlowSides;
+            Vector3 n = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            float   u = (float)i / FlowSides;
+
+            verts.Add(n * r);                 norms.Add(n); uvs.Add(new Vector2(u, 0f));
+            verts.Add(n * r + Vector3.down);  norms.Add(n); uvs.Add(new Vector2(u, 1f));
+            edges.Add(new Vector4(FlowEdgeDistance, FlowEdgeDistance, 0f, 0f));
+            edges.Add(new Vector4(FlowEdgeDistance, FlowEdgeDistance, 0f, 0f));
+
+            if (i == FlowSides) break;
+            int t = i * 2, b = t + 1, t2 = t + 2, b2 = t + 3;
+            tris.Add(t); tris.Add(t2); tris.Add(b);
+            tris.Add(b); tris.Add(t2); tris.Add(b2);
+        }
+
+        var mesh = ToMesh("SoulJuiceTankFlow", verts, norms, uvs, tris);
+        mesh.SetUVs(1, edges);
+        return mesh;
     }
 
     // ─────────────────────────────────────────────

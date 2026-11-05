@@ -186,6 +186,13 @@ public class LandscapeMaps
     // Each cell one of the Texture* numbers below, not a grey.
     public LandscapeMapGrid texture = new LandscapeMapGrid();
 
+    // How soft each painted colour's edges are, where it meets the others and the unpainted
+    // Landscape. 0 is a crisp line that still runs in smooth curves rather than round the cells;
+    // 1 fades the colour out across the cells.
+    [Range(0f, 1f)] public float softenRed    = 0.3f;
+    [Range(0f, 1f)] public float softenBlue   = 0.3f;
+    [Range(0f, 1f)] public float softenYellow = 0.3f;
+
     // What a Texture map cell holds. Unpainted ground is the Landscape designation.
     public const int TextureNone = 0, TextureRed = 1, TextureBlue = 2, TextureYellow = 3;
 
@@ -201,6 +208,70 @@ public class LandscapeMaps
         noiseHeight = o.noiseHeight;
         if (o.texture != null) texture.CopyFrom(o.texture);
         else                   texture = new LandscapeMapGrid();
+        softenRed    = o.softenRed;
+        softenBlue   = o.softenBlue;
+        softenYellow = o.softenYellow;
+    }
+
+    /// <summary>
+    /// How much of a point on the Texture map each painted colour has — LandscapeShading.hlsl's
+    /// LandscapePaintWeights, in C#, so the designer's canvas shows the edges the ground will have.
+    /// u, v are in cells from the map's min X / min Z edge, with cell centres at whole numbers.
+    /// What the three leave is the unpainted Landscape. Change one, change the other.
+    /// </summary>
+    public void PaintWeights(float u, float v, out float red, out float blue, out float yellow)
+    {
+        red = blue = yellow = 0f;
+        var g = texture;
+        if (g == null || g.IsEmpty) return;
+
+        int   ix = Mathf.FloorToInt(u), iz = Mathf.FloorToInt(v);
+        float tx = u - ix,              tz = v - iz;
+
+        float pr = 0f, pb = 0f, py = 0f;
+        for (int z = 0; z < 4; z++)
+        {
+            float wz = CatmullRom(tz, z);
+            int   cz = Mathf.Clamp(iz + z - 1, 0, g.cellsZ - 1);
+            for (int x = 0; x < 4; x++)
+            {
+                float w  = CatmullRom(tx, x) * wz;
+                int   cx = Mathf.Clamp(ix + x - 1, 0, g.cellsX - 1);
+                int   c  = Mathf.RoundToInt(g.cells[cz * g.cellsX + cx]);
+                if      (c == TextureRed)    pr += w;
+                else if (c == TextureBlue)   pb += w;
+                else if (c == TextureYellow) py += w;
+            }
+        }
+
+        red    = PaintEdge(Mathf.Clamp01(pr), softenRed);
+        blue   = PaintEdge(Mathf.Clamp01(pb), softenBlue);
+        yellow = PaintEdge(Mathf.Clamp01(py), softenYellow);
+
+        float sum = red + blue + yellow;
+        if (sum > 1f) { red /= sum; blue /= sum; yellow /= sum; }
+    }
+
+    // Catmull-Rom's weight for the cell at -1, 0, +1 or +2 (k = 0..3), t of the way along.
+    static float CatmullRom(float t, int k)
+    {
+        float t2 = t * t, t3 = t2 * t;
+        return k switch
+        {
+            0 => 0.5f * (-t + 2f * t2 - t3),
+            1 => 0.5f * (2f - 5f * t2 + 3f * t3),
+            2 => 0.5f * (t + 4f * t2 - 3f * t3),
+            _ => 0.5f * (-t2 + t3),
+        };
+    }
+
+    // How much of the point one colour keeps — the shader's LandscapePaintEdge.
+    static float PaintEdge(float painted, float soften)
+    {
+        float half = 0.5f * Mathf.Clamp01(soften);
+        if (half <= 1e-4f) return painted > 0.5f ? 1f : 0f;
+        float t = Mathf.Clamp01((painted - (0.5f - half)) / (2f * half));
+        return t * t * (3f - 2f * t);
     }
 
     /// <summary>Metres above the tile base the height map puts the ground; 0 with no height map.</summary>

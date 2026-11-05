@@ -43,6 +43,11 @@ Shader "Waves/Skybox/Gradient Clouds"
             #pragma fragment frag
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Assets/TextureMatShader/LevelSelectMaterials/WhiteFade.hlsl"
+
+            // 1 = the white fade reaches the sky (Fade Sky in the White Fade foldout). A bare
+            // $Global like the rest of the fade, pushed every frame by WhiteFadeSettings.
+            float _WhiteFadeSky;
 
             #define MAX_CLOUDS 64
 
@@ -123,6 +128,14 @@ Shader "Waves/Skybox/Gradient Clouds"
 
                     col = lerp(col, cloud.rgb, cloud.a * _CloudOpacity);
                 }
+
+                // The white fade. The sky is endlessly far from the boat, so it is past Radius
+                // everywhere: the full fade at Opacity, as the far landscape gets. The picture is
+                // read through a point 1 m out along this direction, which lands on the same spot
+                // of the screen. No rising gradient — the sky has no world height.
+                float4 picture = WhiteFadeScreenPicture(_WorldSpaceCameraPos + d);
+                col = lerp(col, lerp(col, picture.rgb, picture.a), _WhiteFadeOpacity * _WhiteFadeSky);
+                col = WhiteFadeSaturate(col, _WhiteFadeSky);
 
                 return half4(col, 1.0);
             }

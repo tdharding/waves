@@ -1,0 +1,816 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// The puzzle a rim node screen can carry instead of a poster: press the key and a cross comes up
+/// on the screen while the view cuts to the screen's camera — four nodes at N, S, W and E on two
+/// crossing pathways. The sphere resting on N is held with the mouse and dragged along the
+/// pathways, in one go, through S, then W, then E; reaching E solves it and opens the gate it was
+/// given (<see cref="opensGate"/>), or the nearest <see cref="LevelSelectSoulFishGate"/> when it
+/// was given none. Let go before then, or touch a node out of order, and the sphere glides back
+/// along the pathways to N and the order starts over. The key closes the screen whenever it is
+/// pressed.
+///
+/// How it looks, plays and sounds comes from its <see cref="GatePuzzlePreset"/>: every part is one
+/// of the Run Shading Tuner's stone types with its own stone scale and brightness. The backdrop is
+/// on the screen all the time, in the editor too; the pathways, nodes and sphere only while the
+/// puzzle is up. A scrape loops while the sphere moves, louder the faster it goes. With the
+/// preset's Cinematic on, solving it cuts the view to the gate's camera while the gate fades.
+///
+/// Built as children of the screen that are never saved, in world units whatever the screen's
+/// size, and built again whenever the preset or the screen changes. Every field is written by the
+/// Level Select Designer when the screen is placed.
+/// </summary>
+[ExecuteAlways]
+public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
+{
+    [Tooltip("How the puzzle looks, plays and sounds. None: the defaults. Written by the designer.")]
+    public GatePuzzlePreset preset;
+
+    [Tooltip("The stone material every part is drawn in (Waves/GatePuzzleStone). Written by the designer.")]
+    public Material material;
+
+    [Tooltip("The camera the view cuts to while the puzzle is up. None: the view stays where it is.")]
+    public LevelSelectScreenCamera screenCamera;
+
+    [Tooltip("The pool node whose soul fish gate this puzzle opens. Empty: the nearest gate. " +
+             "Written by the designer.")]
+    public string opensGate;
+
+    private const string RootName = "Puzzle";
+
+    // Picking the sphere up: this near it, as a share of its radius.
+    private const float GrabShare = 1.8f;
+    private const int   Segments  = 32;
+
+    // How far in front of the screen each layer sits, in metres.
+    private const float RootOffset     = 0.002f;
+    private const float BackdropDepth  =  0.001f;
+    private const float PathwaysDepth  =  0f;
+    private const float NodesDepth     = -0.0004f;
+    private const float SphereDepth    = -0.0008f;
+    private const float RodFoot        =  0.0005f;   // behind the pathways' face, in front of the backdrop
+    private const int   RodSides       = 12;
+
+    private const int N = 0, S = 1, W = 2, E = 3;
+    private static readonly int[] Order = { N, S, W, E };
+
+    private static readonly int StoneId      = Shader.PropertyToID("_Stone");
+    private static readonly int StoneScaleId = Shader.PropertyToID("_StoneScale");
+    private static readonly int BrightnessId = Shader.PropertyToID("_Brightness");
+    private static readonly int PatternOffsetId = Shader.PropertyToID("_PatternOffset");
+    private static readonly int SrcBlendId   = Shader.PropertyToID("_SrcBlend");
+    private static readonly int DstBlendId   = Shader.PropertyToID("_DstBlend");
+    private static readonly int ZWriteId     = Shader.PropertyToID("_ZWrite");
+
+    private Transform  _root, _parts, _sphere;
+    private readonly List<Mesh> _meshes = new();
+    private Material   _softMaterial;
+    private float      _armX, _armY, _sphereRadius, _nodeRadius;
+
+    // What the puzzle was last built from, so a change to any of it builds it again.
+    private int              _builtVersion = -1;
+    private GatePuzzlePreset _builtPreset;
+    private Material         _builtMaterial;
+    private Vector3          _builtScale;
+
+    private int     _at;          // the last node the sphere reached
+    private int     _step = 1;    // how many of Order it has reached — it starts on N
+    private bool    _dragging;
+    private Vector2 _sphereAt;
+    private bool    _solved;
+    private float   _closeAt;
+    private bool    _open;
+
+    // The glide back to N: the corners it follows along the pathways, and how far along it is (0–1).
+    private readonly List<Vector2> _returnPath = new();
+    private float _returnLength, _returnT;
+    private bool  _returning;
+
+    // The scrape: how far the sphere moved since the last frame, and the volume easing after it.
+    private AudioSource _scrape;
+    private Vector2     _lastSphereAt;
+    private float       _scrapeVolume;
+
+    // The cinematic once solved: the gate it shows, whether it is waiting for the pause to end,
+    // and when it is over.
+    private LevelSelectSoulFishGate _gate;
+    private LevelSelectScreenCamera _gateCamera;
+    private bool  _cinematicWaiting, _inCinematic;
+    private float _cinematicEnd;
+
+    private CursorLockMode _lockBefore;
+    private bool           _cursorBefore;
+
+    /// <summary>Solved — or its gate opened on an earlier visit — it has nothing more to offer.</summary>
+    public override bool IsAvailable => !_solved && !GateAlreadyOpen;
+
+    private bool GateAlreadyOpen
+    {
+        get
+        {
+            var gate = string.IsNullOrEmpty(opensGate)
+                     ? LevelSelectSoulFishGate.Nearest(transform.position)
+                     : LevelSelectSoulFishGate.Find(opensGate);
+            return gate != null && gate.IsOpen;
+        }
+    }
+
+    private GatePuzzlePreset Settings => GatePuzzlePreset.Resolve(preset);
+
+    private Vector2 NodeAt(int node) => node switch
+    {
+        N => new Vector2(0f,  _armY),
+        S => new Vector2(0f, -_armY),
+        W => new Vector2(-_armX, 0f),
+        _ => new Vector2( _armX, 0f),
+    };
+
+    // ─────────────────────────────────────────────
+    // LIFETIME
+    // ─────────────────────────────────────────────
+
+    // Built from Update rather than here: a child can't be added or taken away while the screen is
+    // being switched on or off.
+    private void OnEnable() => _builtVersion = -1;
+
+    // Up while it is open, or while the tuner's Show Puzzle is on for this screen's preset.
+    private void Update()
+    {
+        Refresh();
+
+        bool show = _open || GatePuzzlePreset.IsShown(preset);
+        if (_parts != null && _parts.gameObject.activeSelf != show) _parts.gameObject.SetActive(show);
+    }
+
+    private void OnDisable() => End();
+
+    // The children go with the screen; only the meshes, which nothing else owns, need taking away.
+    private void OnDestroy()
+    {
+        foreach (var root in OurRoots())
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+                if (filter.sharedMesh != null) DestroyNow(filter.sharedMesh);
+        _meshes.Clear();
+        if (_softMaterial != null) DestroyNow(_softMaterial);
+    }
+
+    // Built again whenever what it was built from has changed — the tuner moving, the preset or
+    // material handed over, the screen resized.
+    private void Refresh()
+    {
+        if (_root != null && _builtVersion == GatePuzzlePreset.Version && _builtPreset == preset &&
+            _builtMaterial == material && _builtScale == transform.lossyScale)
+            return;
+
+        Clear();
+        if (material == null) return;
+
+        _builtVersion  = GatePuzzlePreset.Version;
+        _builtPreset   = preset;
+        _builtMaterial = material;
+        _builtScale    = transform.lossyScale;
+        Build();
+
+        // Rebuilt while it is up (tuning live): the sphere goes back on the last node it reached.
+        if (_open)
+        {
+            _parts.gameObject.SetActive(true);
+            _dragging  = false;
+            _returning = false;
+            PlaceSphere(NodeAt(_at));
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // OPENING AND CLOSING
+    // ─────────────────────────────────────────────
+
+    public override bool Begin()
+    {
+        if (material == null)
+        {
+            Debug.LogWarning($"[LevelSelectGatePuzzleInteract] '{name}' has no material — " +
+                             "Generate the river again.", this);
+            return false;
+        }
+
+        Refresh();
+        _parts.gameObject.SetActive(true);
+        _dragging = false;
+        PlaceSphere(NodeAt(_at));
+        _lastSphereAt = _sphereAt;
+
+        _lockBefore   = Cursor.lockState;
+        _cursorBefore = Cursor.visible;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible   = true;
+
+        StartScrape();
+
+        if (screenCamera != null && screenCamera.isActiveAndEnabled) screenCamera.Look(transform);
+        _open = true;
+        return true;
+    }
+
+    public override bool Step(bool advancePressed)
+    {
+        if (advancePressed) return false;
+
+        if (_solved)
+        {
+            Scrape();
+            if (Time.unscaledTime < _closeAt) return true;
+            if (_cinematicWaiting) StartCinematic();
+            return _inCinematic && Time.unscaledTime < _cinematicEnd;
+        }
+
+        if (_returning)
+        {
+            Glide();
+            Scrape();
+            return true;
+        }
+
+        if (!_dragging)
+        {
+            if (Input.GetMouseButtonDown(0) && Pick(out Vector2 at) &&
+                (at - _sphereAt).magnitude <= _sphereRadius * GrabShare)
+                _dragging = true;
+            Scrape();
+            return true;
+        }
+
+        if (Pick(out Vector2 over)) PlaceSphere(OnCross(over));
+        Touch();
+        if (_dragging && !Input.GetMouseButton(0)) StartReturn();
+        Scrape();
+        return true;
+    }
+
+    public override void End()
+    {
+        if (!_open) return;
+        _open     = false;
+        _dragging = false;
+
+        // Closed partway: it is back on N, the order from the start, next time it is opened.
+        if (!_solved)
+        {
+            _returning = false;
+            _at        = N;
+            _step      = 1;
+            PlaceSphere(NodeAt(N));
+        }
+
+        // Closed partway through the cinematic, or before it began: the gate is opened all the same.
+        if (_cinematicWaiting && _gate != null) _gate.Open();
+        _cinematicWaiting = false;
+        if (_inCinematic && _gateCamera != null) _gateCamera.Release();
+        _inCinematic = false;
+
+        if (_parts != null) _parts.gameObject.SetActive(false);
+        if (screenCamera != null) screenCamera.Release();
+        StopScrape();
+
+        Cursor.lockState = _lockBefore;
+        Cursor.visible   = _cursorBefore;
+    }
+
+    // ─────────────────────────────────────────────
+    // PLAYING
+    // ─────────────────────────────────────────────
+
+    // Where the mouse is on the screen, in the cross's own units — false when it is off the plane.
+    private bool Pick(out Vector2 at)
+    {
+        at = default;
+        var cam = Camera.main;
+        if (cam == null) return false;
+
+        Ray   ray   = cam.ScreenPointToRay(Input.mousePosition);
+        Plane plane = new Plane(_root.forward, _root.position);
+        if (!plane.Raycast(ray, out float distance)) return false;
+
+        Vector3 local = _root.InverseTransformPoint(ray.GetPoint(distance));
+        at = new Vector2(local.x, local.y);
+        return true;
+    }
+
+    // The nearer of the two pathways to where the mouse is, the sphere held on it.
+    private Vector2 OnCross(Vector2 at)
+    {
+        var across = new Vector2(Mathf.Clamp(at.x, -_armX, _armX), 0f);
+        var upDown = new Vector2(0f, Mathf.Clamp(at.y, -_armY, _armY));
+        return (across - at).sqrMagnitude <= (upDown - at).sqrMagnitude ? across : upDown;
+    }
+
+    // The node the sphere is over while it is dragged: the next in the order counts, the last one
+    // it reached is left alone, and any other sends it back to N.
+    private void Touch()
+    {
+        for (int node = 0; node < 4; node++)
+        {
+            if ((NodeAt(node) - _sphereAt).magnitude > _nodeRadius || node == _at) continue;
+
+            if (node != Order[_step]) { StartReturn(); return; }
+
+            _at = node;
+            _step++;
+            if (_step == Order.Length)
+            {
+                _dragging = false;
+                PlaceSphere(NodeAt(node));
+                Solve();
+            }
+            return;
+        }
+    }
+
+    // Let go, or out of order: the sphere glides back to N along the pathways — in to the middle
+    // unless it is already on the top arm, then up — and the order starts over.
+    private void StartReturn()
+    {
+        _dragging = false;
+        _at       = N;
+        _step     = 1;
+
+        _returnPath.Clear();
+        _returnPath.Add(_sphereAt);
+        bool onTopArm = Mathf.Abs(_sphereAt.x) < 1e-5f && _sphereAt.y >= 0f;
+        if (!onTopArm) _returnPath.Add(Vector2.zero);
+        _returnPath.Add(NodeAt(N));
+
+        _returnLength = 0f;
+        for (int i = 1; i < _returnPath.Count; i++)
+            _returnLength += (_returnPath[i] - _returnPath[i - 1]).magnitude;
+
+        _returnT   = 0f;
+        _returning = _returnLength > 1e-6f && Settings.returnTime > 0f;
+        if (!_returning) PlaceSphere(NodeAt(N));
+    }
+
+    // One frame of the glide, eased in and out. Unscaled: the map's clock is stopped while it is up.
+    private void Glide()
+    {
+        _returnT = Mathf.MoveTowards(_returnT, 1f, Time.unscaledDeltaTime / Mathf.Max(Settings.returnTime, 1e-4f));
+        float along = Mathf.SmoothStep(0f, 1f, _returnT) * _returnLength;
+
+        Vector2 at = _returnPath[_returnPath.Count - 1];
+        for (int i = 1; i < _returnPath.Count; i++)
+        {
+            float leg = (_returnPath[i] - _returnPath[i - 1]).magnitude;
+            if (along <= leg)
+            {
+                at = Vector2.Lerp(_returnPath[i - 1], _returnPath[i], leg > 1e-6f ? along / leg : 1f);
+                break;
+            }
+            along -= leg;
+        }
+        PlaceSphere(at);
+
+        if (_returnT >= 1f) _returning = false;
+    }
+
+    private void Solve()
+    {
+        var settings = Settings;
+        _solved  = true;
+        _closeAt = Time.unscaledTime + settings.solvedPause;
+
+        _gate = string.IsNullOrEmpty(opensGate)
+              ? LevelSelectSoulFishGate.Nearest(transform.position)
+              : LevelSelectSoulFishGate.Find(opensGate);
+
+        if (_gate == null)
+        {
+            Debug.LogWarning($"[LevelSelectGatePuzzleInteract] '{name}' was solved but there is no soul " +
+                             (string.IsNullOrEmpty(opensGate) ? "fish gate to open" : $"fish gate on pool '{opensGate}'") +
+                             " — tick Soul Fish Area on a pool with a doorway.", this);
+            return;
+        }
+
+        // With the cinematic the gate waits to be opened until the view is on it.
+        _gateCamera = _gate.gateCamera;
+        bool camera = _gateCamera != null && _gateCamera.isActiveAndEnabled;
+        if (settings.cinematic && !camera)
+            Debug.LogWarning($"[LevelSelectGatePuzzleInteract] '{name}' has Cinematic on but the gate on " +
+                             $"'{_gate.poolNodeId}' has no Gate Camera — tick Gate Camera on its pool.", this);
+
+        _cinematicWaiting = settings.cinematic && camera;
+        if (!_cinematicWaiting) _gate.Open();
+    }
+
+    // The view off the screen and onto the gate, the puzzle put away, and the gate starting to fade.
+    private void StartCinematic()
+    {
+        _cinematicWaiting = false;
+        _inCinematic      = true;
+        _cinematicEnd     = Time.unscaledTime + _gate.fadeTime + Settings.cinematicHold;
+
+        if (_parts != null) _parts.gameObject.SetActive(false);
+        StopScrape();
+
+        _gateCamera.Look(_gate.FocusPoint);
+        if (screenCamera != null) screenCamera.Release();
+        _gate.Open();
+    }
+
+    private void PlaceSphere(Vector2 at)
+    {
+        _sphereAt = at;
+        if (_sphere != null) _sphere.localPosition = new Vector3(at.x, at.y, _sphere.localPosition.z);
+    }
+
+    // ─────────────────────────────────────────────
+    // SOUND
+    // ─────────────────────────────────────────────
+
+    private void StartScrape()
+    {
+        var clip = Settings.scrapeSound;
+        if (clip == null || !Application.isPlaying) return;
+
+        if (_scrape == null)
+        {
+            _scrape = gameObject.AddComponent<AudioSource>();
+            _scrape.hideFlags    = HideFlags.DontSave;
+            _scrape.playOnAwake  = false;
+            _scrape.loop         = true;
+            _scrape.spatialBlend = 0f;
+        }
+
+        _scrape.clip   = clip;
+        _scrapeVolume  = 0f;
+        _scrape.volume = 0f;
+        _scrape.Play();
+    }
+
+    private void StopScrape()
+    {
+        if (_scrape != null) _scrape.Stop();
+        _scrapeVolume = 0f;
+    }
+
+    // The volume follows how fast the sphere moved this frame — in arm lengths a second — eased.
+    private void Scrape()
+    {
+        float dt    = Time.unscaledDeltaTime;
+        float moved = (_sphereAt - _lastSphereAt).magnitude;
+        _lastSphereAt = _sphereAt;
+        if (_scrape == null || !_scrape.isPlaying || dt <= 0f) return;
+
+        var   settings = Settings;
+        float speed    = moved / dt / Mathf.Max(0.5f * (_armX + _armY), 1e-6f);
+        float target   = settings.scrapeVolume * Mathf.Clamp01(speed / Mathf.Max(settings.fullVolumeSpeed, 1e-4f));
+        float ease     = settings.volumeSmoothing <= 0f ? 1f : 1f - Mathf.Exp(-dt / settings.volumeSmoothing);
+
+        _scrapeVolume  = Mathf.Lerp(_scrapeVolume, target, ease);
+        _scrape.volume = _scrapeVolume;
+    }
+
+    // ─────────────────────────────────────────────
+    // BUILDING
+    // ─────────────────────────────────────────────
+
+    // Everything built, taken away — and any puzzle left under the screen from before a script
+    // reload, which this one no longer knows it built.
+    private void Clear()
+    {
+        foreach (var mesh in _meshes) if (mesh != null) DestroyNow(mesh);
+        _meshes.Clear();
+        if (_softMaterial != null) DestroyNow(_softMaterial);
+        _softMaterial = null;
+
+        foreach (var root in OurRoots())
+        {
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+                if (filter.sharedMesh != null) DestroyNow(filter.sharedMesh);
+            DestroyNow(root.gameObject);
+        }
+
+        _root = _parts = _sphere = null;
+        _builtVersion = -1;
+    }
+
+    // The puzzle roots under the screen — never saved, so never anything the designer put there.
+    private List<Transform> OurRoots()
+    {
+        var roots = new List<Transform>();
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            var child = transform.GetChild(i);
+            if (child.name == RootName && (child.gameObject.hideFlags & HideFlags.DontSave) != 0) roots.Add(child);
+        }
+        return roots;
+    }
+
+    private static void DestroyNow(Object o)
+    {
+        if (Application.isPlaying) Destroy(o);
+        else                       DestroyImmediate(o);
+    }
+
+    // The stone material drawn see-through, for parts with a soft edge: the same stone, laid over
+    // what is behind it as far as each corner's alpha says. Made the first time a part asks for it.
+    private Material SoftMaterial()
+    {
+        if (_softMaterial != null) return _softMaterial;
+
+        _softMaterial = new Material(material) { name = material.name + " (Soft)", hideFlags = HideFlags.DontSave };
+        _softMaterial.SetFloat(SrcBlendId, (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        _softMaterial.SetFloat(DstBlendId, (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        _softMaterial.SetFloat(ZWriteId,   0f);
+        _softMaterial.SetOverrideTag("RenderType", "Transparent");
+        _softMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        return _softMaterial;
+    }
+
+    // The cross's units are world units, so its parts stay round on a screen of any shape: the
+    // root undoes the screen's own stretch.
+    private void Build()
+    {
+        var settings = Settings;
+
+        Vector3 s    = transform.lossyScale;
+        float   size = Mathf.Min(Mathf.Abs(s.x), Mathf.Abs(s.y));
+        _armX         = size * settings.armLength;
+        _armY         = size * settings.VerticalLength;
+        _sphereRadius = size * settings.sphereSize;
+        _nodeRadius   = size * settings.nodeSize;
+        float rod     = size * settings.pathwayWidth;
+        float centre  = size * settings.centreSize;
+
+        _root = new GameObject(RootName).transform;
+        _root.gameObject.hideFlags = HideFlags.DontSave;
+        _root.SetParent(transform, false);
+        _root.localPosition = new Vector3(0f, 0f, -RootOffset);
+        _root.localScale    = new Vector3(1f / Mathf.Max(Mathf.Abs(s.x), 1e-6f),
+                                          1f / Mathf.Max(Mathf.Abs(s.y), 1e-6f),
+                                          1f / Mathf.Max(Mathf.Abs(s.z), 1e-6f));
+
+        // The backdrop: stone right across the screen, behind everything, there all the time.
+        var backdrop = new FlatParts();
+        float halfW = Mathf.Abs(s.x) * 0.5f, halfH = Mathf.Abs(s.y) * 0.5f;
+        backdrop.Quad(new Vector2(-halfW, -halfH), new Vector2(halfW, halfH));
+        Child(_root, "Backdrop", backdrop.ToMesh("GatePuzzleBackdrop"), BackdropDepth, settings.backdrop,
+              settings.backdropOffset * size);
+
+        // Everything else only while the puzzle is up.
+        _parts = new GameObject("Parts").transform;
+        _parts.SetParent(_root, false);
+        _parts.gameObject.SetActive(_open || GatePuzzlePreset.IsShown(preset));
+
+        // A soft edge fades out over its width, half inside the shape and half outside, so the shape
+        // keeps its size. Drawn see-through then, nodes over pathways.
+        float pathSoft = size * settings.pathwaySoftness;
+        var pathways = new FlatParts();
+        pathways.Quad(new Vector2(-_armX, -rod * 0.5f), new Vector2(_armX, rod * 0.5f), pathSoft);
+        pathways.Quad(new Vector2(-rod * 0.5f, -_armY), new Vector2(rod * 0.5f, _armY), pathSoft);
+        if (centre > 0f) pathways.Disc(Vector2.zero, centre, pathSoft);
+        Child(_parts, "Pathways", pathways.ToMesh("GatePuzzlePathways"), PathwaysDepth, settings.pathways,
+              soft: pathSoft > 0f, sortingOrder: 0);
+
+        float nodeSoft = size * settings.nodeSoftness;
+        var nodes = new FlatParts();
+        for (int i = 0; i < 4; i++) nodes.Disc(NodeAt(i), _nodeRadius, nodeSoft);
+        Child(_parts, "Nodes", nodes.ToMesh("GatePuzzleNodes"), NodesDepth, settings.nodes,
+              soft: nodeSoft > 0f, sortingOrder: 1);
+
+        // The sphere on its rod: a handle on the pathways that is what moves, the rod standing out of
+        // it with its foot sunk behind the pathways' face, and the sphere on the rod's end — never
+        // nearer the pathways than its own radius.
+        _sphere = new GameObject("Handle").transform;
+        _sphere.gameObject.hideFlags = HideFlags.DontSave;
+        _sphere.SetParent(_parts, false);
+
+        float sphereZ   = SphereDepth - Mathf.Max(size * settings.rodLength, _sphereRadius);
+        float rodRadius = size * settings.rodWidth * 0.5f;
+        if (rodRadius > 0f)
+            Child(_sphere, "Rod", Rod(rodRadius, RodFoot, sphereZ), 0f, settings.rod);
+        Child(_sphere, "Sphere", SmoothSphere(_sphereRadius, settings.sphereSides, settings.sphereRows),
+              sphereZ, settings.sphere);
+
+        // Shown from the tuner, not opened: resting on the last node it reached — N until played.
+        PlaceSphere(_open ? _sphereAt : NodeAt(_at));
+    }
+
+    // patternOffset slides the stone's grain and decals across the part, in metres, the part staying put.
+    // soft draws it see-through, faded by its corners' alpha, in sortingOrder among the other soft parts.
+    private Transform Child(Transform parent, string childName, Mesh mesh, float z, GatePuzzlePreset.Part part,
+                            Vector2 patternOffset = default, bool soft = false, int sortingOrder = 0)
+    {
+        _meshes.Add(mesh);
+
+        var go = new GameObject(childName);
+        go.hideFlags = HideFlags.DontSave;
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = new Vector3(0f, 0f, z);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+
+        var renderer = go.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial    = soft ? SoftMaterial() : material;
+        renderer.sortingOrder      = sortingOrder;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows    = false;
+
+        part ??= new GatePuzzlePreset.Part();
+        var block = new MaterialPropertyBlock();
+        block.SetFloat(StoneId,      (float)part.stone);
+        block.SetFloat(StoneScaleId, part.stoneScale);
+        block.SetFloat(BrightnessId, part.brightness);
+        block.SetVector(PatternOffsetId, new Vector4(patternOffset.x, patternOffset.y, 0f, 0f));
+        renderer.SetPropertyBlock(block);
+        return go.transform;
+    }
+
+    // A smooth-shaded sphere — Sides round its middle, Rows from pole to pole — every corner's normal
+    // pointing straight out from the middle. Its uv is its face-on position in metres, which the
+    // grain is laid on: the screen camera looks at it face on.
+    private static Mesh SmoothSphere(float radius, int sides, int rows)
+    {
+        sides = Mathf.Max(3, sides);
+        rows  = Mathf.Max(2, rows);
+
+        var mesh = new SmoothParts();
+        for (int r = 0; r <= rows; r++)
+        for (int j = 0; j <= sides; j++)
+        {
+            float lat = Mathf.PI * r / rows;              // 0 at the top pole
+            float lon = Mathf.PI * 2f * j / sides;
+            var   n   = new Vector3(Mathf.Sin(lat) * Mathf.Cos(lon), Mathf.Cos(lat), Mathf.Sin(lat) * Mathf.Sin(lon));
+            mesh.Add(n * radius, n, new Vector2(n.x, n.y) * radius);
+        }
+
+        int Corner(int r, int j) => r * (sides + 1) + j;
+        for (int r = 0; r < rows; r++)
+        for (int j = 0; j < sides; j++)
+        {
+            mesh.Tri(Corner(r, j), Corner(r, j + 1),     Corner(r + 1, j + 1));
+            mesh.Tri(Corner(r, j), Corner(r + 1, j + 1), Corner(r + 1, j));
+        }
+        return mesh.ToMesh("GatePuzzleSphere");
+    }
+
+    // The rod: a smooth-shaded tube along the cross's depth, from z0 to z1, open at both ends — one
+    // sunk behind the pathways, the other inside the sphere. Its uv is round it and along it in metres.
+    private static Mesh Rod(float radius, float z0, float z1)
+    {
+        var mesh = new SmoothParts();
+        for (int j = 0; j <= RodSides; j++)
+        {
+            float a = Mathf.PI * 2f * j / RodSides;
+            var   n = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+            mesh.Add(n * radius + new Vector3(0f, 0f, z0), n, new Vector2(a * radius, z0));
+            mesh.Add(n * radius + new Vector3(0f, 0f, z1), n, new Vector2(a * radius, z1));
+        }
+
+        for (int j = 0; j < RodSides; j++)
+        {
+            int a = j * 2, b = a + 1, c = a + 2, d = a + 3;
+            mesh.Tri(a, c, d);
+            mesh.Tri(a, d, b);
+        }
+        return mesh.ToMesh("GatePuzzleRod");
+    }
+
+    // Flat shapes in the cross's plane, facing out of the screen. uv is the plane position in
+    // metres, which the grain is laid on. A shape given a soft width fades out over it — its corners'
+    // alpha 1 that far inside its edge, 0 that far outside — which a see-through material reads.
+    private class FlatParts
+    {
+        private readonly List<Vector3> _verts  = new();
+        private readonly List<Color>   _colors = new();
+        private readonly List<int>     _tris   = new();
+
+        private int Add(Vector2 p, float alpha = 1f)
+        {
+            _verts.Add(new Vector3(p.x, p.y, 0f));
+            _colors.Add(new Color(1f, 1f, 1f, alpha));
+            return _verts.Count - 1;
+        }
+
+        // Wound to face out of the screen, whichever way round it was given.
+        private void Tri(int a, int b, int c)
+        {
+            Vector3 p = _verts[a], q = _verts[b], r = _verts[c];
+            float z = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+            if (Mathf.Abs(z) < 1e-14f) return;
+            if (z > 0f) (b, c) = (c, b);
+            _tris.AddRange(new[] { a, b, c });
+        }
+
+        // The band between two closed outlines of the same count: the inner one solid, the outer gone.
+        private void Band(int[] inner, int[] outer)
+        {
+            for (int i = 0; i < inner.Length; i++)
+            {
+                int j = (i + 1) % inner.Length;
+                Tri(inner[i], outer[i], outer[j]);
+                Tri(inner[i], outer[j], inner[j]);
+            }
+        }
+
+        public void Quad(Vector2 min, Vector2 max, float soft = 0f)
+        {
+            // Inside by half the softness — no further than the middle — and outside by half.
+            Vector2 middle = (min + max) * 0.5f;
+            Vector2 inMin  = Vector2.Min(min + Vector2.one * soft * 0.5f, middle);
+            Vector2 inMax  = Vector2.Max(max - Vector2.one * soft * 0.5f, middle);
+
+            int[] Corners(Vector2 lo, Vector2 hi, float alpha) => new[]
+            {
+                Add(lo, alpha), Add(new Vector2(lo.x, hi.y), alpha), Add(hi, alpha), Add(new Vector2(hi.x, lo.y), alpha),
+            };
+
+            int[] inner = Corners(soft > 0f ? inMin : min, soft > 0f ? inMax : max, 1f);
+            Tri(inner[0], inner[1], inner[2]);
+            Tri(inner[0], inner[2], inner[3]);
+            if (soft <= 0f) return;
+
+            int[] outer = Corners(min - Vector2.one * soft * 0.5f, max + Vector2.one * soft * 0.5f, 0f);
+            Band(inner, outer);
+        }
+
+        public void Disc(Vector2 centre, float radius, float soft = 0f)
+        {
+            float inR  = soft > 0f ? Mathf.Max(radius - soft * 0.5f, 0f) : radius;
+            float outR = radius + soft * 0.5f;
+
+            int[] Ring(float r, float alpha)
+            {
+                var ring = new int[Segments];
+                for (int i = 0; i < Segments; i++)
+                {
+                    float a = i * Mathf.PI * 2f / Segments;
+                    ring[i] = Add(centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r, alpha);
+                }
+                return ring;
+            }
+
+            int   mid   = Add(centre);
+            int[] inner = Ring(inR, 1f);
+            for (int i = 0; i < Segments; i++) Tri(mid, inner[i], inner[(i + 1) % Segments]);
+            if (soft <= 0f) return;
+
+            Band(inner, Ring(outR, 0f));
+        }
+
+        public Mesh ToMesh(string meshName)
+        {
+            var uvs     = new List<Vector2>(_verts.Count);
+            var normals = new List<Vector3>(_verts.Count);
+            foreach (var v in _verts)
+            {
+                uvs.Add(new Vector2(v.x, v.y));
+                normals.Add(Vector3.back);
+            }
+
+            var mesh = new Mesh { name = meshName, hideFlags = HideFlags.DontSave };
+            mesh.SetVertices(_verts);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.SetColors(_colors);
+            mesh.SetTriangles(_tris, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+    }
+
+    // Corners shared between faces, each carrying the normal it was given, so the shading runs
+    // smoothly across. Each triangle is turned to face the way its corners' normals point, whichever
+    // way round it was given; one with no area — at a pole — is left out.
+    private class SmoothParts
+    {
+        private readonly List<Vector3> _verts   = new();
+        private readonly List<Vector3> _normals = new();
+        private readonly List<Vector2> _uvs     = new();
+        private readonly List<int>     _tris    = new();
+
+        public void Add(Vector3 p, Vector3 n, Vector2 uv)
+        {
+            _verts.Add(p);
+            _normals.Add(n);
+            _uvs.Add(uv);
+        }
+
+        public void Tri(int a, int b, int c)
+        {
+            Vector3 face = Vector3.Cross(_verts[b] - _verts[a], _verts[c] - _verts[a]);
+            if (face.sqrMagnitude < 1e-20f) return;
+            if (Vector3.Dot(face, _normals[a] + _normals[b] + _normals[c]) < 0f) (b, c) = (c, b);
+            _tris.AddRange(new[] { a, b, c });
+        }
+
+        public Mesh ToMesh(string meshName)
+        {
+            var mesh = new Mesh { name = meshName, hideFlags = HideFlags.DontSave };
+            mesh.SetVertices(_verts);
+            mesh.SetNormals(_normals);
+            mesh.SetUVs(0, _uvs);
+            mesh.SetTriangles(_tris, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+    }
+}

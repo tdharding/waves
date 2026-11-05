@@ -9,6 +9,9 @@ using UnityEngine;
 /// of the screen; its place and lens are then set by hand. It is pinned to its screen — the
 /// designer moves and turns it with the screen whenever the screen is rebuilt somewhere else.
 ///
+/// A soul fish gate's Gate Camera is one of these too (under GATECAMERAS, nodeId its pool, side 0):
+/// a gate puzzle with Cinematic on cuts to it while the gate fades.
+///
 /// The Cinemachine camera is kept switched off so the brain never takes it live: the follow camera
 /// (<see cref="LevelSelectCameraController"/>) stands where this one does while it is
 /// <see cref="Live"/>.

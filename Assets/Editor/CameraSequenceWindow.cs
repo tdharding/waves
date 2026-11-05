@@ -896,8 +896,8 @@ public class CameraSequenceWindow : EditorWindow
         var focus = shot.FindPropertyRelative("focusViewTarget");
         using (new EditorGUI.DisabledScope(target.objectReferenceValue == null))
             EditorGUILayout.PropertyField(focus, new GUIContent("Focus On View Target",
-                "On: as the shot starts its Volume's Depth of Field Focus Distance is set to how far the camera stands " +
-                "from the View Target — once, so it stays put while the camera animates. Off: the Volume's own Focus Distance."));
+                "On: the Volume's Depth of Field Focus Distance is kept at how far the camera stands from the View " +
+                "Target, every frame — an animated camera stays focused on it as it moves. Off: the Volume's own Focus Distance."));
     }
 
     // In the Cm View only: the shot's own Volume, its overrides edited in place — no other shot shares it.
@@ -925,10 +925,100 @@ public class CameraSequenceWindow : EditorWindow
             using (new EditorGUI.DisabledScope(true))
                 EditorGUILayout.ObjectField(new GUIContent("Profile", "The shot's own copy of the Level Select profile."),
                                             profile, typeof(UnityEngine.Rendering.VolumeProfile), false);
+
+            var followProfile = FollowCamProfile(out string why);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Space(EditorGUIUtility.labelWidth);
+                using (new EditorGUI.DisabledScope(followProfile == null || followProfile == profile || Application.isPlaying))
+                    if (GUILayout.Button(new GUIContent("Restore to Follow Cam",
+                            followProfile != null
+                                ? $"Sets this shot's Volume back to the follow camera's settings ({followProfile.name}). Undo puts it back."
+                                : why)))
+                    {
+                        RestoreVolume(profile, followProfile);
+                        GUIUtility.ExitGUI();
+                    }
+            }
+            if (followProfile == null)
+                EditorGUILayout.LabelField(why, EditorStyles.miniLabel);
         }
 
         Editor.CreateCachedEditor(profile, null, ref _volumeEditor);
         _volumeEditor.OnInspectorGUI();
+    }
+
+    /// <summary>
+    /// The profile on the follow camera's Cinemachine Volume Settings — the sequence's follow camera, else the scene's
+    /// LevelSelectCameraController. Null (with <paramref name="why"/>) when there is none.
+    /// </summary>
+    private UnityEngine.Rendering.VolumeProfile FollowCamProfile(out string why)
+    {
+        why = null;
+        LevelSelectCameraController follow = null;
+        if (_sequence != null)
+            follow = new SerializedObject(_sequence).FindProperty("normalCamera")?.objectReferenceValue as LevelSelectCameraController;
+        if (follow == null) follow = FindAnyObjectByType<LevelSelectCameraController>();
+
+        if (follow == null)     { why = "No follow camera in the scene."; return null; }
+        if (follow.cam == null) { why = $"'{follow.name}' has no Cinemachine camera set."; return null; }
+        if (!follow.cam.TryGetComponent(out CinemachineVolumeSettings settings) || settings.Profile == null)
+        { why = $"'{follow.cam.name}' has no Volume Settings profile."; return null; }
+        return settings.Profile;
+    }
+
+    /// <summary>
+    /// Makes <paramref name="profile"/> match <paramref name="source"/>: same overrides, same values, same order. The
+    /// shot keeps its own asset (nothing else is re-pointed); matching overrides are copied over in place. Undoable.
+    /// </summary>
+    private void RestoreVolume(UnityEngine.Rendering.VolumeProfile profile, UnityEngine.Rendering.VolumeProfile source)
+    {
+        Undo.SetCurrentGroupName("Restore Shot Volume to Follow Cam");
+        int group = Undo.GetCurrentGroup();
+        Undo.RegisterCompleteObjectUndo(profile, "Restore Shot Volume to Follow Cam");
+
+        var kept = new List<UnityEngine.Rendering.VolumeComponent>();
+        foreach (var src in source.components)
+        {
+            if (src == null) continue;
+            var dst = profile.components.FirstOrDefault(c => c != null && c.GetType() == src.GetType());
+            if (dst != null)
+            {
+                Undo.RecordObject(dst, "Restore Shot Volume to Follow Cam");
+                var flags = dst.hideFlags;
+                string name = dst.name;
+                EditorUtility.CopySerialized(src, dst);
+                dst.hideFlags = flags;
+                dst.name      = name;
+            }
+            else
+            {
+                dst = (UnityEngine.Rendering.VolumeComponent)ScriptableObject.CreateInstance(src.GetType());
+                EditorUtility.CopySerialized(src, dst);
+                dst.name      = src.GetType().Name;
+                dst.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+                AssetDatabase.AddObjectToAsset(dst, profile);
+                Undo.RegisterCreatedObjectUndo(dst, "Restore Shot Volume to Follow Cam");
+            }
+            EditorUtility.SetDirty(dst);
+            kept.Add(dst);
+        }
+
+        // Overrides the follow camera doesn't have go.
+        var gone = profile.components.Where(c => c != null && !kept.Contains(c)).ToList();
+        profile.components.Clear();
+        profile.components.AddRange(kept);
+        foreach (var c in gone) Undo.DestroyObjectImmediate(c);
+
+        profile.isDirty = true;
+        EditorUtility.SetDirty(profile);
+        AssetDatabase.SaveAssetIfDirty(profile);
+        Undo.CollapseUndoOperations(group);
+
+        if (_volumeEditor != null) DestroyImmediate(_volumeEditor);
+        _volumeEditor = null;
+        Debug.Log($"[CameraSequenceWindow] Restored '{profile.name}' to the follow camera's '{source.name}' " +
+                  $"({kept.Count} overrides, {gone.Count} removed).");
     }
 
     // postprocessing/LevelSelectVolumeProfile — what every shot camera's Volume Settings and every shot's own Volume start from.

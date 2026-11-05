@@ -41,6 +41,11 @@ public static class PartLabels
     static readonly ConditionalWeakTable<Mesh, List<PartLabel>> _byMesh =
         new ConditionalWeakTable<Mesh, List<PartLabel>>();
 
+    // The name of every face, in the mesh's triangle order — for whoever needs to know which bit a
+    // face belongs to after the build, such as the Natural River Basin keeping off the outer walls.
+    static readonly ConditionalWeakTable<Mesh, string[]> _facesByMesh =
+        new ConditionalWeakTable<Mesh, string[]>();
+
     // Lists that were built from but never made into a mesh — a preview, say — are let go of
     // once this many spans are waiting.
     const int MaxPending = 4096;
@@ -105,6 +110,27 @@ public static class PartLabels
         var labels = Find(faceLabels, verts, tris);
         _byMesh.Remove(mesh);
         if (labels != null) _byMesh.Add(mesh, labels);
+
+        _facesByMesh.Remove(mesh);
+        if (faceLabels != null)
+        {
+            var faces = new string[faceLabels.Count];
+            faceLabels.CopyTo(faces, 0);
+            _facesByMesh.Add(mesh, faces);
+        }
+#endif
+    }
+
+    /// <summary>
+    /// One name per face of a freshly built mesh, in its triangle order — null where a face is no
+    /// named bit. Null when the mesh was not built with any.
+    /// </summary>
+    public static string[] FacesOf(Mesh mesh)
+    {
+#if UNITY_EDITOR
+        return mesh != null && _facesByMesh.TryGetValue(mesh, out var faces) ? faces : null;
+#else
+        return null;
 #endif
     }
 

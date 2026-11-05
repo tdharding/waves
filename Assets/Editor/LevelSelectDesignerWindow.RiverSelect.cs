@@ -37,6 +37,8 @@ public partial class LevelSelectDesignerWindow
 
     private void HandleRiverSelectMode(Event e)
     {
+        if (HandleRiverCopyCommands(e) || HandleRiverPasteMenu(e)) return;
+
         if (e.type == EventType.MouseDown && e.button == 0)
         {
             string pathId = FindPathAtCanvas(e.mousePosition);
@@ -146,10 +148,12 @@ public partial class LevelSelectDesignerWindow
 
         EditorGUILayout.Space(6);
         EditorGUILayout.LabelField($"Selected Rivers ({_riverSelectIds.Count})", EditorStyles.boldLabel);
+        DrawRiverCopyButtons();
 
         if (_riverSelectIds.Count == 0)
         {
             EditorGUILayout.LabelField("None — click a river on the canvas.", EditorStyles.miniLabel);
+            ApplyPendingRiverPaste();
             return;
         }
 
@@ -167,6 +171,7 @@ public partial class LevelSelectDesignerWindow
         }
 
         DrawRiverHeightOffset();
+        ApplyPendingRiverPaste();
     }
 
     // Each picked node's height when these rivers were picked, so Raise / Lower reads as one
@@ -239,6 +244,7 @@ public partial class LevelSelectDesignerWindow
             node.worldPosition = new Vector3(node.worldPosition.x, start.Value + newOffset, node.worldPosition.z);
         }
         SyncInBetweenNodes();
+        HoldNodeHeightEdit();
 
         MarkDirty();
         Repaint();

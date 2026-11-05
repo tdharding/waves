@@ -2,12 +2,13 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// The White Fade foldout, drawn in both the Run Shading Tuner and the Landscape Tuner.
+/// The White Fade foldout, drawn in the Level Select Lighting window (it used to sit in both the
+/// Run Shading Tuner and the Landscape Tuner).
 ///
-/// Unlike the rest of either tuner it has no numbers of its own and no Load / Save: it edits the
-/// world's <see cref="LevelSelectWhiteFadePreset"/> directly. The fade is one set of numbers
-/// shared by the runs, the hills and the spikes, so both windows have to be looking at the same
-/// thing — a copy in each would let them disagree about which one the world is wearing. The
+/// Unlike the rest of that window it has no Load / Save of its own: it edits the world's
+/// <see cref="LevelSelectWhiteFadePreset"/> directly. The fade is one set of numbers shared by the
+/// runs, the hills and the spikes, so a copy anywhere would let it disagree about which one the
+/// world is wearing. The
 /// aesthetics pump re-pushes the preset every tick, so an edit here is live at once, in or out of
 /// play mode.
 /// </summary>
@@ -28,8 +29,9 @@ public static class WhiteFadeTunerSection
             "Everything washed towards the Screen Picture out from the boat, full by Radius — " +
             "Fade Sharpness sets how soft its edge is — and a gradient rising from below " +
             "Gradient Bottom to world Y = 1. One set of numbers for the river " +
-            "runs, the landscape and the spikes: this foldout in the Run Shading Tuner and the " +
-            "Landscape Tuner edits the same preset, the one the Level Select Designer holds. " +
+            "runs, the landscape and the spikes — and the sky, with Fade Sky ticked: this " +
+            "foldout edits the preset the Level Select " +
+            "Designer holds. " +
             "Edits land on it straight away — there is nothing to save.",
             EditorStyles.wordWrappedMiniLabel);
 

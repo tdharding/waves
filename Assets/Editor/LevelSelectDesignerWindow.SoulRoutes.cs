@@ -67,6 +67,9 @@ public partial class LevelSelectDesignerWindow
             var  route    = _data.soulRoutes[i];
             bool selected = route.routeId == _selectedRouteId;
 
+            // A Soul Fish Area pool's path is listed under its pool, below.
+            if (_data.RouteStartsAtSoulFishArea(route)) continue;
+
             EditorGUILayout.BeginHorizontal();
 
             var bg = GUI.backgroundColor;
@@ -92,26 +95,126 @@ public partial class LevelSelectDesignerWindow
 
             if (selected) DrawSelectedRouteProps(route);
         }
+
+        DrawSoulFishPools();
+    }
+
+    /// <summary>
+    /// Every pool ticked Soul Fish Area, found from the pools — none to add by hand. Each gets one
+    /// path, drawn from the pool on to a soul juice path: once its gate is open and the soul juice
+    /// has reached the join, its fish swim the path and carry on down the soul juice path.
+    /// </summary>
+    private void DrawSoulFishPools()
+    {
+        var pools = _data.pools.FindAll(p => p != null && p.soulFishArea);
+
+        EditorGUILayout.Space(8);
+        EditorGUILayout.LabelField("Soul Fish Pools", EditorStyles.boldLabel);
+
+        if (pools.Count == 0)
+        {
+            EditorGUILayout.LabelField("None — tick Soul Fish Area on a pool.", EditorStyles.miniLabel);
+            return;
+        }
+
+        foreach (var pool in pools)
+        {
+            var  path     = _data.SoulFishPathOf(pool.nodeId);
+            bool selected = path != null && path.routeId == _selectedRouteId;
+
+            string status = path == null
+                ? "no path yet"
+                : _data.SoulFishPathJoins(path, out _) is { } joins
+                    ? $"joins {joins.displayName}"
+                    : "⚠ not on a soul juice path yet";
+
+            EditorGUILayout.BeginHorizontal();
+
+            var bg = GUI.backgroundColor;
+            if (selected) GUI.backgroundColor = path.editorColor;
+            if (GUILayout.Button($"Pool at {NodeLabel(pool.nodeId)}  ({status})", EditorStyles.miniButton))
+            {
+                ClearSelectionForSouls();
+                if (path == null)
+                {
+                    path = NewSoulFishPath(pool);
+                    _selectedRouteId  = path.routeId;
+                    _addingRouteId    = path.routeId;
+                    _insertAfterPoint = -1;
+                    ShowNotification(new GUIContent("Click nodes on the canvas from the pool to a soul juice path"));
+                }
+                else
+                {
+                    _selectedRouteId = selected ? null : path.routeId;
+                }
+            }
+            GUI.backgroundColor = bg;
+
+            if (path != null && GUILayout.Button("x", EditorStyles.miniButton, GUILayout.Width(20)))
+            {
+                Undo.RecordObject(_data, "Remove Soul Fish Pool Path");
+                if (_selectedRouteId == path.routeId) _selectedRouteId = null;
+                _data.soulRoutes.Remove(path);
+                MarkDirty();
+                EditorGUILayout.EndHorizontal();
+                break;
+            }
+
+            EditorGUILayout.EndHorizontal();
+
+            if (selected) DrawSelectedRouteProps(path);
+        }
+    }
+
+    private LevelSelectDesignerData.SoulRoute NewSoulFishPath(LevelSelectDesignerData.DesignerPool pool)
+    {
+        Undo.RecordObject(_data, "New Soul Fish Pool Path");
+        var path = new LevelSelectDesignerData.SoulRoute
+        {
+            routeId      = System.Guid.NewGuid().ToString("N").Substring(0, 8),
+            displayName  = $"Pool at {NodeLabel(pool.nodeId)}",
+            originNodeId = pool.nodeId,
+        };
+        _data.soulRoutes.Add(path);
+        MarkDirty();
+        return path;
     }
 
     private void DrawSelectedRouteProps(LevelSelectDesignerData.SoulRoute route)
     {
         EditorGUI.indentLevel++;
 
+        bool fishPool = _data.RouteStartsAtSoulFishArea(route);
+
         route.displayName  = EditorGUILayout.TextField("Name", route.displayName);
         route.editorColor  = EditorGUILayout.ColorField("Colour", route.editorColor);
-        route.bandWidth    = EditorGUILayout.Slider("Band Width", route.bandWidth, 0.05f, 5f);
 
-        DrawRouteOriginTower(route);
+        if (fishPool)
+            DrawSoulFishPathJoin(route);
+        else
+        {
+            route.bandWidth = EditorGUILayout.Slider("Band Width", route.bandWidth, 0.05f, 5f);
+            DrawRouteOriginTower(route);
+        }
 
         // A tower's bowl is the pool now, so the old origin radius only means something while
         // the route has no tower to start from. The saved value is left alone either way.
-        if (!_data.RouteStartsAtSoulJuiceTank(route))
+        if (!fishPool && !_data.RouteStartsAtSoulJuiceTank(route))
             route.originRadius = EditorGUILayout.Slider("Origin Pool", route.originRadius, 0.25f, 10f);
 
         // A soul juice tank carries no fish, so its route has no souls to list. Any assigned before
-        // the tank lost its fish can be handed back from here.
-        if (_data.RouteStartsAtSoulJuiceTank(route))
+        // the tank lost its fish can be handed back from here. A Soul Fish Area pool's fish are the
+        // pool's own, set in its Soul Fish Area block.
+        if (fishPool)
+        {
+            var pool = _data.PoolAt(route.originNodeId);
+            int fish = 0;
+            if (pool?.soulFishAreaSouls != null)
+                foreach (var soul in pool.soulFishAreaSouls) if (soul != null) fish++;
+            EditorGUILayout.LabelField($"Fish: the pool's {fish} soul(s) — set in its Soul Fish Area block.",
+                                       EditorStyles.miniLabel);
+        }
+        else if (_data.RouteStartsAtSoulJuiceTank(route))
         {
             int assigned = CountAssigned(route);
             if (assigned > 0)
@@ -144,12 +247,15 @@ public partial class LevelSelectDesignerWindow
         // The origin pool heads the list so every pool the band touches has a row. It is set by the
         // Origin Tank field (or shift-click), so the row has no + or x of its own.
         if (!string.IsNullOrEmpty(route.originNodeId))
-            EditorGUILayout.LabelField($"Start. POOL  {NodeLabel(route.originNodeId)}  (soul juice tank)",
+            EditorGUILayout.LabelField($"Start. POOL  {NodeLabel(route.originNodeId)}  " +
+                                       (fishPool ? "(soul fish pool)" : "(soul juice tank)"),
                                        EditorStyles.miniLabel);
 
         if (route.points.Count == 0)
-            EditorGUILayout.LabelField("None — press + Add Destination and click nodes on the canvas; " +
-                                       "the route follows the rivers between them.", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField(fishPool
+                    ? "None — press + Add Destination and click nodes on the canvas, ending on a soul juice path."
+                    : "None — press + Add Destination and click nodes on the canvas; " +
+                      "the route follows the rivers between them.", EditorStyles.miniLabel);
 
         for (int i = 0; i < route.points.Count; i++)
         {
@@ -322,6 +428,27 @@ public partial class LevelSelectDesignerWindow
                                        EditorStyles.miniLabel);
     }
 
+    /// <summary>
+    /// Which soul juice path a Soul Fish Area pool's path joins — the one its last point is on. Its
+    /// band is that path's, so it has no Band Width of its own.
+    /// </summary>
+    private void DrawSoulFishPathJoin(LevelSelectDesignerData.SoulRoute path)
+    {
+        var joins = _data.SoulFishPathJoins(path, out _);
+        if (joins != null)
+        {
+            EditorGUILayout.LabelField($"Joins {joins.displayName} at {NodeLabel(path.points[path.points.Count - 1].nodeId)} " +
+                                       "— same band as it.", EditorStyles.miniLabel);
+            return;
+        }
+
+        EditorGUILayout.HelpBox(path.points.Count == 0
+                ? "Draw the path from the pool on to a soul juice path: + Add Destination, then click nodes."
+                : "The last point isn't on a soul juice path — its fish can't leave. End it on a node a " +
+                  "soul juice tank's route passes through.",
+            MessageType.Warning);
+    }
+
     private string NodeLabel(string nodeId)
     {
         var arena = _data.arenas.Find(a => a.nodeId == nodeId);
@@ -475,6 +602,9 @@ public partial class LevelSelectDesignerWindow
             return;
         }
 
+        // Read the souls fresh: the Game Tester's cleanup (or anything else) may have changed them
+        // since this window last looked.
+        _allSouls = null;
         EnsureSoulCache();
         if (_allSouls == null || _allSouls.Length == 0)
         {
@@ -489,6 +619,7 @@ public partial class LevelSelectDesignerWindow
 
         if (free.Count == 0)
         {
+            LogSoulClaims();
             EditorUtility.DisplayDialog("Auto-Assign Souls",
                 "No unallocated souls available. Free some with the Game Tester tool's soul cleanup.",
                 "OK");
@@ -543,9 +674,31 @@ public partial class LevelSelectDesignerWindow
         Debug.Log($"[LevelSelectDesigner] Released {released} soul(s) from '{route.displayName}'.");
     }
 
+    /// <summary>Writes who holds every soul to the Console, for when Auto-Assign finds none free.</summary>
+    private void LogSoulClaims()
+    {
+        var byHolder = new SortedDictionary<string, int>();
+        foreach (var soul in _allSouls)
+        {
+            string key = soul == null ? "(missing asset)"
+                       : !soul.allocated ? "(free)"
+                       : string.IsNullOrEmpty(soul.allocatedToLevelID) ? "(taken, no holder)"
+                       : soul.allocatedToLevelID;
+            byHolder.TryGetValue(key, out int n);
+            byHolder[key] = n + 1;
+        }
+        var sb = new System.Text.StringBuilder(
+            $"[LevelSelectDesigner] Auto-Assign found no free souls among {_allSouls.Length}:");
+        foreach (var kv in byHolder) sb.Append($"\n  {kv.Key}: {kv.Value}");
+        Debug.Log(sb.ToString());
+    }
+
     private void EnsureSoulCache()
     {
-        if (_allSouls != null) return;
+        // A soul asset that was reimported, regenerated or deleted since the list was built reads as
+        // null here, and every null was skipped as "not free" — so a list gone stale this way said
+        // no souls were unallocated when all of them were. Rebuild whenever one has gone.
+        if (_allSouls != null && System.Array.TrueForAll(_allSouls, s => s != null)) return;
 
         var found = new List<SoulData>();
         foreach (string guid in AssetDatabase.FindAssets("t:SoulData"))
@@ -698,6 +851,11 @@ public partial class LevelSelectDesignerWindow
         // else; a plain click appends the next point on the journey.
         if (shift)
         {
+            if (_data.RouteStartsAtSoulFishArea(route))
+            {
+                ShowNotification(new GUIContent("A soul fish pool's path always starts at its pool"));
+                return;
+            }
             if (_data.SoulJuiceTankPoolAt(nodeId) == null)
             {
                 ShowNotification(new GUIContent("A route has to begin at a Soul Juice Tank"));
@@ -747,8 +905,11 @@ public partial class LevelSelectDesignerWindow
             Color band = LevelSelectDesignerSettings.SoulRouteColours ? route.editorColor : LevelSelectDesignerSettings.SoulRouteColour;
             band.a = selected ? LevelSelectDesignerSettings.SoulSelBandOpacity : LevelSelectDesignerSettings.SoulBandOpacity;
 
+            // A Soul Fish Area pool's path is as wide as the soul juice path it joins.
+            bool  fishPool  = _data.RouteStartsAtSoulFishArea(route);
+            var   joins     = fishPool ? _data.SoulFishPathJoins(route, out _) : null;
             var   pixelPath = BuildRoutePixelPath(route);
-            float halfWidth = Mathf.Max(route.bandWidth * _zoom, 1f);
+            float halfWidth = Mathf.Max((joins != null ? joins.bandWidth : route.bandWidth) * _zoom, 1f);
 
             if (route.routeId == _previewRouteId)
                 pixelPath = PreviewDrawnPath(pixelPath);
@@ -776,12 +937,13 @@ public partial class LevelSelectDesignerWindow
                 Vector2 origin    = WorldToCanvas(WorldPosOfNode(route.originNodeId));
                 var     towerPool = _data.SoulJuiceTankPoolAt(route.originNodeId);
 
+                // A soul fish pool's path starts as a point, the pool itself already being there.
                 float radius = towerPool != null
                     ? towerPool.soulJuiceTank.Scaled(towerPool.towerScale).orbRadius
-                    : route.originRadius;
+                    : fishPool ? halfWidth / _zoom : route.originRadius;
 
                 Color fill = band;
-                if (towerPool == null) fill = new Color(0.5f, 0.5f, 0.5f, band.a);
+                if (towerPool == null && !fishPool) fill = new Color(0.5f, 0.5f, 0.5f, band.a);
 
                 Handles.color = fill;
                 Handles.DrawSolidDisc(origin, Vector3.forward, Mathf.Max(radius * _zoom, 4f));

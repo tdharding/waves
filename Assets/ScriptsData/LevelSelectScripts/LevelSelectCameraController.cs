@@ -505,6 +505,7 @@ public class LevelSelectCameraController : MonoBehaviour
             ApplyCameraState();
             ReleaseInfluenceFog();
             SnapCut();
+            FogFieldManager.ClearFixedView();
             return;
         }
 
@@ -611,6 +612,16 @@ public class LevelSelectCameraController : MonoBehaviour
                                  _cutTo   != null ? _cutTo.FieldOfView   : shotFov, cutShare);
         }
 
+        // On (or moving to or from) a Cut camera: every fog repeller in the view it gives is forced on.
+        if (screen == null && (_cutFrom != null || _cutTo != null))
+        {
+            var   outCam = Camera.main;
+            float aspect = outCam != null ? outCam.aspect : cam.Lens.Aspect;
+            FogFieldManager.SetFixedView(cam.transform.position, cam.transform.rotation, lensFov,
+                                         aspect, cam.Lens.NearClipPlane, cam.Lens.FarClipPlane);
+        }
+        else FogFieldManager.ClearFixedView();
+
         DebugCamInfluence(influence, weight);
 
         if (screen != null || _cutFrom != null || _cutTo != null || (pulling != null && weight * pulling.lens > 0f))
@@ -660,9 +671,9 @@ public class LevelSelectCameraController : MonoBehaviour
         Transform focusOn    = null;
         float     focusShare = 1f;
         if (screen != null) focusOn = screen.FocusTarget;
-        else if (_cutTo   != null && _cutTo.FocusTarget   != null) { focusOn = _cutTo.FocusTarget;   focusShare = cutShare; }
-        else if (_cutFrom != null && _cutFrom.FocusTarget != null) { focusOn = _cutFrom.FocusTarget; focusShare = 1f - cutShare; }
-        else if (pulling  != null) { focusOn = pulling.FocusTarget; focusShare = weight; }
+        else if (_cutTo   != null && _cutTo.FocusOn(_boatTarget)   != null) { focusOn = _cutTo.FocusOn(_boatTarget);   focusShare = cutShare; }
+        else if (_cutFrom != null && _cutFrom.FocusOn(_boatTarget) != null) { focusOn = _cutFrom.FocusOn(_boatTarget); focusShare = 1f - cutShare; }
+        else if (pulling  != null) { focusOn = pulling.FocusOn(_boatTarget); focusShare = weight; }
 
         if (focusOn != null)
         {
@@ -1022,6 +1033,7 @@ public class LevelSelectCameraController : MonoBehaviour
     {
         ReleaseCursor();
         ReleaseInfluenceFog();
+        FogFieldManager.ClearFixedView();
     }
 
 #if UNITY_EDITOR

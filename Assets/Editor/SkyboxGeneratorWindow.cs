@@ -118,6 +118,15 @@ public class SkyboxGeneratorWindow : EditorWindow
 
     private void OnGUI()
     {
+        // An edit, Load or Save brings the "unsaved changes?" check forward, so closing straight
+        // after asks right. In a finally, so a button that ends in ExitGUI still counts.
+        EditorGUI.BeginChangeCheck();
+        try     { DrawTuner(); }
+        finally { if (EditorGUI.EndChangeCheck()) _saveReminder.Edited(); }
+    }
+
+    private void DrawTuner()
+    {
         using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
         {
             GUILayout.FlexibleSpace();
@@ -232,11 +241,11 @@ public class SkyboxGeneratorWindow : EditorWindow
         Repaint();
     }
 
-    private void SaveToPreset(string reminder = null)
+    private void SaveToPreset(string reminder = null, bool ask = true)
     {
         if (activePreset == null) return;
 
-        if (!EditorUtility.DisplayDialog(
+        if (ask && !EditorUtility.DisplayDialog(
                 "Save Sky",
                 reminder +
                 $"Overwrite the sky on '{activePreset.name}' with the current tuner values?\n\n" +
@@ -251,11 +260,20 @@ public class SkyboxGeneratorWindow : EditorWindow
         Debug.Log($"[SkyboxGeneratorWindow] Saved to {activePreset.name}");
     }
 
-    // Ten minutes of changes the preset hasn't got, and Save asks for itself.
-    private void RemindToSave() => _saveReminder.Tick(
-        () => activePreset != null && working != null &&
-              TunerSaveChanges.List(activePreset, p => p.CopySettingsFrom(working)).Count > 0,
-        SaveToPreset);
+    // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
+    private void RemindToSave() => _saveReminder.Tick(this, activePreset,
+        () => working != null
+            ? TunerSaveChanges.List(activePreset, p => p.CopySettingsFrom(working))
+            : null,
+        (unsaved, message) => (hasUnsavedChanges, saveChangesMessage) = (unsaved, message),
+        reminder => SaveToPreset(reminder));
+
+    // Save on the "unsaved changes" prompt when closing — that prompt has listed them already.
+    public override void SaveChanges()
+    {
+        SaveToPreset(ask: false);
+        base.SaveChanges();
+    }
 
     private void SaveAsNewPreset()
     {

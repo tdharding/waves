@@ -2,8 +2,8 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Drives how the level select's landscape hills are shaded — three stone variants and which part
-/// of the landscape wears each — and saves what you land on to a
+/// Drives how the level select's landscape hills are shaded — four stone variants and which
+/// designation wears each — and saves what you land on to a
 /// <see cref="LevelSelectLandscapePreset"/> for the designer to hold.
 ///
 /// The same arrangement as the Level Select Run Shading Tuner: the numbers are bare $Globals, so
@@ -24,7 +24,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
     [SerializeField] private LevelSelectLandscapePreset loadedPreset;
     [SerializeField] private bool                       applyLive        = true;
     [SerializeField] private LandscapeShadingSettings   landscapeShading = new LandscapeShadingSettings();
-    // Which designation's parts are shown — an index into Designations.
+    // Which designation's settings are shown — an index into Designations.
     [SerializeField] private int                        designation;
 
     private SerializedObject _window;
@@ -98,6 +98,24 @@ public class LevelSelectLandscapeTuner : EditorWindow
 
     private void OnGUI()
     {
+        // An edit, Load or Save brings the "unsaved changes?" check forward, so closing straight
+        // after asks right. In a finally, so a button that ends in ExitGUI still counts.
+        EditorGUI.BeginChangeCheck();
+        try     { DrawTuner(); }
+        finally { if (EditorGUI.EndChangeCheck()) _saveReminder.Edited(); }
+    }
+
+    private void DrawTuner()
+    {
+        // A preset from before the variant list or the variant ticks shows them straight away,
+        // Apply Live or not — in this order, as the push does them.
+        landscapeShading.EnsureVariants();
+        landscapeShading.SeedPaintDesignations();
+        landscapeShading.SeedVariantTicks();
+        landscapeShading.SeedTreeBlobDesignations();
+        landscapeShading.SeedBasinDesignation();
+        landscapeShading.SeedNaturalRunOuterFaces();
+
         if (_window == null) _window = new SerializedObject(this);
         _window.Update();
 
@@ -115,18 +133,29 @@ public class LevelSelectLandscapeTuner : EditorWindow
 
         DrawMaterials();
 
+        // The groups come first, so they are there to tick by the time the variants list them.
+        EditorGUILayout.Space();
+        DrawDecals();
+
+        EditorGUILayout.Space();
+        DrawNormalDecals();
+
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("Landscape Shading", EditorStyles.boldLabel);
         EditorGUILayout.LabelField(
-            "Four stone variants, each a colour with its own grain, and three parts of the " +
-            "landscape that each wear one. Holes are everything below Hole Depth off the tile " +
-            "base; all the rest is NoiseUp or NoiseDown, whichever way the rocky noise leans " +
-            "there. Ground flat enough to lean neither way sits on the NoiseDown side, or " +
-            "halfway between the two once Noise Softness is up off zero. Hills with no noise " +
-            "on them are one flat colour — the noise is the only thing marking the land now. " +
-            "The Designation dropdown picks whose parts are shown: Landscape is unpainted " +
-            "ground; Red, Blue and Yellow are the ground painted those colours on the Texture tab " +
-            "of the designer's Landscape Maps, blended into each other by Paint Softness. " +
+            "Stone variants — A to D always, more with Add Variant — each a colour with its own " +
+            "grain and the decal and normal map groups it ticks, and designations that each wear " +
+            "one. The Designation dropdown picks " +
+            "whose settings are shown: Landscape is unpainted ground; Red, Blue " +
+            "and Yellow are the ground painted those colours on the " +
+            "Texture tab of the designer's Landscape Maps, blended into each other by that tab's " +
+            "Soften Edges; Spikes are the procedural spikes; Natural Runs are the Landscape Natural " +
+            "River Runs, their pools and pool rim walls — Landscape there follows the ground " +
+            "underneath (they need one Rebuild Runs to be told apart from the trees); NomKabar Trees " +
+            "and Blob Structures are never painted (Blob Structures need one Rebuild Blob Structures " +
+            "to be told apart from the trees). Natural Runs also holds the Outer Faces and the Basin " +
+            "— under the water and up the bank to Basin Reach, fading over Basin Fade (both need " +
+            "one GENERATE ALL in the designer). " +
             "All live — nothing to rebuild. The light is in the Level Select Lighting window, " +
             "shared with the river runs.",
             EditorStyles.wordWrappedMiniLabel);
@@ -140,26 +169,28 @@ public class LevelSelectLandscapeTuner : EditorWindow
         field.NextVisible(true);
         while (!SerializedProperty.EqualContents(field, end))
         {
-            // The designations' parts run from the first one's Holes to Hole Depth; only the
-            // picked designation's are drawn.
+            // The designations' settings run from the first one's Variant to the end of the
+            // visible fields; only the picked designation's are drawn.
             int starts = System.Array.FindIndex(Designations, d => d.firstField == field.name);
             if (starts >= 0)
             {
                 if (section < 0) DrawDesignationPicker();
                 section = starts;
             }
-            if (field.name == nameof(LandscapeShadingSettings.holeDepth)) section = -1;
 
-            // "Softness" alone reads as shared; it is the Holes blend only (Noise has its own).
-            if (field.name == "softness")
-                EditorGUILayout.PropertyField(field, new GUIContent("Hole Softness", field.tooltip), true);
-            else if (section >= 0)
+            if (section >= 0)
             {
                 if (section == designation)
                     EditorGUILayout.PropertyField(field, new GUIContent(PartLabel(field.name), field.tooltip), true);
             }
             else
+            {
                 EditorGUILayout.PropertyField(field, true);
+
+                // The variants sit under the Base Colour they are laid over.
+                if (field.name == nameof(LandscapeShadingSettings.baseColour))
+                    DrawVariants(shading.FindPropertyRelative(nameof(LandscapeShadingSettings.variants)));
+            }
             if (!field.NextVisible(false)) break;
         }
 
@@ -169,20 +200,126 @@ public class LevelSelectLandscapeTuner : EditorWindow
             TakeOver();
         }
 
-        EditorGUILayout.Space();
-        DrawDecals();
-
-        EditorGUILayout.Space();
-        DrawNormalDecals();
-
-        EditorGUILayout.Space();
-        WhiteFadeTunerSection.Draw();
-
         EditorGUILayout.EndScrollView();
         _window.ApplyModifiedProperties();
 
+        ApplyVariantListChange();
         ApplyDecalGroupChange();
         ApplyNormalDecalGroupChange();
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // VARIANTS
+    // ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The variants, each a foldout like the Run Shading Tuner's stone types: its colour, its
+    /// grain and the groups it ticks. A–D are always there; one added after can be removed, last
+    /// first, so no designation's letter ever moves onto another variant.
+    /// </summary>
+    private void DrawVariants(SerializedProperty list)
+    {
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField("Variants", EditorStyles.boldLabel);
+
+        bool removeLast = false;
+
+        for (int i = 0; i < list.arraySize; i++)
+        {
+            var variant = list.GetArrayElementAtIndex(i);
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    variant.isExpanded = EditorGUILayout.Foldout(
+                        variant.isExpanded, "Variant " + LandscapeShadingSettings.VariantLetter(i), true,
+                        EditorStyles.foldoutHeader);
+
+                    if (i == list.arraySize - 1 && i >= LandscapeShadingSettings.FixedVariants &&
+                        GUILayout.Button("Remove", GUILayout.Width(70f)))
+                        removeLast = true;
+                }
+
+                if (!variant.isExpanded) continue;
+
+                EditorGUI.indentLevel++;
+                DrawVariantUsage(i);
+                EditorGUILayout.PropertyField(variant.FindPropertyRelative(nameof(LandscapeVariantSettings.colour)));
+                EditorGUILayout.PropertyField(variant.FindPropertyRelative(nameof(LandscapeVariantSettings.grainSize)));
+                EditorGUILayout.PropertyField(variant.FindPropertyRelative(nameof(LandscapeVariantSettings.grainStrength)));
+                DrawVariantTicks(i);
+                EditorGUI.indentLevel--;
+            }
+        }
+
+        using (new EditorGUI.DisabledScope(list.arraySize >= LandscapeShadingSettings.MaxVariants))
+        {
+            if (GUILayout.Button("Add Variant " + LandscapeShadingSettings.VariantLetter(list.arraySize)))
+                _variantListChange = +1;
+        }
+
+        if (removeLast) _variantListChange = -1;
+
+        EditorGUILayout.Space();
+    }
+
+    // Which variants have their Used By list open. Only for this window's session — a view, not a setting.
+    private readonly System.Collections.Generic.HashSet<int> _variantUsageOpen =
+        new System.Collections.Generic.HashSet<int>();
+
+    /// <summary>
+    /// The designations wearing a variant — the Run Shading Tuner's stone Used By. A designation
+    /// set to a variant since removed wears A, so it is listed there.
+    /// </summary>
+    private void DrawVariantUsage(int variant)
+    {
+        var users = Wearers(variant);
+
+        bool open = _variantUsageOpen.Contains(variant);
+        bool now  = EditorGUILayout.Foldout(open, users.Count == 0 ? "Used By — nothing" : "Used By", true);
+        if (now != open)
+        {
+            if (now) _variantUsageOpen.Add(variant);
+            else     _variantUsageOpen.Remove(variant);
+        }
+        if (!now) return;
+
+        EditorGUI.indentLevel++;
+        if (users.Count == 0)
+            EditorGUILayout.LabelField("No designation wears this variant — pick it in the Designation dropdown, below.",
+                                       EditorStyles.wordWrappedMiniLabel);
+        foreach (var user in users)
+            EditorGUILayout.LabelField(user, EditorStyles.wordWrappedMiniLabel);
+        EditorGUI.indentLevel--;
+    }
+
+    // An Add or Remove pressed this repaint, carried out once the window has finished drawing —
+    // changing the list's length mid-draw would pull it out from under the fields still to come.
+    private int _variantListChange;
+
+    private void ApplyVariantListChange()
+    {
+        if (_variantListChange == 0) return;
+
+        var variants = landscapeShading.variants;
+        Undo.RecordObject(this, _variantListChange > 0 ? "Add Variant" : "Remove Variant");
+
+        if (_variantListChange > 0 && variants.Count < LandscapeShadingSettings.MaxVariants)
+            variants.Add(new LandscapeVariantSettings());
+        else if (_variantListChange < 0 && variants.Count > LandscapeShadingSettings.FixedVariants)
+        {
+            // Its ticks go with it, so a variant added again later starts with none.
+            int gone = variants.Count - 1;
+            variants.RemoveAt(gone);
+            foreach (var g in landscapeShading.decalGroups)       g?.SetVariant(gone, false);
+            foreach (var g in landscapeShading.normalDecalGroups) g?.SetVariant(gone, false);
+        }
+
+        _variantListChange = 0;
+        _window = new SerializedObject(this);
+        TakeOver();
+        Repaint();
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -190,27 +327,139 @@ public class LevelSelectLandscapeTuner : EditorWindow
     // ─────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Whose parts each take a variant, in the order their fields sit in
-    /// <see cref="LandscapeShadingSettings"/> — each named with the field its parts start at, and
-    /// the word its fields start with. Only the one picked in the Designation dropdown is shown.
+    /// Whose settings each wear a variant, in the order their fields sit in
+    /// <see cref="LandscapeShadingSettings"/> — each named with its variant field, which its
+    /// settings start at, and the word its fields start with. Only the one picked in the
+    /// Designation dropdown is shown.
     /// </summary>
     private static readonly (string label, string firstField, string prefix)[] Designations =
     {
-        ("Landscape", nameof(LandscapeShadingSettings.holes),       ""),
-        ("Red",       nameof(LandscapeShadingSettings.redHoles),    "red"),
-        ("Blue",      nameof(LandscapeShadingSettings.blueHoles),   "blue"),
-        ("Yellow",    nameof(LandscapeShadingSettings.yellowHoles), "yellow"),
+        ("Landscape", nameof(LandscapeShadingSettings.landscapeVariant), "landscape"),
+        ("Red",       nameof(LandscapeShadingSettings.redVariant),       "red"),
+        ("Blue",      nameof(LandscapeShadingSettings.blueVariant),      "blue"),
+        ("Yellow",    nameof(LandscapeShadingSettings.yellowVariant),    "yellow"),
+        ("Spikes",    nameof(LandscapeShadingSettings.spikes),           "spike"),
+        ("Natural Runs", nameof(LandscapeShadingSettings.naturalRunVariant), "naturalRun"),
+        ("NomKabar Trees",  nameof(LandscapeShadingSettings.treeVariant),          "tree"),
+        ("Blob Structures", nameof(LandscapeShadingSettings.blobStructureVariant), "blobStructure"),
     };
 
-    /// <summary>A part's row name without its designation's word: "redNoiseUp" shows as "Noise Up".</summary>
+    /// <summary>
+    /// The variant a designation wears as the shader takes it, or -1 for Natural Runs following
+    /// the ground — which wears no one variant, so is under none in Used By.
+    /// </summary>
+    private int WornVariant(int designation) => Worn(landscapeShading.DesignationVariant(designation));
+
+    private int Worn(LandscapeVariant picked) =>
+        picked == LandscapeVariant.FollowLandscape ? -1 : landscapeShading.VariantIndex(picked);
+
+    /// <summary>
+    /// Everything wearing a variant, by name: the designations, then the Natural Runs' own Outer
+    /// Faces and Basin.
+    /// </summary>
+    private System.Collections.Generic.List<string> Wearers(int variant)
+    {
+        var wearers = new System.Collections.Generic.List<string>();
+        for (int d = 0; d < Designations.Length; d++)
+            if (WornVariant(d) == variant) wearers.Add(Designations[d].label);
+        if (Worn(landscapeShading.naturalRunOuterFacesVariant) == variant) wearers.Add("Natural Runs Outer Faces");
+        if (Worn(landscapeShading.basinVariant) == variant)                wearers.Add("Natural Runs Basin");
+        return wearers;
+    }
+
+    /// <summary>
+    /// A row name without its designation's word: "spikeGrooveDarkness" shows as "Groove Darkness",
+    /// and each designation's variant field as just "Variant".
+    /// </summary>
     private static string PartLabel(string fieldName)
     {
         foreach (var d in Designations)
         {
+            if (d.firstField == fieldName) return "Variant";
             if (d.prefix.Length > 0 && fieldName.StartsWith(d.prefix))
                 return ObjectNames.NicifyVariableName(fieldName.Substring(d.prefix.Length));
         }
         return ObjectNames.NicifyVariableName(fieldName);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // VARIANT TICKS
+    // ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// A variant's ticks: one per decal group and one per normal map group, in the groups' order —
+    /// the Run Shading Tuner's stone ticks. The tick itself is kept on the group.
+    /// </summary>
+    private void DrawVariantTicks(int variant)
+    {
+        var shading = _window.FindProperty("landscapeShading");
+        DrawVariantTickList(shading.FindPropertyRelative(nameof(LandscapeShadingSettings.decalGroups)),
+                            variant, "Decal Groups", "Stamp this group on everything wearing this variant.");
+        DrawVariantTickList(shading.FindPropertyRelative(nameof(LandscapeShadingSettings.normalDecalGroups)),
+                            variant, "Normal Map Groups", "Bend the light on everything wearing this variant with this group.");
+    }
+
+    private static void DrawVariantTickList(SerializedProperty groups, int variant, string heading, string tooltip)
+    {
+        EditorGUILayout.LabelField(heading, EditorStyles.miniBoldLabel);
+        EditorGUI.indentLevel++;
+
+        if (groups.arraySize == 0)
+            EditorGUILayout.LabelField("No groups yet — make one above.", EditorStyles.wordWrappedMiniLabel);
+
+        int bit = 1 << variant;
+        for (int i = 0; i < groups.arraySize; i++)
+        {
+            var group = groups.GetArrayElementAtIndex(i);
+            var ticks = group.FindPropertyRelative(nameof(LandscapeDecalGroup.variantTicks));
+            string name = group.FindPropertyRelative("name").stringValue;
+
+            bool was = (ticks.intValue & bit) != 0;
+            bool now = EditorGUILayout.ToggleLeft(new GUIContent(name, tooltip), was);
+            if (now != was) ticks.intValue = now ? ticks.intValue | bit : ticks.intValue & ~bit;
+        }
+
+        EditorGUI.indentLevel--;
+    }
+
+    // Which groups have their Used By list open — "d" decal or "n" normal map, then the index.
+    // Only for this window's session — a view, not a setting.
+    private readonly System.Collections.Generic.HashSet<string> _usedByOpen =
+        new System.Collections.Generic.HashSet<string>();
+
+    /// <summary>
+    /// The variants that tick a group, each with what wears it — so a group shows where it lands.
+    /// </summary>
+    private void DrawUsedBy(string key, SerializedProperty group)
+    {
+        var users = new System.Collections.Generic.List<string>();
+        int ticks = group.FindPropertyRelative(nameof(LandscapeDecalGroup.variantTicks)).intValue;
+        for (int v = 0; v < landscapeShading.variants.Count; v++)
+        {
+            if ((ticks & (1 << v)) == 0) continue;
+
+            var wearers = Wearers(v);
+
+            users.Add("Variant " + LandscapeShadingSettings.VariantLetter(v) + " — " +
+                      (wearers.Count == 0 ? "worn by nothing" : string.Join(", ", wearers)));
+        }
+
+        bool open = _usedByOpen.Contains(key);
+        bool now  = EditorGUILayout.Foldout(open, users.Count == 0 ? "Used By — nothing" : "Used By", true);
+        if (now != open)
+        {
+            if (now) _usedByOpen.Add(key);
+            else     _usedByOpen.Remove(key);
+        }
+        if (!now) return;
+
+        EditorGUI.indentLevel++;
+        if (users.Count == 0)
+            EditorGUILayout.LabelField("No variant ticks this group — tick it under a variant, below.",
+                                       EditorStyles.wordWrappedMiniLabel);
+        foreach (var user in users)
+            EditorGUILayout.LabelField(user, EditorStyles.wordWrappedMiniLabel);
+        EditorGUI.indentLevel--;
     }
 
     private static GUIStyle _designationCaption, _designationPopup;
@@ -302,8 +551,8 @@ public class LevelSelectLandscapeTuner : EditorWindow
         EditorGUILayout.LabelField("Decal Groups", EditorStyles.boldLabel);
         EditorGUILayout.LabelField(
             "Each group is a selection of the drawings — click a thumbnail to tick it in or out — " +
-            "scattered or tiled, and drawn on whichever of Landscape, Spikes, Trees and the " +
-            "painted Red, Blue and Yellow it ticks. " +
+            "scattered or tiled, and drawn on whatever wears a variant that ticks it — the ticks " +
+            "are under each variant, below. " +
             "Groups stack, the later in this list on top. Trees placed before decals existed " +
             "count as Landscape until they are generated again.",
             EditorStyles.wordWrappedMiniLabel);
@@ -334,19 +583,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
 
                 EditorGUILayout.PropertyField(name);
 
-                EditorGUILayout.LabelField("Designations", EditorStyles.miniBoldLabel);
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeDecalGroup.onLandscape)),
-                                              new GUIContent("Landscape"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeDecalGroup.onSpikes)),
-                                              new GUIContent("Spikes"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeDecalGroup.onTrees)),
-                                              new GUIContent("Trees"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeDecalGroup.onRed)),
-                                              new GUIContent("Red"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeDecalGroup.onBlue)),
-                                              new GUIContent("Blue"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeDecalGroup.onYellow)),
-                                              new GUIContent("Yellow"));
+                DrawUsedBy("d" + i, group);
 
                 // Tiled fills every place at exactly Spacing across, so Amount and Scale go unread.
                 var tiled = group.FindPropertyRelative(nameof(LandscapeDecalGroup.tiled));
@@ -480,8 +717,8 @@ public class LevelSelectLandscapeTuner : EditorWindow
         EditorGUILayout.LabelField(
             "Normal maps tiled over the ground. They paint no colour: they bend which way the " +
             "ground faces, so the light, the boat's light and the River Glow fall across the " +
-            "relief. All live — no rebake. Each group bends whichever of Landscape, Spikes, " +
-            "Trees and the painted Red, Blue and Yellow it ticks.",
+            "relief. All live — no rebake. Each group bends whatever wears a variant that ticks " +
+            "it — the ticks are under each variant, below.",
             EditorStyles.wordWrappedMiniLabel);
 
         var maps = LandscapeDecalLibrary.AllNormals();
@@ -559,19 +796,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
 
                 EditorGUILayout.PropertyField(name);
 
-                EditorGUILayout.LabelField("Designations", EditorStyles.miniBoldLabel);
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeNormalDecalGroup.onLandscape)),
-                                              new GUIContent("Landscape"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeNormalDecalGroup.onSpikes)),
-                                              new GUIContent("Spikes"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeNormalDecalGroup.onTrees)),
-                                              new GUIContent("Trees"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeNormalDecalGroup.onRed)),
-                                              new GUIContent("Red"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeNormalDecalGroup.onBlue)),
-                                              new GUIContent("Blue"));
-                EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeNormalDecalGroup.onYellow)),
-                                              new GUIContent("Yellow"));
+                DrawUsedBy("n" + i, group);
 
                 EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeNormalDecalGroup.strength)));
                 EditorGUILayout.PropertyField(group.FindPropertyRelative(nameof(LandscapeNormalDecalGroup.spacing)));
@@ -748,11 +973,11 @@ public class LevelSelectLandscapeTuner : EditorWindow
         Repaint();
     }
 
-    private void SaveToPreset(string reminder = null)
+    private void SaveToPreset(string reminder = null, bool ask = true)
     {
         if (!TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)) return;
 
-        if (!EditorUtility.DisplayDialog(
+        if (ask && !EditorUtility.DisplayDialog(
                 "Save Landscape Shading",
                 reminder +
                 $"Overwrite the landscape shading on '{activePreset.name}' with the current " +
@@ -769,11 +994,20 @@ public class LevelSelectLandscapeTuner : EditorWindow
         Debug.Log($"[LevelSelectLandscapeTuner] Saved to {activePreset.name}");
     }
 
-    // Ten minutes of changes the preset hasn't got, and Save asks for itself.
-    private void RemindToSave() => _saveReminder.Tick(
-        () => TunerLoadedPreset.IsLoaded(activePreset, loadedPreset) &&
-              TunerSaveChanges.List(activePreset, p => p.landscapeShading.CopyFrom(landscapeShading)).Count > 0,
-        SaveToPreset);
+    // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
+    private void RemindToSave() => _saveReminder.Tick(this, activePreset,
+        () => TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)
+            ? TunerSaveChanges.List(activePreset, p => p.landscapeShading.CopyFrom(landscapeShading))
+            : null,
+        (unsaved, message) => (hasUnsavedChanges, saveChangesMessage) = (unsaved, message),
+        reminder => SaveToPreset(reminder));
+
+    // Save on the "unsaved changes" prompt when closing — that prompt has listed them already.
+    public override void SaveChanges()
+    {
+        SaveToPreset(ask: false);
+        base.SaveChanges();
+    }
 
     private void SaveAsNewPreset()
     {

@@ -87,6 +87,9 @@ public static partial class RiverMeshBuilder
     // Left in UV2.w to say that the kind in UV2.x is a real one — see where it is written.
     private const float FaceMark = 1f;
 
+    // Added to UV2.z on a piece that moves — RIVER_RUN_FOLLOWS_OBJECT in RiverRunShading.hlsl.
+    private const float FollowsObjectMark = 2f;
+
     // UV3 on a stone face that is part of a face group — the Seam Clean Up Tool's — carries where
     // the face is within the GROUP's bounds, so a stone type's gradient runs once across the whole
     // group instead of starting again in every mesh it is built in: x left to right, y bottom to
@@ -638,44 +641,8 @@ public static partial class RiverMeshBuilder
         int rings = Mathf.Min(centres.Count, forwards.Count);
         if (rings < 2) return b.ToMesh("RiverWater");
 
-        float half = WaterRibbonHalfWidth(profile, waterLevel);
-        float y    = -waterLevel;
-
-        // Where the channel wall comes up through the surface. The ribbon is the full inner
-        // width and buries its own edges in that wall, so the line the water is actually seen
-        // to end on is this far in from the edge it is built to — and that line, not the mesh
-        // edge, is what the surface reads to draw ripples along its banks.
-        float shore = WaterHalfWidth(profile, waterLevel);
-
-        // Where a width override widens or narrows the channel, the ribbon and its waterline move
-        // with it, ring by ring, just as the run's own section does.
-        var   widths    = InnerWidthsAlong(profile, centres);
-        float baseInner = profile.innerWidth * 0.5f;
-        var   halves    = new float[rings];
-        var   shores    = new float[rings];
-
-        var left  = new Vector3[rings];
-        var right = new Vector3[rings];
-        var along = new float[rings];
-
-        for (int j = 0; j < rings; j++)
-        {
-            Vector3 fwd = forwards[j];
-            fwd.y = 0f;
-            if (fwd.sqrMagnitude < 1e-8f) fwd = Vector3.forward;
-            fwd.Normalize();
-
-            float inner = widths != null ? widths[j] * 0.5f : baseInner;
-            halves[j] = AcrossAt(half,  baseInner, inner);
-            shores[j] = AcrossAt(shore, baseInner, inner);
-
-            // Flat to world up, exactly as the run's rim is, so the two never disagree.
-            Vector3 across = Vector3.Cross(Vector3.up, fwd);
-            left[j]  = centres[j] - across * halves[j] + Vector3.up * y;
-            right[j] = centres[j] + across * halves[j] + Vector3.up * y;
-
-            if (j > 0) along[j] = along[j - 1] + Vector3.Distance(centres[j - 1], centres[j]);
-        }
+        WaterSides(profile, waterLevel, centres, forwards,
+                   out var left, out var right, out var halves, out var shores, out var along);
 
         // A branch's water stops on the edge of the river it leaves rather than running on over
         // it. Each side is cut where it crosses that edge, so the end lies along it however the
@@ -684,7 +651,18 @@ public static partial class RiverMeshBuilder
         var alongL = (float[])along.Clone();
         var alongR = (float[])along.Clone();
         int first  = 0;
-        if (join.HasValue && join.Value.ribbon > 0f)
+        if (join.HasValue && join.Value.edge != null && join.Value.edge.Length >= 2)
+        {
+            // That river's water edge as it was really built, so the end follows its bend
+            // exactly rather than a straight line across it — see BuildJoinEnd.
+            int cutL = CutAtEdge(join.Value.edge, left,  alongL, out float edgeL);
+            int cutR = CutAtEdge(join.Value.edge, right, alongR, out float edgeR);
+            if (cutL >= 0 && cutR >= 0)
+                first = BuildJoinEnd(b, join.Value.edge, edgeL, edgeR, cutL, cutR,
+                                     left, right, alongL, alongR, halves, shores,
+                                     centres, forwards);
+        }
+        else if (join.HasValue && join.Value.ribbon > 0f)
         {
             int cutL = CutAtJoin(join.Value, left,  alongL);
             int cutR = CutAtJoin(join.Value, right, alongR);
@@ -739,6 +717,267 @@ public static partial class RiverMeshBuilder
             return j;
         }
         return -1;
+    }
+
+    /// <summary>
+    /// The two side lines of a river's water as <see cref="BuildWater"/> lays them, ring by ring:
+    /// the ribbon's own edges, the waterline each ring reads, and the distance along the channel.
+    /// A branch reads the river it leaves through this, so it is cut on exactly the edge that
+    /// river's water was built to.
+    /// </summary>
+    public static void WaterSides(
+        RiverProfile profile, float waterLevel,
+        IList<Vector3> centres, IList<Vector3> forwards,
+        out Vector3[] left, out Vector3[] right,
+        out float[] halves, out float[] shores, out float[] along)
+    {
+        int rings = Mathf.Min(centres.Count, forwards.Count);
+
+        float half = WaterRibbonHalfWidth(profile, waterLevel);
+        float y    = -waterLevel;
+
+        // Where the channel wall comes up through the surface. The ribbon is the full inner
+        // width and buries its own edges in that wall, so the line the water is actually seen
+        // to end on is this far in from the edge it is built to — and that line, not the mesh
+        // edge, is what the surface reads to draw ripples along its banks.
+        float shore = WaterHalfWidth(profile, waterLevel);
+
+        // Where a width override widens or narrows the channel, the ribbon and its waterline move
+        // with it, ring by ring, just as the run's own section does.
+        var   widths    = InnerWidthsAlong(profile, centres);
+        float baseInner = profile.innerWidth * 0.5f;
+        halves = new float[rings];
+        shores = new float[rings];
+
+        left  = new Vector3[rings];
+        right = new Vector3[rings];
+        along = new float[rings];
+
+        for (int j = 0; j < rings; j++)
+        {
+            Vector3 fwd = forwards[j];
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-8f) fwd = Vector3.forward;
+            fwd.Normalize();
+
+            float inner = widths != null ? widths[j] * 0.5f : baseInner;
+            halves[j] = AcrossAt(half,  baseInner, inner);
+            shores[j] = AcrossAt(shore, baseInner, inner);
+
+            // Flat to world up, exactly as the run's rim is, so the two never disagree.
+            Vector3 across = Vector3.Cross(Vector3.up, fwd);
+            left[j]  = centres[j] - across * halves[j] + Vector3.up * y;
+            right[j] = centres[j] + across * halves[j] + Vector3.up * y;
+
+            if (j > 0) along[j] = along[j - 1] + Vector3.Distance(centres[j - 1], centres[j]);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="CutAtJoin"/> on the edge the river it leaves was really built to, rather than a
+    /// straight line across the junction. Where the side first crosses <paramref name="edge"/>
+    /// (seen from above), every corner behind is moved onto the crossing — at the edge's own
+    /// height there, so the two waters meet without a step. <paramref name="edgeAt"/> is where on
+    /// the edge it crossed: segment index plus the fraction along it. -1 where it never crosses.
+    /// </summary>
+    private static int CutAtEdge(Vector3[] edge, Vector3[] side, float[] along, out float edgeAt)
+    {
+        edgeAt = -1f;
+        for (int j = 0; j < side.Length - 1; j++)
+        {
+            float bestT = float.MaxValue, bestU = 0f;
+            int   bestI = -1;
+            for (int i = 0; i < edge.Length - 1; i++)
+            {
+                if (!CrossFlat(side[j], side[j + 1], edge[i], edge[i + 1], out float t, out float u))
+                    continue;
+                if (t < bestT) { bestT = t; bestU = u; bestI = i; }
+            }
+            if (bestI < 0) continue;
+
+            Vector3 p = Vector3.Lerp(side[j], side[j + 1], bestT);
+            p.y = Mathf.Lerp(edge[bestI].y, edge[bestI + 1].y, bestU);
+            float a = Mathf.Lerp(along[j], along[j + 1], bestT);
+
+            for (int k = 0; k <= j; k++)
+            {
+                side[k]  = p;
+                along[k] = a;
+            }
+            edgeAt = bestI + bestU;
+            return j;
+        }
+        return -1;
+    }
+
+    // Where two lines cross seen from above: t along p0→p1, u along q0→q1, both 0..1.
+    private static bool CrossFlat(Vector3 p0, Vector3 p1, Vector3 q0, Vector3 q1,
+                                  out float t, out float u)
+    {
+        t = u = 0f;
+        float rx = p1.x - p0.x, rz = p1.z - p0.z;
+        float sx = q1.x - q0.x, sz = q1.z - q0.z;
+        float den = rx * sz - rz * sx;
+        if (Mathf.Abs(den) < 1e-12f) return false;
+
+        float qx = q0.x - p0.x, qz = q0.z - p0.z;
+        t = (qx * sz - qz * sx) / den;
+        u = (qx * rz - qz * rx) / den;
+        return t >= 0f && t <= 1f && u >= 0f && u <= 1f;
+    }
+
+    /// <summary>
+    /// Lays the end of a branch's water exactly along the bent edge of the river it leaves.
+    ///
+    /// Each side of the branch is cut where it crosses that edge, but a straight end between the
+    /// two cuts is not the edge: that river bends, so its edge bows away from the straight line
+    /// (a crack of bed between the two waters) or out past it (the two waters lying one over the
+    /// other, which shows on see-through water). So the end is built from the edge's own corners
+    /// between the two cuts, zipped onto the first ring of the branch standing wholly clear of
+    /// that edge; the rings between are given up to it. Hands back that ring, from which the
+    /// ribbon carries on as usual — or, where no ring stands clear, the straight end as before.
+    /// </summary>
+    private static int BuildJoinEnd(
+        MeshBuild b, Vector3[] edge, float edgeL, float edgeR, int cutL, int cutR,
+        Vector3[] left, Vector3[] right, float[] alongL, float[] alongR,
+        float[] halves, float[] shores, IList<Vector3> centres, IList<Vector3> forwards)
+    {
+        int straight = Mathf.Min(cutL, cutR);
+        int rings    = left.Length;
+        if (edgeL < 0f || edgeR < 0f) return straight;
+
+        // The edge's own corners between the two cuts, walking from the left cut to the right.
+        var bottom = new List<Vector3> { left[cutL] };
+        if (edgeL < edgeR)
+            for (int i = Mathf.FloorToInt(edgeL) + 1; i <= Mathf.CeilToInt(edgeR) - 1; i++) bottom.Add(edge[i]);
+        else
+            for (int i = Mathf.CeilToInt(edgeL) - 1; i >= Mathf.FloorToInt(edgeR) + 1; i--) bottom.Add(edge[i]);
+        bottom.Add(right[cutR]);
+
+        Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+        Vector3 Ahead(int r)
+        {
+            Vector3 f = Flat(forwards[r]);
+            return f.sqrMagnitude < 1e-8f ? Vector3.zero : f.normalized;
+        }
+
+        // The first ring with the whole of the end behind it, toward the other river.
+        int top = -1;
+        for (int r = Mathf.Max(cutL, cutR) + 1; r < rings && top < 0; r++)
+        {
+            Vector3 fwd = Ahead(r);
+            Vector3 row = Flat(right[r] - left[r]);
+            if (fwd == Vector3.zero || row.sqrMagnitude < 1e-8f) continue;
+            Vector3 into = Vector3.Cross(Vector3.up, row).normalized;
+            if (Vector3.Dot(into, fwd) < 0f) into = -into;
+
+            bool clear = true;
+            foreach (var p in bottom)
+                if (Vector3.Dot(Flat(p - left[r]), into) > -1e-4f) { clear = false; break; }
+            if (clear) top = r;
+        }
+        if (top < 0) return straight;
+
+        // Up the left side to that ring, across it, and back down the right side.
+        var upper = new List<Vector3>();
+        var upperData = new List<(Vector4 e, Vector4 f)>();
+        for (int k = cutL + 1; k <= top; k++)
+        {
+            upper.Add(left[k]);
+            upperData.Add((RunEdgeData(shores[k], -halves[k], alongL[k]), RunFlowData(-halves[k], alongL[k])));
+        }
+        for (int k = top; k >= cutR + 1; k--)
+        {
+            upper.Add(right[k]);
+            upperData.Add((RunEdgeData(shores[k], halves[k], alongR[k]), RunFlowData(halves[k], alongR[k])));
+        }
+
+        // The edge's corners read the branch as its ring there does: across its centreline,
+        // along its channel.
+        Vector3 c0     = centres[top];
+        Vector3 ahead  = Ahead(top);
+        Vector3 across = Vector3.Cross(Vector3.up, ahead);
+        var bottomData = new List<(Vector4 e, Vector4 f)>(bottom.Count);
+        foreach (var p in bottom)
+        {
+            Vector3 d = Flat(p - c0);
+            float x = Vector3.Dot(d, across);
+            float a = alongL[top] + Vector3.Dot(d, ahead);
+            bottomData.Add((RunEdgeData(shores[top], x, a), RunFlowData(x, a)));
+        }
+
+        // The end is one polygon: along the edge from the left cut to the right, up the right
+        // side to that ring, across it and back down the left side. Clipped into triangles ear
+        // by ear, so a bowed edge never folds a face over another.
+        var poly = new List<Vector3>(bottom);
+        var data = new List<(Vector4 e, Vector4 f)>(bottomData);
+        for (int i = upper.Count - 1; i >= 0; i--) { poly.Add(upper[i]); data.Add(upperData[i]); }
+
+        float Area2(Vector3 a, Vector3 c, Vector3 d) => (c.x - a.x) * (d.z - a.z) - (c.z - a.z) * (d.x - a.x);
+
+        float winding = 0f;
+        for (int i = 0; i < poly.Count; i++)
+        {
+            Vector3 a = poly[i], c = poly[(i + 1) % poly.Count];
+            winding += a.x * c.z - c.x * a.z;
+        }
+        float sign = winding >= 0f ? 1f : -1f;
+
+        bool Inside(Vector3 p, Vector3 a, Vector3 c, Vector3 d)
+        {
+            const float eps = 1e-7f;
+            return sign * Area2(a, c, p) > eps && sign * Area2(c, d, p) > eps && sign * Area2(d, a, p) > eps;
+        }
+
+        void Face(int i0, int i1, int i2)
+        {
+            Vector3 p0 = poly[i0], p1 = poly[i1], p2 = poly[i2];
+            var d0 = data[i0]; var d1 = data[i1]; var d2 = data[i2];
+            if (Vector3.Cross(p1 - p0, p2 - p0).y < 0f) { (p1, p2) = (p2, p1); (d1, d2) = (d2, d1); }
+            b.Tri(p0, p1, p2, d0.e, d1.e, d2.e, d0.f, d1.f, d2.f);
+        }
+
+        var open = new List<int>(poly.Count);
+        for (int i = 0; i < poly.Count; i++) open.Add(i);
+
+        int guard = poly.Count * poly.Count;
+        while (open.Count > 3 && guard-- > 0)
+        {
+            int ear = -1;
+            for (int k = 0; k < open.Count && ear < 0; k++)
+            {
+                int ia = open[(k + open.Count - 1) % open.Count], ib = open[k], ic = open[(k + 1) % open.Count];
+                if (sign * Area2(poly[ia], poly[ib], poly[ic]) <= 1e-9f) continue;   // reflex or flat
+
+                bool empty = true;
+                foreach (int o in open)
+                {
+                    if (o == ia || o == ib || o == ic) continue;
+                    if (Inside(poly[o], poly[ia], poly[ib], poly[ic])) { empty = false; break; }
+                }
+                if (empty) ear = k;
+            }
+
+            // Only flat corners left (corners of the edge lying on a straight line): take the
+            // least bent, whose face is nothing — Tri drops it — rather than a reflex one.
+            if (ear < 0)
+            {
+                float best = float.MinValue;
+                for (int k = 0; k < open.Count; k++)
+                {
+                    int ia = open[(k + open.Count - 1) % open.Count], ib = open[k], ic = open[(k + 1) % open.Count];
+                    float a = sign * Area2(poly[ia], poly[ib], poly[ic]);
+                    if (a > best) { best = a; ear = k; }
+                }
+            }
+
+            int pa = open[(ear + open.Count - 1) % open.Count], pb = open[ear], pc = open[(ear + 1) % open.Count];
+            Face(pa, pb, pc);
+            open.RemoveAt(ear);
+        }
+        if (open.Count == 3) Face(open[0], open[1], open[2]);
+
+        return top;
     }
 
     /// <summary>The longest a stretch of water is left between two rings once smoothed.</summary>
@@ -895,10 +1134,17 @@ public static partial class RiverMeshBuilder
     /// A branch's water runs back across the mouth and stops on the edge of that river's water,
     /// cut along it (<see cref="ribbon"/>), so the two butt and nothing lies over anything.
     ///
-    /// The river is taken as straight across the junction: its tangent there.
+    /// The river is taken as straight across the junction: its tangent there — unless
+    /// <see cref="edge"/> hands over the edge that river's water was really built to.
     /// </summary>
     public struct RiverJoin
     {
+        /// <summary>That river's water edge on this branch's side, as it was really built, in the
+        /// water's own space — a stretch of it either side of the junction. When set the water is
+        /// cut on it rather than on the straight line, and the end between the two cuts
+        /// end is laid along it (see BuildJoinEnd). Null falls back to the straight line.</summary>
+        public Vector3[] edge;
+
         /// <summary>A point on that river's centreline, in the water's own space.</summary>
         public Vector3 point;
 
@@ -2134,6 +2380,7 @@ public static partial class RiverMeshBuilder
             // Only the collar hangs clear of the run, so only the collar has an underside.
             if (k > 0) continue;
 
+            b.NextLabel = "Underside";
             for (int j = 0; j < m; j++)
             {
                 Vector3 p = Underside(rows[k][j],         floorY);
@@ -2143,6 +2390,7 @@ public static partial class RiverMeshBuilder
                 if (flip) b.Quad(p, q, s, t);
                 else      b.Quad(t, s, q, p);
             }
+            b.NextLabel = null;
         }
 
         // The collar between the branch's open end and the run's rim stands clear of both, so
@@ -2161,8 +2409,10 @@ public static partial class RiverMeshBuilder
             return;
         }
 
+        b.NextLabel = "Outer Wall";
         MouthWall(b, rows[0][0], rows[1][0], floorY, rows[0][0] - mouth.centre);
         MouthWall(b, rows[0][m], rows[1][m], floorY, rows[0][m] - mouth.centre);
+        b.NextLabel = null;
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -2751,6 +3001,7 @@ public static partial class RiverMeshBuilder
             // Only the collar hangs clear of the pool, so only the collar has an underside.
             if (k > 0) continue;
 
+            b.NextLabel = "Underside";
             for (int j = 0; j < m; j++)
             {
                 Vector3 p = Underside(rows[k][j],         floorY);
@@ -2760,6 +3011,7 @@ public static partial class RiverMeshBuilder
                 if (flip) b.Quad(p, q, s, t);
                 else      b.Quad(t, s, q, p);
             }
+            b.NextLabel = null;
         }
 
         // The collar between the run's open end and the pool's rim stands clear of both, so it
@@ -2776,8 +3028,10 @@ public static partial class RiverMeshBuilder
         }
         else if (!branch.wallsOff)
         {
+            b.NextLabel = "Outer Wall";
             MouthWall(b, rows[0][0], rows[1][0], floorY, rows[0][0] - span.mouth.centre);
             MouthWall(b, rows[0][m], rows[1][m], floorY, rows[0][m] - span.mouth.centre);
+            b.NextLabel = null;
         }
 
         // The pool broke its outer wall at whole cells, a shoulder wide of where those sides
@@ -2799,8 +3053,10 @@ public static partial class RiverMeshBuilder
             return;
         }
 
+        b.NextLabel = "Outer Wall";
         ShoulderWall(b, span, rowR[1], s0, w0, floorY, islandRadius, poolRadius, floorDepth, pc);
         ShoulderWall(b, span, rowR[1], sM, wM, floorY, islandRadius, poolRadius, floorDepth, pc);
+        b.NextLabel = null;
     }
 
     // The pool's skirt along a shoulder's own arc, broken at the same cell lines, and closed at
@@ -4212,15 +4468,18 @@ public static partial class RiverMeshBuilder
     /// <param name="rimHeights">When given, the rim top is read off the nearest of these points,
     /// seen from above, instead of <paramref name="rimTopY"/> — for a piece standing over a river that
     /// climbs or falls under it, such as an arena archway.</param>
+    /// <param name="followsObject">For a piece that moves, such as the gate puzzle's handle: its
+    /// decals and normal decals are laid off its own position, so they go with it.</param>
     public static Mesh ShadeAsStone(Mesh source, float rimTopY = 0f, float? lipY = null,
                                     IList<float> faceKinds = null, IList<int> faceParts = null,
                                     StoneSeamLines seamLines = null, StoneSurfaces surfaces = null,
                                     StoneDesignation designation = StoneDesignation.None,
                                     IList<StoneDesignation> faceDesignations = null,
                                     IList<string> faceLabels = null,
-                                    IList<Vector3> rimHeights = null)
+                                    IList<Vector3> rimHeights = null,
+                                    bool followsObject = false)
     {
-        var b = new MeshBuild { SeamLines = seamLines, SurfaceInfo = surfaces };
+        var b = new MeshBuild { SeamLines = seamLines, SurfaceInfo = surfaces, FollowsObject = followsObject };
         if (source == null) return b.ToMesh("Stone");
 
         var verts = source.vertices;
@@ -4337,6 +4596,10 @@ public static partial class RiverMeshBuilder
         // Set on a pool whose rim is rounded: its top has no flat lip ending at a corner, so the
         // end-of-the-lip test is not asked of it — see Topology.
         public bool              RoundedRim;
+
+        // Set on a piece that moves, such as the gate puzzle's handle: its decals and normal
+        // decals are laid off its own position rather than the world's, so they go with it.
+        public bool              FollowsObject;
 
         // A river piece — a run, a pool, a rim node or a walkway — rather than some other piece
         // shaded as stone. Its worked-out faces are the run's outer, rim and inner, which take
@@ -5065,11 +5328,14 @@ public static partial class RiverMeshBuilder
                 // mark is what a run that has not been rebuilt cannot accidentally produce.
                 //
                 // z marks a run part: 1 says x is the run's outer, rim or inner, 0 a stone type.
+                // 2 on top says the piece moves and its pattern is laid off its own position —
+                // see FollowsObject.
                 //
                 // The mark carries the face's Designation on top of it — 1 + the Designation — so
                 // the shader can look up that Designation's Scale. None adds nothing, which is the
                 // plain mark a piece built before Designations were baked carries.
-                var carried = new Vector4(kind, widths[t], runPart ? 1f : 0f,
+                var carried = new Vector4(kind, widths[t],
+                                          (runPart ? 1f : 0f) + (FollowsObject ? FollowsObjectMark : 0f),
                                           FaceMark + (float)_designations[t]);
                 for (int e = 0; e < 3; e++) kinds[_tris[t * 3 + e]] = carried;
             }

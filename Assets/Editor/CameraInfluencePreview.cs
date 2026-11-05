@@ -31,11 +31,33 @@ public static class CameraInfluencePreview
         return _followPost;
     }
 
+    // A stand-in for the boat, for Focus Track Boat: at the middle of the box on the water, where the
+    // fog's centre is put too. Hidden, never saved.
+    static Transform _previewBoat;
+
+    // What the preview's depth of field focuses on: the stand-in boat, the View Target, or nothing.
+    public static Transform FocusFor(LevelSelectCameraInfluence influence)
+    {
+        if (influence == null) return null;
+        if (!influence.FocusTracksBoat) return influence.FocusTarget;
+
+        if (_previewBoat == null)
+        {
+            var go = new GameObject("Camera Influence Preview Boat") { hideFlags = HideFlags.HideAndDontSave };
+            _previewBoat = go.transform;
+        }
+        Vector3 boat = influence.boxCentre;
+        boat.y = CameraSequenceFogPreview.WaterLevel();
+        _previewBoat.position = boat;
+        return _previewBoat;
+    }
+
     // The toolbar's summary of what the view wears.
     public static string Describe(LevelSelectCameraInfluence influence)
     {
         string distance = influence.overrideFogDistance ? $"distance {influence.fogDistance:0.#}" : "world distance";
-        string focus    = influence.FocusTarget != null ? $", focus on {influence.FocusTarget.name}"
+        string focus    = influence.FocusTracksBoat ? ", focus on the boat (box centre)"
+                        : influence.FocusTarget != null ? $", focus on {influence.FocusTarget.name}"
                         : FollowPost() == null ? ", no depth of field on the follow camera" : string.Empty;
         return $"{distance}{focus}";
     }

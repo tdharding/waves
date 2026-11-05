@@ -118,8 +118,8 @@ public class CameraSequence : MonoBehaviour
                  "moving the camera up or down changes it.")]
         public float viewTargetHeight;
 
-        [Tooltip("On: as the shot starts its Depth of Field Focus Distance is set to how far the camera stands from the " +
-                 "View Target, once — it stays there while the camera animates. Off: the shot's Volume's own Focus Distance.")]
+        [Tooltip("On: the shot's Depth of Field Focus Distance is kept at how far the camera stands from the View Target, " +
+                 "every frame — an animated camera stays focused on it as it moves. Off: the shot's Volume's own Focus Distance.")]
         public bool focusViewTarget;
 
         [Tooltip("This shot's own post processing — its colour, depth of field and the rest — worn by the camera's Cinemachine " +
@@ -777,8 +777,39 @@ public class CameraSequence : MonoBehaviour
             held.Key.InvalidateCachedProfile();
         }
         _volumeWas.Clear();
+        _focusing.Clear();
         foreach (var copy in _focusCopies) DestroyFocusCopy(copy);
         _focusCopies.Clear();
+    }
+
+    // After the shot movements' step this frame (coroutines run after Update), before anything draws.
+    // A camera blending out keeps its focus up to date too.
+    private void LateUpdate()
+    {
+        // While it plays (end blend included), every fog repeller in the view is forced on — the
+        // view as rendered, so blends between shots count too.
+        if (IsPlaying)
+        {
+            FogFieldManager.SetSequenceView(Camera.main);
+            _holdingFogView = true;
+        }
+        else ReleaseFogView();
+
+        foreach (var f in _focusing.Values)
+        {
+            if (f.camera == null || f.target == null || f.dof == null) continue;
+            f.dof.focusDistance.value = (f.camera.position - f.target.position).magnitude;
+        }
+    }
+
+    // Only the sequence that forced the fog view on lets it go, so an idle one never clears a playing one's.
+    private bool _holdingFogView;
+
+    private void ReleaseFogView()
+    {
+        if (!_holdingFogView) return;
+        FogFieldManager.ClearSequenceView();
+        _holdingFogView = false;
     }
 
     // Each shot camera's own profile and Focus Tracking, from before the sequence put a shot's Volume on it.
@@ -788,9 +819,14 @@ public class CameraSequence : MonoBehaviour
     // Focus On View Target's copies of shot Volumes (the assets are never written), thrown away at the end.
     private readonly List<VolumeProfile> _focusCopies = new List<VolumeProfile>();
 
+    // Focus On View Target: each dressed camera's focused copy's Depth of Field, re-measured every frame.
+    private readonly Dictionary<CinemachineVolumeSettings, (Transform camera, Transform target, DepthOfField dof)> _focusing =
+        new Dictionary<CinemachineVolumeSettings, (Transform, Transform, DepthOfField)>();
+
     /// <summary>
     /// The shot camera wears the shot's own Volume, with Focus Tracking off. Focus On View Target: a copy of it
-    /// whose Focus Distance is how far the camera stands from the View Target as the shot starts — set once.
+    /// whose Focus Distance is how far the camera stands from the View Target — kept so every frame
+    /// (<see cref="LateUpdate"/>), so an animated camera stays focused on it as it moves.
     /// A shot with no Volume on a camera an earlier shot dressed puts that camera's own back.
     /// </summary>
     private void WearShotVolume(Shot shot, int index)
@@ -818,14 +854,20 @@ public class CameraSequence : MonoBehaviour
         }
 
         if (!_volumeWas.ContainsKey(volume)) _volumeWas[volume] = (volume.Profile, volume.FocusTracking);
+        _focusing.Remove(volume);
         var profile = shot.volumeProfile;
         if (shot.focusViewTarget && shot.viewTarget != null)
         {
             float distance = (shot.camera.transform.position - shot.viewTarget.position).magnitude;
             profile = FocusedCopy(shot.volumeProfile, distance);
-            if (profile != shot.volumeProfile) _focusCopies.Add(profile);
+            if (profile != shot.volumeProfile)
+            {
+                _focusCopies.Add(profile);
+                profile.TryGet(out DepthOfField dof);
+                _focusing[volume] = (shot.camera.transform, shot.viewTarget, dof);
+            }
             Debug.Log($"[CameraSequence] Shot {index + 1}: '{shot.camera.name}' wears '{shot.volumeProfile.name}', " +
-                      $"focused {distance:F2} away on '{shot.viewTarget.name}'.");
+                      $"focused {distance:F2} away on '{shot.viewTarget.name}', kept on it as the camera moves.");
         }
         else
         {
@@ -1087,6 +1129,8 @@ public class CameraSequence : MonoBehaviour
         ReleaseMusic();
         // Nor its hold on the fog's centre.
         ReleaseFog();
+        // Nor the repellers it forced on.
+        ReleaseFogView();
         // Nor its own sound playing on, part faded.
         StopAudioFade();
     }

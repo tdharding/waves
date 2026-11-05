@@ -51,7 +51,8 @@ public static class LevelSelectShadowBaker
     internal static readonly string[] CasterParents =
     {
         "LANDSCAPETILES", "MAINRIVERVISUALS", "RIVERBRANCHES", "RIVERJUNCTIONS", "RIVERGATEsobstacles",
-        "RIVERPOOLS", "OUTPOSTS", "PIPES", "WALLS", "ARENAS", "SHOPS", "SPIKES", "FREESTANDINGSTRUCTURES"
+        "RIVERPOOLS", "OUTPOSTS", "PIPES", "WALLS", "ARENAS", "SHOPS", "SPIKES", "FREESTANDINGSTRUCTURES",
+        "BLOBSTRUCTURES", "NOMKABARTREES", "STRUCTURESPHERES"
     };
 
     // Rays per batch — enough to keep the job system busy without holding all 4 million hits at once.

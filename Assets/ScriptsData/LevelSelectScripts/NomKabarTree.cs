@@ -295,8 +295,8 @@ public class NomKabarTree
         mesh.SetUVs(0, uvs);
 
         // UV2.x = 1 says "a tree" to LandscapeShading.hlsl, which the tree shares with the hills:
-        // it is what puts the landscape tuner's Trees decal groups on it rather than the
-        // Landscape ones. The tiles carry no UV2 and read 0.
+        // it is what dresses it in the landscape tuner's NomKabar Trees variant rather than the
+        // ground's. The tiles carry no UV2 and read 0.
         var tag = new List<Vector2>(verts.Count);
         for (int i = 0; i < verts.Count; i++) tag.Add(new Vector2(1f, 0f));
         mesh.SetUVs(2, tag);

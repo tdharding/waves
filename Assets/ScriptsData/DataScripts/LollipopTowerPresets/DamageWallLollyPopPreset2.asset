@@ -24,6 +24,22 @@ MonoBehaviour:
     base2Radius: 1
     base2Height: 0
     destruction: 1
+    holes:
+    - around: -82
+      upDown: 20
+      size: 51.2
+      edgeComplexity: 14
+      edgeDepth: 0.334
+      edgeUnevenness: 0.928
+      edgeRoundness: 1
+    - around: 67.322586
+      upDown: 3.193469
+      size: 35
+      edgeComplexity: 5
+      edgeDepth: 0.35
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    holesInList: 1
     holeAround: -82
     holeUpDown: 20
     holeSize: 51.2

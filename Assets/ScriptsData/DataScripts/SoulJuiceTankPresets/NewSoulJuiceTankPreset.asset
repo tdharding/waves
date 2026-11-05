@@ -32,3 +32,25 @@ MonoBehaviour:
     tapReach: 0.6
     tapDrop: 0.6
     intakeThickness: 0.5
+    tap:
+      pourSpeed: 10
+      width: 0.9
+      bottomRadius: 3.28
+      baseColour: {r: 0.46540874, g: 0.46540874, b: 0.46540874, a: 1}
+      brightness: 0.93
+      grainSize: 0.1
+      grainStrength: 0.692
+      grainSpeed: 0.84
+      splashInterval: 2.12
+      splashSize: 1.96
+      splashHeight: 0.44
+      splashLifetimeMin: 3.7
+      splashLifetimeMax: 6.1
+      splashCellDensityStart: 71.2
+      splashCellDensityEnd: 71.8
+      splashMaxRadius: 3.02
+      poolFillRadius: 0.075
+      poolFillBrightness: 1.71
+      poolFillGrainSize: 0.1
+      poolFillGrainStrength: 0.356
+      poolFillGrainSpeed: 0.3

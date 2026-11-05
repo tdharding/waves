@@ -162,20 +162,6 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
-                    "m_Id": "e5d00000000000000000000000000007"
-                },
-                "m_SlotId": 9
-            },
-            "m_InputSlot": {
-                "m_Node": {
-                    "m_Id": "e5d0000000000000000000000000000d"
-                },
-                "m_SlotId": 6
-            }
-        },
-        {
-            "m_OutputSlot": {
-                "m_Node": {
                     "m_Id": "e5d00000000000000000000000000011"
                 },
                 "m_SlotId": 0
@@ -407,9 +393,6 @@
         },
         {
             "m_Id": "e5d00000000000000000000000000016"
-        },
-        {
-            "m_Id": "e5d0000000000000000000000000001a"
         }
     ],
     "synonyms": [
@@ -572,9 +555,6 @@
         },
         {
             "m_Id": "e5d00000000000000000000000000019"
-        },
-        {
-            "m_Id": "e5d0000000000000000000000000001b"
         }
     ],
     "synonyms": [],
@@ -858,42 +838,6 @@
 
 {
     "m_SGVersion": 0,
-    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
-    "m_ObjectId": "e5d0000000000000000000000000001a",
-    "m_Id": 9,
-    "m_DisplayName": "Grain",
-    "m_SlotType": 1,
-    "m_Hidden": false,
-    "m_HideConnector": false,
-    "m_ShaderOutputName": "Grain",
-    "m_StageCapability": 3,
-    "m_CustomBinding": "",
-    "m_Value": 0.0,
-    "m_DefaultValue": 0.0,
-    "m_Labels": [],
-    "m_LiteralMode": false
-}
-
-{
-    "m_SGVersion": 0,
-    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
-    "m_ObjectId": "e5d0000000000000000000000000001b",
-    "m_Id": 6,
-    "m_DisplayName": "Grain",
-    "m_SlotType": 0,
-    "m_Hidden": false,
-    "m_HideConnector": false,
-    "m_ShaderOutputName": "Grain",
-    "m_StageCapability": 3,
-    "m_CustomBinding": "",
-    "m_Value": 0.0,
-    "m_DefaultValue": 0.0,
-    "m_Labels": [],
-    "m_LiteralMode": false
-}
-
-{
-    "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.UVNode",
     "m_ObjectId": "e5d0000000000000000000000000001c",
     "m_Group": {
@@ -983,3 +927,4 @@
     },
     "m_Labels": []
 }
+

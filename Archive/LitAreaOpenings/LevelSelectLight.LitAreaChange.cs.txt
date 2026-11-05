@@ -1,0 +1,45 @@
+    /// <summary>
+    /// A spot the light is meant to reach — a circle on the ground or the water. The Lit Areas
+    /// section of the Lighting window traces lines from it to the light, says what stands in the
+    /// way, and offers the opening that would let the light through.
+    /// </summary>
+    [System.Serializable]
+    public class LitArea
+    {
+        public string  name = "Lit Area";
+        public Vector3 centre;
+        [Min(0f)] public float radius = 0.1f;
+        public bool    show = true;
+
+        // The openings made from this Lit Area, each with what was there before, so it can be reverted.
+        public List<LitAreaChange> changes = new List<LitAreaChange>();
+    }
+
+    /// <summary>A porthole's or a wall hole's numbers, as they were or as the Lit Area made them.</summary>
+    [System.Serializable]
+    public class LitAreaOpening
+    {
+        public bool  on;
+        public float offset;   // Hole Offset / Offset Along
+        public float width;    // Hole Width (wall)
+        public float height;   // Hole Height (wall) / Height (porthole)
+        public float radius;   // Radius (porthole)
+    }
+
+    /// <summary>One opening a Lit Area made in the designer — a porthole on a river node, or a
+    /// Destruction hole on a wall node — and what that node had before.</summary>
+    [System.Serializable]
+    public class LitAreaChange
+    {
+        public string what;              // as the row shows it, e.g. "Add Hole — node 4 of Wall_…"
+        public bool   porthole;          // a river porthole, else a wall's Destruction hole
+        public string nodeId;            // the river node, or the wall node's id
+        public string wallId;
+        public int    wallNode = -1;     // the wall node's place, when it has no id
+        public bool   hadPorthole;       // the river node had a porthole entry before
+        public LitAreaOpening before = new LitAreaOpening();
+        public LitAreaOpening made   = new LitAreaOpening();
+    }
+
+    // Kept by the Lit Areas section of the Lighting window, saved with the scene.
+    [HideInInspector] public List<LitArea> litAreas = new List<LitArea>();

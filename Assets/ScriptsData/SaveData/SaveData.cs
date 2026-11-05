@@ -90,6 +90,11 @@ public float ui3DCameraX = float.MaxValue; // sentinel — slider reads camera p
     /// </summary>
     public List<RouteOpenEntry> routeProgress = new List<RouteOpenEntry>();
 
+    /// <summary>
+    /// The pool node of every Soul Fish Area whose gate the player has opened — it stays open.
+    /// </summary>
+    public List<string> openedSoulFishGates = new List<string>();
+
     // ─────────────────────────────────────────────
     // CAMERA SEQUENCES
     // Scene cinematics that have played to the end on this save ("Scene/Object" keys),

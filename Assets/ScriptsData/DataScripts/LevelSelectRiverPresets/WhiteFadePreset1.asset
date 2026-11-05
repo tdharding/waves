@@ -16,7 +16,9 @@ MonoBehaviour:
     radius: 90.4
     opacity: 0.19
     fadeSharpness: 0.029
+    saturation: 1.126
     gradientBottom: -180.2
+    fadeSky: 1
   screenPicture:
     ramp:
       serializedVersion: 2

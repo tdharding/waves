@@ -15,7 +15,7 @@ MonoBehaviour:
   tower:
     stemRadius: 8
     stemHeight: 5
-    orbRadius: 15
+    orbRadius: 18
     baseRadius: 8
     baseHeight: 0
     lowerRampHeight: 10
@@ -23,7 +23,44 @@ MonoBehaviour:
     rampHeight: 0
     base2Radius: 1
     base2Height: 0
-    destruction: 0
+    destruction: 1
+    holes:
+    - around: 34.929718
+      upDown: -1.5149109
+      size: 23.2
+      edgeComplexity: 5
+      edgeDepth: 0.35
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    - around: -14.082336
+      upDown: 45.701088
+      size: 16
+      edgeComplexity: 6
+      edgeDepth: 0.626
+      edgeUnevenness: 0.897
+      edgeRoundness: 0.5
+    - around: -29.417389
+      upDown: -6.63066
+      size: 20.3
+      edgeComplexity: 10
+      edgeDepth: 0.224
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    - around: -109.616234
+      upDown: 17.844095
+      size: 35
+      edgeComplexity: 5
+      edgeDepth: 0.35
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    - around: 133.10233
+      upDown: 27.751858
+      size: 35
+      edgeComplexity: 5
+      edgeDepth: 0.35
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    holesInList: 1
     holeAround: 0
     holeUpDown: 20
     holeSize: 35
@@ -31,7 +68,7 @@ MonoBehaviour:
     holeEdgeDepth: 0.35
     holeEdgeUnevenness: 0.6
     holeEdgeRoundness: 0.5
-    holeEdgeThickness: 0.015
+    holeEdgeThickness: 0.5
     innerLollipop: 0
     innerLollipopPreset: {fileID: 0}
     innerLollipopSize: 0.6

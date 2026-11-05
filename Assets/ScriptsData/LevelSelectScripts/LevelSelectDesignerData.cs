@@ -100,6 +100,8 @@ public class LevelSelectDesignerData : ScriptableObject
         public float                             cameraInfluenceBoxOffsetAcross;
         public float                             cameraInfluenceBoxOffsetAlong;
         [Min(0f)] public float                   cameraInfluenceFade   = 1f;
+        // Where boxes overlap, the lowest number wins (1 beats 2); the same number = the strongest pull.
+        [Min(1)] public int                      cameraInfluencePriority = 1;
         [Range(0f, 1f)] public float             cameraInfluenceHeight = 1f;
         [Range(0f, 1f)] public float             cameraInfluenceAcross;
         [Range(0f, 1f)] public float             cameraInfluenceAim;
@@ -114,6 +116,9 @@ public class LevelSelectDesignerData : ScriptableObject
         public bool                              cameraInfluenceOverrideFog;
         [Min(0f)] public float                   cameraInfluenceFogDistance;
         public bool                              cameraInfluenceFocusOnViewTarget;
+        // Cut: the depth of field focuses on the boat instead, kept on it as it moves.
+        // On by default; Focus On View Target, when on, wins over it.
+        public bool                              cameraInfluenceFocusTrackBoat = true;
         public Vector3                           cameraInfluencePinnedAt;
     }
 
@@ -158,6 +163,16 @@ public class LevelSelectDesignerData : ScriptableObject
         public float curveStrength = 1f;
         [Tooltip("Knots inserted per segment between nodes. Higher = spline follows path more closely.")]
         public int curveSubdivisions = 2;
+
+        [Tooltip("How sharply the channel's width changes at this path's width overrides. 0 eases " +
+                 "it in and out of every node; 1 changes it in a straight line from node to node, " +
+                 "with a corner at each one.")]
+        [Range(0f, 1f)] public float angularWidths;
+
+        [Tooltip("How sharply the run rises and falls at this path's nodes. 0 rounds every change " +
+                 "of slope; 1 runs straight slopes from node to node, with a corner at each one. " +
+                 "Seen from above the path keeps its curves.")]
+        [Range(0f, 1f)] public float angularHeights;
 
         [Tooltip("Lets this path's river run shape the landscape around it.")]
         public bool landscapeInfluence;
@@ -362,6 +377,14 @@ public class LevelSelectDesignerData : ScriptableObject
                  "saved into the tower preset.")]
         [Min(0.001f)] public float centreTowerScale = 1f;
 
+        [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
+                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "extent. Live. Kept with this placement, not saved into the preset.")]
+        public bool centreTowerTextureScaleOverride;
+
+        [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
+        [Min(0.01f)] public float centreTowerTextureScale = 1f;
+
         [Tooltip("Tick to give the river arriving at this arena's primary entrance its own " +
                  "overlap. Left off, it follows River Overlap in Procedural Generation.")]
         public bool overrideRunOverlap;
@@ -462,6 +485,13 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("Fill this pool with soul juice and the souls below, circling in its water.")]
         public bool soulFishArea;
 
+        [Tooltip("A camera looking at this pool's soul fish gate. A gate puzzle with Cinematic on cuts " +
+                 "to it while the gate fades.")]
+        public bool gateCamera;
+
+        [Tooltip("How far below the water surface the soul fish gate's foot goes, so nothing swims under it.")]
+        [Min(0f)] public float gateDrop = 0.1f;
+
         [Tooltip("The souls circling in this pool when it is a Soul Fish Area — claimed here, so no level or " +
                  "route can take them too.")]
         public List<SoulData> soulFishAreaSouls = new List<SoulData>();
@@ -492,6 +522,14 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("Scales the whole tower where it stands here. Kept with this placement, not " +
                  "saved into the tower preset.")]
         [Min(0.001f)] public float towerScale = 1f;
+
+        [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
+                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "extent. Live. Kept with this placement, not saved into the preset.")]
+        public bool towerTextureScaleOverride;
+
+        [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
+        [Min(0.01f)] public float towerTextureScale = 1f;
 
         [Tooltip("Whether the angel lands on top of the tower on this island.")]
         public DesignerPerch towerPerch = new DesignerPerch();
@@ -710,6 +748,14 @@ public class LevelSelectDesignerData : ScriptableObject
                  "saved into the tower preset.")]
         [Min(0.001f)] public float towerScale = 1f;
 
+        [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
+                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "extent. Live. Kept with this placement, not saved into the preset.")]
+        public bool towerTextureScaleOverride;
+
+        [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
+        [Min(0.01f)] public float towerTextureScale = 1f;
+
         [Tooltip("Whether the angel lands on top of this outpost's tower.")]
         public DesignerPerch towerPerch = new DesignerPerch();
 
@@ -794,6 +840,14 @@ public class LevelSelectDesignerData : ScriptableObject
 
         [Tooltip("Scales the whole tower where it stands here. Not saved into the tower preset.")]
         [Min(0.001f)] public float towerScale = 1f;
+
+        [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
+                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "extent. Live. Kept with this placement, not saved into the preset.")]
+        public bool towerTextureScaleOverride;
+
+        [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
+        [Min(0.01f)] public float towerTextureScale = 1f;
 
         [Tooltip("Somewhere the angel can land — the top of the tower, or the structure's top.")]
         public DesignerPerch perch = new DesignerPerch();
@@ -1013,6 +1067,92 @@ public class LevelSelectDesignerData : ScriptableObject
     }
 
     /// <summary>
+    /// A BlobStructure standing in the landscape — a natural rounded slab with holes through it,
+    /// placed like a NomKabarTree: on the landscape surface under its centre (raised or sunk by its
+    /// Vertical Offset), riding the hills as they are edited, in the landscape's own material.
+    /// Starts as a copy of the Default BlobStructure.
+    /// </summary>
+    [Serializable]
+    public class DesignerBlobStructure
+    {
+        public string blobId;
+
+        [Tooltip("Where it stands on the map.")]
+        public Vector2 positionXZ;
+
+        [Tooltip("How far the whole structure is turned about its centre, in degrees.")]
+        public float turn;
+
+        [Tooltip("Scales the whole structure where it stands here. Kept with this placement, not " +
+                 "saved into the blob preset.")]
+        [Min(0.001f)] public float scale = 1f;
+
+        [Tooltip("The hill, its thickness and its holes.")]
+        public BlobStructure blob = new BlobStructure();
+
+        [Tooltip("The BlobStructure preset this one is built from — edit it with Edit in the designer, " +
+                 "and this one changes with it. Empty keeps its own settings.")]
+        public BlobStructurePreset blobPreset;
+
+        public DesignerBlobStructure Clone()
+        {
+            var copy = (DesignerBlobStructure)MemberwiseClone();
+            copy.blob = blob?.Clone();
+            return copy;
+        }
+    }
+
+    /// <summary>
+    /// A Structure Sphere standing on the landscape — a lollipop tower's orb on its own, no stem or
+    /// base, sunk into the ground under its centre. Whole, or damaged: broken with the holes its
+    /// lollipop settings give it.
+    /// </summary>
+    [System.Serializable]
+    public class DesignerStructureSphere
+    {
+        public string sphereId;
+
+        [Tooltip("Where it stands on the map.")]
+        public Vector2 positionXZ;
+
+        [Tooltip("How far the sphere is turned about its centre, in degrees — which way its holes face.")]
+        public float turn;
+
+        [Tooltip("How far the sphere is sunk into the landscape, as a share of its height: 0 rests on the " +
+                 "ground, 0.5 is half buried, 1 is under it.")]
+        [Range(0f, 1f)] public float sink = 0.25f;
+
+        [Tooltip("Scales the whole sphere where it stands here. Kept with this placement, not saved into " +
+                 "the lollipop preset.")]
+        [Min(0.001f)] public float scale = 1f;
+
+        [Tooltip("Texture Scale Override: on, this sphere's stone takes the Scale beside it in place of its " +
+                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "extent. Live. Kept with this placement, not saved into the preset.")]
+        public bool textureScaleOverride;
+
+        [Tooltip("The Scale this sphere's stone takes while Texture Scale Override is on.")]
+        [Min(0.01f)] public float textureScale = 1f;
+
+        [Tooltip("Breaks the sphere with its holes. Off, it is whole whatever its lollipop settings say.")]
+        public bool damage = false;
+
+        [Tooltip("The orb's size, holes, shell thickness and inner lollipop. The stem and base are not built.")]
+        public LollipopTower tower = new LollipopTower();
+
+        [Tooltip("The lollipop tower preset this sphere is built from — edit it with Edit in the designer, " +
+                 "and this one changes with it. Empty keeps its own settings.")]
+        public LollipopTowerPreset towerPreset;
+
+        public DesignerStructureSphere Clone()
+        {
+            var copy = (DesignerStructureSphere)MemberwiseClone();
+            copy.tower = tower?.Clone();
+            return copy;
+        }
+    }
+
+    /// <summary>
     /// One fog zone: a square fog sheet at its own height, and a separately authored box that
     /// says where the boat has to be for the sheet to show. The box is XZ on the map; it is built
     /// as a trigger BoxCollider and the boat is tested against it in X and Z only.
@@ -1053,6 +1193,11 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("Mesh smoothing passes. Each pass moves every point of the sheet towards the " +
                  "average of its neighbours, rounding off the creases between the squares. 0 = none.")]
         [Range(0, 20)] public int smoothing = 1;
+
+        [Tooltip("How many fog masses are kept alive round the boat while it is in this zone, in " +
+                 "place of the Fog Map's Blob Count. 0 = the Fog Map's (zones made before this " +
+                 "setting existed).")]
+        [Range(0, 80)] public int blobCount;
 
         [Tooltip("Centre of the zone's bounds on the map, world X and Z. The boat inside these " +
                  "bounds shows the sheet.")]
@@ -1199,12 +1344,17 @@ public class LevelSelectDesignerData : ScriptableObject
         [Min(0f)] public float doorShoulderWidth = 0f;
 
         [Tooltip("How round the shoulders are: 0 a flat shoulder meeting the side at a corner, 1 a " +
-                 "full curve from the side round to the neck.")]
+                 "full smooth sweep from the side in to the neck.")]
         [Range(0f, 1f)] public float doorShoulderRoundness = 1f;
 
         [Tooltip("Height of the top of the doorway's head above the rim top. Taller than the wall " +
                  "cuts through its top.")]
         [Min(0.001f)] public float doorHeight = 0.9f;
+
+        [Tooltip("The doorways' keyhole and the gate filling it, tuned in the Doorway Tuner. None: the " +
+                 "door numbers above (Total Height placing the head, the body following it), and the " +
+                 "gate material's own look.")]
+        public DoorwayPreset doorwayPreset;
 
         /// <summary>Whether the mouth the river comes in by from <paramref name="neighbourId"/> has a doorway.</summary>
         public bool HasDoorway(string neighbourId) =>
@@ -1335,6 +1485,10 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("How far round each curved corner reaches — kept within the stone beside and " +
                  "above the opening.")]
         [Min(0f)] public float cornerRadius = 0.04f;
+
+        [Tooltip("The preset this archway's shape comes from — it changes with it. " +
+                 "None: the shape is this archway's own.")]
+        public ArchwayPreset archwayPreset;
     }
 
     public enum RimNodeSide { Left, Right, Both }
@@ -1417,6 +1571,14 @@ public class LevelSelectDesignerData : ScriptableObject
                  "saved into the tower preset.")]
         [Min(0.001f)] public float towerScale = 1f;
 
+        [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
+                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "extent. Live. Kept with this placement, not saved into the preset.")]
+        public bool towerTextureScaleOverride;
+
+        [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
+        [Min(0.01f)] public float towerTextureScale = 1f;
+
         [Tooltip("How tall the vert display point stands, from the node floor to the top marker " +
                  "on its prefab, when Topper is Vert Display Point.")]
         [Min(0.001f)] public float displayHeight = 0.15f;
@@ -1432,11 +1594,28 @@ public class LevelSelectDesignerData : ScriptableObject
                  "Below zero reads as the width — screens made before they had a height were square.")]
         public float screenHeight = -1f;
 
+        [Tooltip("How far the screen is set in from the wall's face — below zero, how far it stands out " +
+                 "of it. Read only once Screen Depth Set is on.")]
+        public float screenDepth = -1f;
+
+        [Tooltip("Whether Screen Depth has been given. Off: the screen is set in a quarter of its size, " +
+                 "as screens were before they had a depth.")]
+        public bool screenDepthSet;
+
         [Tooltip("How long the screen's picture takes to fade in once the key is pressed.")]
         [Min(0f)] public float screenFadeTime = 0.5f;
 
         [Tooltip("Whether the screen has a camera the view cuts to while its picture is up.")]
         public bool screenCamera;
+
+        [Tooltip("What the screen shows when the key is pressed — its poster, or the gate puzzle.")]
+        public ScreenShows screenShows = ScreenShows.Poster;
+
+        [Tooltip("How the gate puzzle looks, plays and sounds, when Shows is Gate Puzzle. None: the defaults.")]
+        public GatePuzzlePreset gatePuzzlePreset;
+
+        [Tooltip("The pool node whose soul fish gate the gate puzzle opens. Empty: the nearest gate.")]
+        public string opensGate = "";
 
         [Tooltip("What the screen does when the boat comes near it, when Screen is ticked.")]
         public DesignerInteract interact = new DesignerInteract();
@@ -1462,12 +1641,19 @@ public class LevelSelectDesignerData : ScriptableObject
                 turret        = turret?.Clone(),
                 turretPreset  = turretPreset,
                 towerScale    = towerScale,
+                towerTextureScaleOverride = towerTextureScaleOverride,
+                towerTextureScale         = towerTextureScale,
                 displayHeight = displayHeight,
                 screen        = screen,
                 screenSize    = screenSize,
                 screenHeight  = screenHeight,
+                screenDepth   = screenDepth,
+                screenDepthSet = screenDepthSet,
                 screenFadeTime = screenFadeTime,
                 screenCamera  = screenCamera,
+                screenShows   = screenShows,
+                gatePuzzlePreset = gatePuzzlePreset,
+                opensGate     = opensGate,
                 interact      = interact?.Clone(),
             };
         }
@@ -1486,12 +1672,19 @@ public class LevelSelectDesignerData : ScriptableObject
             turret        = topping.turret?.Clone();
             turretPreset  = topping.turretPreset;
             towerScale    = topping.towerScale;
+            towerTextureScaleOverride = topping.towerTextureScaleOverride;
+            towerTextureScale         = topping.towerTextureScale;
             displayHeight = topping.displayHeight;
             screen        = topping.screen;
             screenSize    = topping.screenSize;
             screenHeight  = topping.screenHeight;
+            screenDepth   = topping.screenDepth;
+            screenDepthSet = topping.screenDepthSet;
             screenFadeTime = topping.screenFadeTime;
             screenCamera  = topping.screenCamera;
+            screenShows   = topping.screenShows;
+            gatePuzzlePreset = topping.gatePuzzlePreset;
+            opensGate     = topping.opensGate;
             interact      = topping.interact?.Clone();
         }
     }
@@ -1510,6 +1703,12 @@ public class LevelSelectDesignerData : ScriptableObject
     /// the other places offer just the first two.
     /// </summary>
     public enum TowerKind { Lollipop, Turret, SoulJuiceTank, NomKabarTree, SoulFishBowl }
+
+    /// <summary>
+    /// What a rim node screen shows when the key is pressed: its poster, or the gate puzzle that
+    /// opens a Soul Fish Area pool's gate.
+    /// </summary>
+    public enum ScreenShows { Poster, GatePuzzle }
 
     /// <summary>What stands on one rim node platform, and its sizes.</summary>
     [Serializable]
@@ -1536,6 +1735,14 @@ public class LevelSelectDesignerData : ScriptableObject
                  "saved into the tower preset.")]
         [Min(0.001f)] public float towerScale = 1f;
 
+        [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
+                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "extent. Live. Kept with this placement, not saved into the preset.")]
+        public bool towerTextureScaleOverride;
+
+        [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
+        [Min(0.01f)] public float towerTextureScale = 1f;
+
         [Tooltip("How tall the vert display point stands, from the node floor to the top marker " +
                  "on its prefab, when Topper is Vert Display Point.")]
         [Min(0.001f)] public float displayHeight = 0.15f;
@@ -1551,11 +1758,29 @@ public class LevelSelectDesignerData : ScriptableObject
                  "Below zero reads as the width — screens made before they had a height were square.")]
         public float screenHeight = -1f;
 
+        [Tooltip("How far the screen is set in from the wall's face — below zero, how far it stands out " +
+                 "of it. Read only once Screen Depth Set is on.")]
+        public float screenDepth = -1f;
+
+        [Tooltip("Whether Screen Depth has been given. Off: the screen is set in a quarter of its size, " +
+                 "as screens were before they had a depth.")]
+        public bool screenDepthSet;
+
         [Tooltip("How long the screen's picture takes to fade in once the key is pressed.")]
         [Min(0f)] public float screenFadeTime = 0.5f;
 
         [Tooltip("Whether the screen has a camera the view cuts to while its picture is up.")]
         public bool screenCamera;
+
+        [Tooltip("What the screen shows when the key is pressed — its poster, or the gate puzzle " +
+                 "that opens a Soul Fish Area pool's gate.")]
+        public ScreenShows screenShows = ScreenShows.Poster;
+
+        [Tooltip("How the gate puzzle looks, plays and sounds, when Shows is Gate Puzzle. None: the defaults.")]
+        public GatePuzzlePreset gatePuzzlePreset;
+
+        [Tooltip("The pool node whose soul fish gate the gate puzzle opens. Empty: the nearest gate.")]
+        public string opensGate = "";
 
         [Tooltip("What it does when the boat comes near it.")]
         public DesignerInteract interact = new DesignerInteract();
@@ -1565,6 +1790,14 @@ public class LevelSelectDesignerData : ScriptableObject
 
         /// <summary>The screen's height — its width, for a screen saved before it had one.</summary>
         public float ScreenHeight => screenHeight < 0f ? screenSize : screenHeight;
+
+        /// <summary>Whether its Screen Depth was given — one saved with a depth of zero or more
+        /// before there was a flag for it counts.</summary>
+        public bool HasScreenDepth => screenDepthSet || screenDepth >= 0f;
+
+        /// <summary>How far the screen is set in, below zero standing out — a quarter of its size, for
+        /// one never given a depth.</summary>
+        public float ScreenDepth => HasScreenDepth ? screenDepth : Mathf.Min(screenSize, ScreenHeight) * 0.25f;
 
         /// <summary>
         /// Whether a screen is set into the wall — ticked, or saved back when Screen (or the
@@ -1601,6 +1834,13 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("How far the pipe's centre line stands above the water here, when Override " +
                  "Height is on.")]
         [Min(0f)] public float height = 0.5f;
+
+        [Tooltip("Tick to give this node its own pipe thickness. Left off, it takes the pipe's. " +
+                 "The pipe eases from one node's thickness to the next.")]
+        public bool overrideThickness;
+
+        [Tooltip("The pipe's thickness across the outside at this node, when Override Thickness is on.")]
+        [Min(0.01f)] public float thickness = 0.2f;
 
         [Tooltip("Tick to make this node a hub: a sleeve round the pipe with a ring standing out of " +
                  "it at a right angle, which a soul juice tank's intake can be linked into.")]
@@ -1677,6 +1917,12 @@ public class LevelSelectDesignerData : ScriptableObject
 
         public float HeightAt(int node) =>
             nodes[node].overrideHeight ? nodes[node].height : height;
+
+        public float ThicknessAt(int node) =>
+            nodes[node].overrideThickness ? nodes[node].thickness : pipeThickness;
+
+        /// <summary>True when any node has its own thickness, so the pipe isn't one thickness all along.</summary>
+        public bool HasThicknessOverride => nodes.Exists(n => n != null && n.overrideThickness);
     }
 
     /// <summary>
@@ -1740,6 +1986,14 @@ public class LevelSelectDesignerData : ScriptableObject
                  "saved into the tower preset.")]
         [Min(0.001f)] public float towerScale = 1f;
 
+        [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
+                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "extent. Live. Kept with this placement, not saved into the preset.")]
+        public bool towerTextureScaleOverride;
+
+        [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
+        [Min(0.01f)] public float towerTextureScale = 1f;
+
         [Tooltip("Whether the angel lands on top of the tower on this node.")]
         public DesignerPerch towerPerch = new DesignerPerch();
 
@@ -1778,27 +2032,40 @@ public class LevelSelectDesignerData : ScriptableObject
                  "wall has a lip — before the edge's rounded shapes.")]
         [Min(0f)] public float holeHeight = 0.12f;
 
-        [Tooltip("How many rounded shapes run along the hole's edge. 0 = a plain round hole.")]
+        [Tooltip("How many spikes of wall run evenly along the hole's whole edge, curved corners " +
+                 "included, each pointing out from the edge into the hole. 0 = a plain round hole.")]
         [Range(0, 16)] public int holeEdgeComplexity = 5;
 
-        [Tooltip("How far the edge's rounded shapes reach out past the hole, as a share of its size.")]
+        [Tooltip("How far the spikes reach into the hole: at 1 each is as long as it is wide.")]
         [Range(0f, 1f)] public float holeEdgeDepth = 0.35f;
 
-        [Tooltip("How much the edge's rounded shapes differ from each other in length, width and " +
-                 "spacing. 0 = all alike.")]
+        [Tooltip("How much the spikes differ from each other in length, width, spacing and where " +
+                 "their tips sit. 0 = all alike.")]
         [Range(0f, 1f)] public float holeEdgeUnevenness = 0.6f;
 
-        [Tooltip("The shape of each rounded shape on the edge: low = broad gentle waves, high = full " +
-                 "rounded tips.")]
+        [Tooltip("How smooth the spikes are: 0 = sharp points with sharp dips between, 1 = smooth waves.")]
         [Range(0f, 1f)] public float holeEdgeRoundness = 0.5f;
 
         [Tooltip("How far each top corner of the hole curves away: out along the wall's top by up to " +
                  "Hole Width, down the hole's side by up to Hole Height. 0 = sharp corners.")]
         [Range(0f, 1f)] public float holeCornerCurve;
 
-        [Tooltip("How many rounded shapes are broken into each curved corner — sized by Hole Edge Depth, " +
-                 "Unevenness and Roundness. 0 = a smooth curve.")]
-        [Range(0, 16)] public int holeCornerComplexity;
+        [Tooltip("A grid of square bars inside the wall, left showing where the hole broke it: each " +
+                 "bar comes out of the hole's edge and reaches into the hole.")]
+        public bool holeGrid;
+
+        [Tooltip("How far apart the grid's bars are, along the wall and up it.")]
+        [Min(0.001f)] public float holeGridSpacing = 0.03f;
+
+        [Tooltip("How thick each of the grid's square bars is.")]
+        [Min(0.0005f)] public float holeGridThickness = 0.005f;
+
+        [Tooltip("How far the grid's bars reach out of the hole's edge into the hole. Big enough, " +
+                 "they meet across it and the grid fills the hole.")]
+        [Min(0f)] public float holeGridReach = 0.04f;
+
+        [Tooltip("How much the bars' reach differs from bar to bar. 0 = all reach the same.")]
+        [Range(0f, 1f)] public float holeGridReachUnevenness = 0.5f;
 
         /// <summary>Whether this node's hole is built: Destruction on, and nothing on the node it can't share with.</summary>
         public bool HasDestruction => destruction && !hasColumn && !hasTower && !hasPorthole;
@@ -1947,6 +2214,14 @@ public class LevelSelectDesignerData : ScriptableObject
     [Tooltip("NomKabarTrees standing in the landscape, on its surface — natural features in the " +
              "landscape's material.")]
     public List<DesignerNomKabarTree> nomKabarTrees = new();
+
+    [Tooltip("BlobStructures standing in the landscape, on its surface — rounded slabs with holes " +
+             "through them, in the landscape's material.")]
+    public List<DesignerBlobStructure> blobStructures = new();
+
+    [Tooltip("Structure Spheres standing in the landscape, sunk into its surface — lollipop orbs on their " +
+             "own, whole or damaged.")]
+    public List<DesignerStructureSphere> structureSpheres = new();
 
     [Tooltip("Freestanding structures — a block or round column dropped anywhere on the landscape, " +
              "with a lollipop, a turret or an outpost on top.")]
@@ -2252,9 +2527,6 @@ public class LevelSelectDesignerData : ScriptableObject
         // LevelSelectLight object, its position and strength both.
         LevelSelectLight.Push();
 
-        // Where the tile surface sits, which the landscape's Tops and Holes are measured from.
-        LandscapeShadingSettings.PushBaseY(landscapeWorldY + landscapeHeightOffset);
-
         // Where the water lies, which is what places the waterline band on the stone. Pushed from
         // the world rather than carried on the preset: it is already authored once as Water Level,
         // and a second copy would only give the band somewhere to drift off the water.
@@ -2443,6 +2715,84 @@ public float canvasOriginX      = 0f;
         }
 
         return ids;
+    }
+
+    // ─────────────────────────────────────────────
+    // SOUL FISH POOL PATHS
+    // A Soul Fish Area pool's way out: a route drawn from the pool to a point on a soul juice
+    // path. Once the pool's gate is open and the soul juice has reached that point, the pool's
+    // fish swim it and carry on down the soul juice path.
+    // ─────────────────────────────────────────────
+
+    /// <summary>True when the route begins at a pool ticked Soul Fish Area — that pool's path out.</summary>
+    public bool RouteStartsAtSoulFishArea(SoulRoute route)
+        => route != null && PoolAt(route.originNodeId) is { soulFishArea: true };
+
+    /// <summary>The path drawn out of the Soul Fish Area pool on <paramref name="poolNodeId"/>, or none.</summary>
+    public SoulRoute SoulFishPathOf(string poolNodeId)
+    {
+        if (string.IsNullOrEmpty(poolNodeId)) return null;
+        return soulRoutes.Find(r => r != null && r.originNodeId == poolNodeId && RouteStartsAtSoulFishArea(r));
+    }
+
+    /// <summary>
+    /// The soul juice path a Soul Fish Area pool's path joins: the first soul juice tank's route
+    /// whose walk passes through the path's last point. <paramref name="joinIdIndex"/> is where in
+    /// that route's walk (<see cref="BuildSoulRouteNodeIds(SoulRoute)"/>) the join is. Null when
+    /// the last point is on no soul juice path.
+    /// </summary>
+    public SoulRoute SoulFishPathJoins(SoulRoute path, out int joinIdIndex)
+    {
+        joinIdIndex = -1;
+        if (path == null || path.points.Count == 0) return null;
+
+        string join = path.points[path.points.Count - 1].nodeId;
+        if (string.IsNullOrEmpty(join)) return null;
+
+        foreach (var route in soulRoutes)
+        {
+            if (route == null || route == path || !RouteStartsAtSoulJuiceTank(route)) continue;
+
+            joinIdIndex = BuildSoulRouteNodeIds(route).IndexOf(join);
+            if (joinIdIndex >= 0) return route;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A Soul Fish Area pool's path as its fish swim it: a copy carrying on past the join with
+    /// every point of the soul juice path still ahead there, so the fish go on to where the soul
+    /// juice goes. Its souls are the pool's; its band is as wide as the soul juice path's.
+    /// <paramref name="ownPoints"/> is how many of its points are the pool path's own — the last of
+    /// them is the join. Null when it joins no soul juice path.
+    /// </summary>
+    public SoulRoute BuildJoinedSoulFishPath(SoulRoute path, out SoulRoute joins, out int joinIdIndex,
+                                             out int ownPoints)
+    {
+        ownPoints = 0;
+        joins     = SoulFishPathJoins(path, out joinIdIndex);
+        if (joins == null) return null;
+
+        var pool   = PoolAt(path.originNodeId);
+        var joined = new SoulRoute
+        {
+            routeId      = path.routeId,
+            displayName  = path.displayName,
+            originNodeId = path.originNodeId,
+            originRadius = path.originRadius,
+            bandWidth    = joins.bandWidth,
+            editorColor  = path.editorColor,
+            souls        = pool?.soulFishAreaSouls ?? new List<SoulData>(),
+            points       = new List<SoulRoutePoint>(path.points),
+        };
+        ownPoints = joined.points.Count;
+
+        var joinsPointIds = new List<int>();
+        BuildSoulRouteNodeIds(joins, joinsPointIds);
+        for (int i = 0; i < joins.points.Count && i < joinsPointIds.Count; i++)
+            if (joinsPointIds[i] > joinIdIndex) joined.points.Add(joins.points[i]);
+
+        return joined;
     }
 
     /// <summary>

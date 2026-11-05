@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 878a487177f70eb438f963d3f71a859b, type: 3}
+  m_Name: NewBlobStructurePreset3
+  m_EditorClassIdentifier: Assembly-CSharp::BlobStructurePreset
+  blob:
+    structureHillHeight: 1.21
+    structureHillWidth: 5.41
+    structureHillSmoothness: 0.5
+    stretchHorizontal: 1
+    stretchVertical: 1.4
+    thickness: 0.6
+    verticalOffset: -0.2
+    holes:
+    - offset: {x: -1.0439328, y: 0.73818505}
+      size: 0.37
+      stretch: 0.62
+      rotation: 90
+    - offset: {x: 0.60009104, y: -0.15094045}
+      size: 1.6
+      stretch: 0.56
+      rotation: 19.9
+    - offset: {x: -1.874865, y: 0.19972172}
+      size: 0.7
+      stretch: 1
+      rotation: 0
+    - offset: {x: -0.30225402, y: 1.3428649}
+      size: 0.4
+      stretch: 1.67
+      rotation: 0
+    - offset: {x: -0.57923764, y: 0.15505806}
+      size: 0.56
+      stretch: 1
+      rotation: 0
+    - offset: {x: 0.020097045, y: 0.89224243}
+      size: 0.4
+      stretch: 1
+      rotation: 0
+    - offset: {x: -0.609671, y: 1.1081128}
+      size: 0.22
+      stretch: 1
+      rotation: 0
+    - offset: {x: 0.405365, y: 1.0385981}
+      size: 0.4
+      stretch: 1.27
+      rotation: -2.2
+    sphericalBlobs:
+    - position: {x: -0.30742195, y: 1.3416541}
+      radius: 0.45
+      stretchHorizontal: 1.49
+      stretchVertical: 1
+    - position: {x: 1.8652735, y: 0.90393585}
+      radius: 0.24
+      stretchHorizontal: 1
+      stretchVertical: 1
+    - position: {x: -1.7663056, y: 0.9935249}
+      radius: 0.24
+      stretchHorizontal: 1
+      stretchVertical: 1
+    undulationAmount: 0.3
+    undulationScale: 1

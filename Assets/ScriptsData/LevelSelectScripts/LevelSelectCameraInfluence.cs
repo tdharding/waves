@@ -46,6 +46,9 @@ public class LevelSelectCameraInfluence : MonoBehaviour
     public Vector3    boxSize = Vector3.one;
     [Tooltip("Influence: how far in from either end of the box the pull takes to come all the way in.")]
     [Min(0f)] public float fade = 1f;
+    [Tooltip("Where boxes overlap, the lowest number wins: 1 beats 2. Boxes on the same number go to the " +
+             "strongest pull. Written by the designer.")]
+    [Min(1)] public int priority = 1;
 
     [Header("Influence")]
     [Range(0f, 1f)] public float height = 1f;
@@ -73,6 +76,9 @@ public class LevelSelectCameraInfluence : MonoBehaviour
     public bool focusOnViewTarget;
     [Tooltip("What the depth of field focuses on in the box. Set in the designer's node row.")]
     public Transform viewTarget;
+    [Tooltip("Cut: in the box the depth of field focuses on the boat, kept on it as it moves, instead of " +
+             "View Target. Written by the designer.")]
+    public bool focusTrackBoat = true;
 
     private CinemachineCamera _cam;
 
@@ -93,6 +99,15 @@ public class LevelSelectCameraInfluence : MonoBehaviour
 
     /// <summary>What the depth of field focuses on in the box, if anything.</summary>
     public Transform FocusTarget => focusOnViewTarget ? viewTarget : null;
+
+    /// <summary>
+    /// Cut, with Focus Track Boat on: the depth of field follows the boat in the box. Focus On View
+    /// Target, when on, wins over it.
+    /// </summary>
+    public bool FocusTracksBoat => focusTrackBoat && !focusOnViewTarget && mode == Mode.Cut;
+
+    /// <summary>What the depth of field focuses on in the box, with the boat at <paramref name="boat"/>.</summary>
+    public Transform FocusOn(Transform boat) => FocusTracksBoat ? boat : FocusTarget;
 
     /// <summary>The box's line across the river, flat.</summary>
     public Vector3 AcrossAxis => boxRotation * Vector3.right;
@@ -123,19 +138,26 @@ public class LevelSelectCameraInfluence : MonoBehaviour
         return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(fromEnd / fade));
     }
 
-    /// <summary>The strongest influence over the boat, if any.</summary>
+    /// <summary>
+    /// The influence over the boat, if any: of the boxes the boat is in, the lowest Priority number
+    /// wins (1 beats 2); on the same number, the strongest pull.
+    /// </summary>
     public static LevelSelectCameraInfluence Strongest(Vector3 boat, out float weight)
     {
         LevelSelectCameraInfluence best = null;
+        int bestPriority = int.MaxValue;
         weight = 0f;
         for (int i = 0; i < s_all.Count; i++)
         {
             var influence = s_all[i];
             if (influence == null) continue;
             float w = influence.Weight(boat);
-            if (w <= weight) continue;
-            best   = influence;
-            weight = w;
+            if (w <= 0f) continue;
+            int p = Mathf.Max(1, influence.priority);
+            if (p > bestPriority || (p == bestPriority && w <= weight)) continue;
+            best         = influence;
+            bestPriority = p;
+            weight       = w;
         }
         return best;
     }

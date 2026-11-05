@@ -56,8 +56,135 @@ public class LollipopTower
     [Tooltip("Height of the second base, on top of the ramp. 0 = no second base.")]
     [Min(0f)] public float base2Height = 0f;
 
-    [Tooltip("Breaks a hole into the orb. The orb becomes a hollow shell, seen inside through the hole.")]
+    [Tooltip("Breaks holes into the orb. The orb becomes a hollow shell, seen inside through the holes.")]
     public bool destruction = false;
+
+    /// <summary>One hole broken into the orb, with its own rounded shapes round its edge.</summary>
+    [Serializable]
+    public class Hole
+    {
+        [Tooltip("Where the hole sits round the orb, in degrees.")]
+        public float around = 0f;
+
+        [Tooltip("How far the hole sits above (+) or below (−) the orb's middle, in degrees. 90 = right on top.")]
+        [Range(-90f, 90f)] public float upDown = 20f;
+
+        [Tooltip("How big the hole is: degrees from its middle out to its edge, before the edge's rounded shapes.")]
+        [Range(1f, 150f)] public float size = 35f;
+
+        [Tooltip("How many rounded shapes run round the hole's edge. 0 = a plain round hole.")]
+        [Range(0, 16)] public int edgeComplexity = 5;
+
+        [Tooltip("How far the edge's rounded shapes reach out past the hole, as a share of Size.")]
+        [Range(0f, 1f)] public float edgeDepth = 0.35f;
+
+        [Tooltip("How much the edge's rounded shapes differ from each other in length, width and spacing. 0 = all alike.")]
+        [Range(0f, 1f)] public float edgeUnevenness = 0.6f;
+
+        [Tooltip("The shape of each rounded shape on the edge: low = broad gentle waves, high = full rounded tips.")]
+        [Range(0f, 1f)] public float edgeRoundness = 0.5f;
+
+        public Hole Clone() => (Hole)MemberwiseClone();
+
+        /// <summary>The hole's middle, from the orb's centre.</summary>
+        public Vector3 Middle
+        {
+            get
+            {
+                float yaw   = around * Mathf.Deg2Rad;
+                float pitch = Mathf.Clamp(upDown, -90f, 90f) * Mathf.Deg2Rad;
+                return new Vector3(Mathf.Cos(pitch) * Mathf.Cos(yaw), Mathf.Sin(pitch),
+                                   Mathf.Cos(pitch) * Mathf.Sin(yaw));
+            }
+        }
+
+        /// <summary>Two directions across the hole's middle that its edge is measured round from.</summary>
+        public void Across(out Vector3 e1, out Vector3 e2)
+        {
+            Vector3 d = Middle;
+            e1 = Vector3.Cross(d, Vector3.up);
+            e1 = e1.sqrMagnitude > 1e-8f ? e1.normalized : Vector3.right;
+            e2 = Vector3.Cross(d, e1);
+        }
+
+        /// <summary>
+        /// The hole's edge, in radians from its middle, at <paramref name="columns"/> even steps round
+        /// it: Size plus Edge Complexity rounded shapes reaching out past it by up to Edge Depth of
+        /// Size. Each shape is a smooth hump, flat where it meets the next, so the edge never comes
+        /// to a point. Edge Unevenness varies their length, width and spacing — the same way every
+        /// time for the same settings.
+        /// </summary>
+        public float[] EdgeAngles(int columns)
+        {
+            float holeSize = Mathf.Clamp(size, 1f, 150f) * Mathf.Deg2Rad;
+            float most     = 170f * Mathf.Deg2Rad;
+            int   count    = Mathf.Max(0, edgeComplexity);
+            float uneven   = Mathf.Clamp01(edgeUnevenness);
+            float power    = Mathf.Lerp(2f, 5f, Mathf.Clamp01(edgeRoundness));
+            float depth    = Mathf.Clamp01(edgeDepth);
+
+            var middles = new float[count];
+            var halves  = new float[count];
+            var lengths = new float[count];
+            float spacing = count > 0 ? Mathf.PI * 2f / count : 0f;
+            for (int i = 0; i < count; i++)
+            {
+                middles[i] = (i + (Hash(i, 1) - 0.5f) * 0.5f * uneven) * spacing;
+                halves[i]  = 0.5f * spacing * (1f + uneven * (Hash(i, 2) * 0.9f - 0.45f));
+                lengths[i] = 1f - uneven * 0.75f * Hash(i, 3);
+            }
+
+            var angles = new float[columns];
+            for (int k = 0; k < columns; k++)
+            {
+                float phi   = k * Mathf.PI * 2f / columns;
+                float reach = 0f;
+                for (int i = 0; i < count; i++)
+                {
+                    float gap = Mathf.Abs(Mathf.DeltaAngle(phi * Mathf.Rad2Deg, middles[i] * Mathf.Rad2Deg)) * Mathf.Deg2Rad;
+                    float t   = gap / halves[i];
+                    if (t >= 1f) continue;
+                    float hump = 1f - Mathf.Pow(t, power);
+                    reach += lengths[i] * hump * hump;
+                }
+                angles[k] = Mathf.Min(most, holeSize * (1f + depth * reach));
+            }
+            return angles;
+        }
+    }
+
+    [Tooltip("The holes broken into the orb — only with Destruction on. Holes that overlap join into one.")]
+    public List<Hole> holes = new List<Hole>();
+
+    [Tooltip("Set once the Holes list holds the orb's holes. Until then the single hole below is the " +
+             "orb's only hole, so towers made before the list keep theirs.")]
+    [HideInInspector] public bool holesInList = false;
+
+    /// <summary>
+    /// The orb's holes: the Holes list, or — for a tower made before it — the single hole its old
+    /// settings describe.
+    /// </summary>
+    public List<Hole> Holes => holesInList ? (holes ?? new List<Hole>()) : new List<Hole> { OldHole() };
+
+    /// <summary>
+    /// Moves the single hole into the Holes list as Hole 1, once. The old settings are left as they
+    /// were and no longer read.
+    /// </summary>
+    public void ListHoles()
+    {
+        if (holesInList) return;
+        holes = new List<Hole> { OldHole() };
+        holesInList = true;
+    }
+
+    Hole OldHole() => new Hole
+    {
+        around = holeAround, upDown = holeUpDown, size = holeSize,
+        edgeComplexity = holeEdgeComplexity, edgeDepth = holeEdgeDepth,
+        edgeUnevenness = holeEdgeUnevenness, edgeRoundness = holeEdgeRoundness,
+    };
+
+    // The single hole from before the Holes list — read only until ListHoles moves it into the list.
 
     [Tooltip("Where the hole sits round the orb, in degrees.")]
     public float holeAround = 0f;
@@ -120,7 +247,12 @@ public class LollipopTower
     public float FootRadius
         => lowerRampHeight > 0f ? Mathf.Max(baseRadius, lowerRampRadius) : baseRadius;
 
-    public LollipopTower Clone() => (LollipopTower)MemberwiseClone();
+    public LollipopTower Clone()
+    {
+        var copy = (LollipopTower)MemberwiseClone();
+        copy.holes = holes?.ConvertAll(h => h?.Clone()) ?? new List<Hole>();
+        return copy;
+    }
 
     /// <summary>
     /// A copy with every size multiplied by <paramref name="scale"/> — the placement's own scale,
@@ -197,7 +329,6 @@ public class LollipopTower
         var sideKind = shading != null ? shading.towerBaseSides : StoneFaceKind.Auto;
         var capKind  = shading != null ? shading.towerBaseTop   : StoneFaceKind.Auto;
         var stemKind = shading != null ? shading.towerStem : StoneFaceKind.Auto;
-        var orbKind  = shading != null ? shading.towerOrb  : StoneFaceKind.Auto;
         var lowerRampKind = shading != null ? shading.towerLowerRamp : StoneFaceKind.Auto;
         var upperRampKind = shading != null ? shading.towerUpperRamp : StoneFaceKind.Auto;
         var lowerRampTopKind = shading != null ? shading.towerLowerRampTop    : StoneFaceKind.Auto;
@@ -285,6 +416,46 @@ public class LollipopTower
         if (!withOrb) return;
 
         Vector3 orbCentre = basePos + Vector3.up * (h + Mathf.Sqrt(Mathf.Max(0f, R * R - r * r)));
+        AppendOrbPart(verts, norms, uvs, tris, kinds, parts, shading, orbCentre, R, orbLabel);
+    }
+
+    /// <summary>
+    /// The orb on its own — no tiers, no stem — centred on the origin, carrying the river run stone
+    /// shading: a Structure Sphere. Whole, or broken with its holes when Destruction is on.
+    /// <paramref name="rimTopY"/> is the rivers' rim top above the orb's centre.
+    /// </summary>
+    public Mesh BuildOrbAlone(RiverRunShadingSettings shading = null, float rimTopY = 0f)
+    {
+        var verts = new List<Vector3>();
+        var norms = new List<Vector3>();
+        var uvs   = new List<Vector2>();
+        var tris  = new List<int>();
+        var kinds = new List<float>();
+        var parts = new List<int>();
+
+        AppendOrbPart(verts, norms, uvs, tris, kinds, parts, shading, Vector3.zero,
+                      Mathf.Max(0.001f, orbRadius), "Orb");
+
+        var mesh = new Mesh { name = "StructureSphere" };
+        mesh.SetVertices(verts);
+        mesh.SetNormals(norms);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+
+        return RiverMeshBuilder.ShadeAsStone(mesh, rimTopY, 0f, kinds, parts,
+                                             designation: RiverRunShadingSettings.TowerAs(shading));
+    }
+
+    /// <summary>
+    /// The orb, centred on <paramref name="orbCentre"/>: whole, or — with Destruction on — the
+    /// hollow shell with its holes, and the inner lollipop when that is on.
+    /// </summary>
+    void AppendOrbPart(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
+                       List<float> kinds, List<int> parts, RiverRunShadingSettings shading,
+                       Vector3 orbCentre, float R, string orbLabel)
+    {
+        var orbKind = shading != null ? shading.towerOrb : StoneFaceKind.Auto;
         if (!destruction)
         {
             AppendOrb(verts, norms, uvs, tris, orbCentre, R);
@@ -342,38 +513,112 @@ public class LollipopTower
                                    orbLabel: "Inner Lollipop Orb");
     }
 
-    const int HoleColumns = 64;   // round the hole's edge
-    const int HoleRings   = 10;   // from the hole's edge to the far side of the orb
+    const int ShellSides = 96;    // the broken orb's grid, round it
+    const int ShellRings = 48;    // and top to bottom
+    const int EdgeSteps  = 256;   // each hole's edge, looked up round it
 
     /// <summary>
     /// The orb with Destruction on: a hollow shell of radius <paramref name="R"/>, its inside
-    /// Hole Edge Thickness in, with one hole broken through it. The shell is laid out round the
-    /// hole — rings from the hole's edge across to the far side — so its first ring IS the edge,
-    /// rounded shapes and all, with nothing cut. The edge band joins the outside to the inside
-    /// straight in towards the centre.
+    /// Hole Edge Thickness in, with every hole broken through it. The shell is a grid of rings and
+    /// columns over the orb. Where a hole's edge crosses a grid line, the edge point is found on it
+    /// exactly, so the edge follows each hole's rounded shapes whatever the grid. Holes that overlap
+    /// join into one. The edge band joins the outside to the inside straight in towards the centre,
+    /// all the way round each opening.
     /// </summary>
     void AppendBrokenOrb(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
                          List<float> kinds, List<int> parts, Vector3 centre, float R,
                          StoneFaceKind orbKind, StoneFaceKind insideKind, StoneFaceKind edgeKind)
     {
-        float Ri = R - Mathf.Clamp(holeEdgeThickness, 0.001f, R * 0.9f);
+        float Ri  = R - Mathf.Clamp(holeEdgeThickness, 0.001f, R * 0.9f);
+        var   cut = new HoleCut(Holes);
 
-        // The hole's middle, and two directions across it to measure round its edge from.
-        float   yaw   = holeAround * Mathf.Deg2Rad;
-        float   pitch = Mathf.Clamp(holeUpDown, -90f, 90f) * Mathf.Deg2Rad;
-        Vector3 d     = new Vector3(Mathf.Cos(pitch) * Mathf.Cos(yaw), Mathf.Sin(pitch),
-                                    Mathf.Cos(pitch) * Mathf.Sin(yaw));
-        Vector3 e1    = Vector3.Cross(d, Vector3.up);
-        e1 = e1.sqrMagnitude > 1e-8f ? e1.normalized : Vector3.right;
-        Vector3 e2    = Vector3.Cross(d, e1);
+        // ── The grid: each point's direction from the centre, its round-and-down for the uvs, and
+        //    how far it is from the nearest hole (below 0 = in one) ──
+        int cols   = ShellSides + 1;
+        var dirs   = new List<Vector3>();
+        var lonLat = new List<Vector2>();
+        var away   = new List<float>();
+        for (int ring = 0; ring <= ShellRings; ring++)
+        {
+            float lat = Mathf.PI * ring / ShellRings;           // 0 at the top, pi at the bottom
+            for (int i = 0; i <= ShellSides; i++)
+            {
+                // The seam's two columns and each pole's points are the very same directions, so the
+                // edge points found beside them land on the same spot too.
+                float   lon = i * Mathf.PI * 2f / ShellSides;
+                float   way = i % ShellSides * Mathf.PI * 2f / ShellSides;
+                Vector3 n   = ring == 0          ? Vector3.up
+                            : ring == ShellRings ? Vector3.down
+                            : new Vector3(Mathf.Sin(lat) * Mathf.Cos(way), Mathf.Cos(lat),
+                                          Mathf.Sin(lat) * Mathf.Sin(way));
+                dirs.Add(n);
+                lonLat.Add(new Vector2(lon, Mathf.PI - lat));
+                away.Add(cut.Away(n));
+            }
+        }
 
-        // The edge: degrees from the hole's middle out to its edge, all the way round.
-        var edge = HoleEdgeAngles(HoleColumns);
+        var shell     = new List<int>();                       // the shell's triangles, in points
+        var onSide    = new Dictionary<long, int>();           // grid side → the edge point on it
+        var sidePoint = new Dictionary<long, int>();           // the same, sides at the seam as one
+        var next      = new Dictionary<long, long>();          // edge point → the next one round its opening
+        var poly      = new List<(int point, long side)>();    // side −1 = a grid point
+        var piece     = new List<(int point, long side)>();
 
-        Vector3 Dir(float theta, float phi)
-            => Mathf.Cos(theta) * d + Mathf.Sin(theta) * (Mathf.Cos(phi) * e1 + Mathf.Sin(phi) * e2);
+        int  Grid(int ring, int i) => ring * cols + i;
+        long Seamless(int ring, int i) => ring * ShellSides + i % ShellSides;
+        long Pair(long a, long b)      => Math.Min(a, b) * 100000L + Math.Max(a, b);
 
-        // ── Outside, then inside: the same rings, the inside facing in ──
+        var cr = new int[4];
+        var ci = new int[4];
+        var solid = new bool[4];
+        for (int ring = 0; ring < ShellRings; ring++)
+        {
+            for (int i = 0; i < ShellSides; i++)
+            {
+                cr[0] = ring;     ci[0] = i;
+                cr[1] = ring;     ci[1] = i + 1;
+                cr[2] = ring + 1; ci[2] = i + 1;
+                cr[3] = ring + 1; ci[3] = i;
+
+                int count = 0;
+                for (int k = 0; k < 4; k++)
+                {
+                    solid[k] = away[Grid(cr[k], ci[k])] > 0f;
+                    if (solid[k]) count++;
+                }
+                if (count == 0) continue;
+
+                // Round the cell: its shell corners, and an edge point on every side a hole's edge crosses.
+                poly.Clear();
+                for (int k = 0; k < 4; k++)
+                {
+                    int b = (k + 1) & 3;
+                    if (solid[k]) poly.Add((Grid(cr[k], ci[k]), -1));
+                    if (solid[k] != solid[b]) poly.Add(EdgePoint(cr[k], ci[k], cr[b], ci[b]));
+                }
+
+                // Two shell corners facing each other across the cell: joined through its middle
+                // unless the middle is in a hole, then each on its own.
+                bool facing = count == 2 && solid[0] == solid[2];
+                Vector3 middle = (dirs[Grid(cr[0], ci[0])] + dirs[Grid(cr[1], ci[1])] +
+                                  dirs[Grid(cr[2], ci[2])] + dirs[Grid(cr[3], ci[3])]).normalized;
+                if (facing && cut.Away(middle) <= 0f)
+                {
+                    for (int k = 0; k < poly.Count; k++)
+                    {
+                        if (poly[k].side != -1) continue;
+                        piece.Clear();
+                        piece.Add(poly[(k + poly.Count - 1) % poly.Count]);
+                        piece.Add(poly[k]);
+                        piece.Add(poly[(k + 1) % poly.Count]);
+                        Fill(piece);
+                    }
+                }
+                else Fill(poly);
+            }
+        }
+
+        // ── Outside, then inside: the same shell, the inside facing in ──
         AppendShell(R, 1f);
         StoneFaces.Tag(kinds, tris, orbKind);
         StoneFaces.Part(parts, tris, 0);
@@ -384,113 +629,186 @@ public class LollipopTower
         StoneFaces.Part(parts, tris, 0);
         PartLabels.Mark("Orb Inside", verts, tris);
 
-        // ── Edge band: outside edge to inside edge, facing into the hole ──
-        int start = verts.Count;
-        for (int k = 0; k <= HoleColumns; k++)
+        // ── Edge band: walked round each opening, outside edge to inside edge, facing into the hole ──
+        var walked = new HashSet<long>();
+        foreach (long first in new List<long>(next.Keys))
         {
-            int     kk    = k % HoleColumns;
-            float   phi   = kk * Mathf.PI * 2f / HoleColumns;
-            float   theta = edge[kk];
-            Vector3 n     = Dir(theta, phi);
+            if (walked.Contains(first)) continue;
 
-            float   phiA = (kk + HoleColumns - 1) % HoleColumns * Mathf.PI * 2f / HoleColumns;
-            float   phiB = (kk + 1) % HoleColumns * Mathf.PI * 2f / HoleColumns;
-            Vector3 along = Dir(edge[(kk + 1) % HoleColumns], phiB) - Dir(edge[(kk + HoleColumns - 1) % HoleColumns], phiA);
-            Vector3 face  = Vector3.Cross(n, along).normalized;
-            Vector3 outward = -Mathf.Sin(theta) * d + Mathf.Cos(theta) * (Mathf.Cos(phi) * e1 + Mathf.Sin(phi) * e2);
-            if (Vector3.Dot(face, outward) > 0f) face = -face;   // into the hole, not into the shell
+            var  loop   = new List<long> { first };
+            bool closed = false;
+            walked.Add(first);
+            for (long at = first; next.TryGetValue(at, out long ahead); at = ahead)
+            {
+                if (ahead == first) { closed = true; break; }
+                if (!walked.Add(ahead)) break;
+                loop.Add(ahead);
+            }
+            if (loop.Count < 2) continue;
 
-            float u = phi * R;
-            verts.Add(centre + n * R);  norms.Add(face); uvs.Add(new Vector2(u, R));
-            verts.Add(centre + n * Ri); norms.Add(face); uvs.Add(new Vector2(u, Ri));
-        }
-        for (int k = 0; k < HoleColumns; k++)
-        {
-            int o0 = start + k * 2, i0 = o0 + 1, o1 = o0 + 2, i1 = o0 + 3;
-            AddTri(tris, verts, norms, o0, i0, i1);
-            AddTri(tris, verts, norms, o0, i1, o1);
+            int     n     = loop.Count;
+            int     steps = closed ? n + 1 : n;
+            int     start = verts.Count;
+            float   u     = 0f;
+            Vector3 last  = Vector3.zero;
+            for (int j = 0; j < steps; j++)
+            {
+                Vector3 p      = dirs[sidePoint[loop[j % n]]];
+                Vector3 before = dirs[sidePoint[loop[closed ? (j + n - 1) % n : Mathf.Max(0, j - 1)]]];
+                Vector3 after  = dirs[sidePoint[loop[closed ? (j + 1) % n : Mathf.Min(n - 1, j + 1)]]];
+                if (j > 0) u += Vector3.Distance(p, last) * R;
+                last = p;
+
+                // Facing straight down the slope into the hole, read off the holes themselves so it
+                // turns smoothly however unevenly the edge points fall. Where that can't be read, the
+                // way round instead: walked with the shell on the left, the hole is on the right.
+                Vector3 t1 = Vector3.Cross(p, Mathf.Abs(p.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+                Vector3 t2 = Vector3.Cross(p, t1);
+                const float Step = 5e-4f;
+                Vector3 face = -(t1 * (cut.Away((p + t1 * Step).normalized) - cut.Away((p - t1 * Step).normalized)) +
+                                 t2 * (cut.Away((p + t2 * Step).normalized) - cut.Away((p - t2 * Step).normalized)));
+                if (face.sqrMagnitude < 1e-14f) face = Vector3.Cross(after - before, p);
+                face = face.sqrMagnitude > 1e-14f ? face.normalized : p;
+
+                verts.Add(centre + p * R);  norms.Add(face); uvs.Add(new Vector2(u, R));
+                verts.Add(centre + p * Ri); norms.Add(face); uvs.Add(new Vector2(u, Ri));
+            }
+            // Wound by each step's own facing, not its corners' smoothed normals — at a sharp turn in
+            // the edge those can lean far enough to turn a step round.
+            for (int j = 0; j < steps - 1; j++)
+            {
+                int     o0     = start + j * 2, i0 = o0 + 1, o1 = o0 + 2, i1 = o0 + 3;
+                Vector3 facing = Vector3.Cross(verts[o1] - verts[o0], verts[o0] - centre);
+                AddTriFacing(o0, i0, i1, facing);
+                AddTriFacing(o0, i1, o1, facing);
+            }
         }
         StoneFaces.Tag(kinds, tris, edgeKind);
         StoneFaces.Part(parts, tris, 0);
         PartLabels.Mark("Orb Hole Edge", verts, tris);
 
-        // One shell at radius `radius`, its normals out (+1) or in (−1). Ring 0 lies on the hole's
-        // edge, the last ring closes to a point on the far side.
+        // The edge point on the grid side from (ra, ia) to (rb, ib), found once and shared by both
+        // cells beside it: halved in on until it is within a hair of the hole's edge.
+        (int point, long side) EdgePoint(int ra, int ia, int rb, int ib)
+        {
+            // Searched from the same end whichever cell asks — the seam's two columns are different
+            // sides with the same points, and must find the very same spot.
+            if (Seamless(ra, ia) > Seamless(rb, ib)) { (ra, rb) = (rb, ra); (ia, ib) = (ib, ia); }
+
+            int  ga  = Grid(ra, ia), gb = Grid(rb, ib);
+            long key = Pair(ga, gb);
+            long seamless = Pair(Seamless(ra, ia), Seamless(rb, ib));
+            if (onSide.TryGetValue(key, out int found)) return (found, seamless);
+
+            Vector3 a = dirs[ga], b = dirs[gb];
+            bool  aSolid = away[ga] > 0f;
+            float lo = 0f, hi = 1f;
+            for (int step = 0; step < 20; step++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (cut.Away(Vector3.Lerp(a, b, mid).normalized) > 0f == aSolid) lo = mid;
+                else                                                             hi = mid;
+            }
+            // Never right on a grid point, or the cells beside it get slivers next to nothing.
+            float t = Mathf.Clamp((lo + hi) * 0.5f, 0.02f, 0.98f);
+
+            int point = dirs.Count;
+            dirs.Add(Vector3.Lerp(a, b, t).normalized);
+            lonLat.Add(Vector2.Lerp(lonLat[ga], lonLat[gb], t));
+            away.Add(0f);
+            onSide[key] = point;
+            if (!sidePoint.ContainsKey(seamless)) sidePoint[seamless] = point;
+            return (point, seamless);
+        }
+
+        // One convex piece of a cell, fanned into triangles. Its outline runs round the cell the
+        // same way every time — anticlockwise seen from outside — so each side of it from one edge
+        // point to the next runs along a hole's edge with the shell on its left.
+        void Fill(List<(int point, long side)> outline)
+        {
+            for (int k = 1; k + 1 < outline.Count; k++)
+            {
+                int a = outline[0].point, b = outline[k].point, c = outline[k + 1].point;
+                if (Vector3.Cross(dirs[b] - dirs[a], dirs[c] - dirs[a]).sqrMagnitude < 1e-14f) continue;
+                shell.Add(a); shell.Add(b); shell.Add(c);
+            }
+            for (int k = 0; k < outline.Count; k++)
+            {
+                long a = outline[k].side, b = outline[(k + 1) % outline.Count].side;
+                if (a == -1 || b == -1 || a == b) continue;
+                next[a] = b;
+            }
+        }
+
+        void AddTriFacing(int a, int b, int c, Vector3 facing)
+        {
+            if (Vector3.Dot(Vector3.Cross(verts[b] - verts[a], verts[c] - verts[a]), facing) >= 0f)
+                 { tris.Add(a); tris.Add(b); tris.Add(c); }
+            else { tris.Add(a); tris.Add(c); tris.Add(b); }
+        }
+
+        // The shell at `radius`, its normals out (+1) or in (−1) — only the points it uses.
         void AppendShell(float radius, float facing)
         {
-            int shellStart = verts.Count;
-            int cols       = HoleColumns + 1;
-            for (int ring = 0; ring <= HoleRings; ring++)
+            var index = new Dictionary<int, int>();
+            for (int k = 0; k < shell.Count; k += 3)
             {
-                float s = (float)ring / HoleRings;
-                for (int k = 0; k <= HoleColumns; k++)
-                {
-                    float   phi   = k * Mathf.PI * 2f / HoleColumns;
-                    float   from  = edge[k % HoleColumns];
-                    float   theta = from + (Mathf.PI - from) * s;
-                    Vector3 n     = Dir(theta, phi);
-
-                    verts.Add(centre + n * radius);
-                    norms.Add(n * facing);
-                    uvs.Add(new Vector2(phi * radius, theta * radius));
-                }
+                int a = Vertex(shell[k]), b = Vertex(shell[k + 1]), c = Vertex(shell[k + 2]);
+                AddTri(tris, verts, norms, a, b, c);
             }
-            for (int ring = 0; ring < HoleRings; ring++)
+
+            int Vertex(int point)
             {
-                for (int k = 0; k < HoleColumns; k++)
-                {
-                    int a = shellStart + ring * cols + k, b = a + 1;
-                    int c = a + cols,                     e = c + 1;
-                    AddTri(tris, verts, norms, a, b, c);
-                    if (ring < HoleRings - 1) AddTri(tris, verts, norms, b, e, c);
-                }
+                if (index.TryGetValue(point, out int v)) return v;
+                v = verts.Count;
+                verts.Add(centre + dirs[point] * radius);
+                norms.Add(dirs[point] * facing);
+                uvs.Add(lonLat[point] * radius);
+                index[point] = v;
+                return v;
             }
         }
     }
 
     /// <summary>
-    /// The hole's edge, in radians from its middle, at <paramref name="columns"/> even steps round
-    /// it: Hole Size plus Hole Edge Complexity rounded shapes reaching out past it by up to Hole
-    /// Edge Depth of Hole Size. Each shape is a smooth hump, flat where it meets the next, so the
-    /// edge never comes to a point. Hole Edge Unevenness varies their length, width and spacing —
-    /// the same way every time for the same settings.
+    /// The orb's holes, ready to ask of any direction from the orb's centre how far it is from the
+    /// nearest hole's edge.
     /// </summary>
-    public float[] HoleEdgeAngles(int columns)
+    sealed class HoleCut
     {
-        float size = Mathf.Clamp(holeSize, 1f, 150f) * Mathf.Deg2Rad;
-        float most = 170f * Mathf.Deg2Rad;
-        int   count  = Mathf.Max(0, holeEdgeComplexity);
-        float uneven = Mathf.Clamp01(holeEdgeUnevenness);
-        float power  = Mathf.Lerp(2f, 5f, Mathf.Clamp01(holeEdgeRoundness));
-        float depth  = Mathf.Clamp01(holeEdgeDepth);
+        readonly List<(Vector3 middle, Vector3 e1, Vector3 e2, float[] edge)> _holes =
+            new List<(Vector3, Vector3, Vector3, float[])>();
 
-        var middles = new float[count];
-        var halves  = new float[count];
-        var lengths = new float[count];
-        float spacing = count > 0 ? Mathf.PI * 2f / count : 0f;
-        for (int i = 0; i < count; i++)
+        public HoleCut(List<Hole> holes)
         {
-            middles[i] = (i + (Hash(i, 1) - 0.5f) * 0.5f * uneven) * spacing;
-            halves[i]  = 0.5f * spacing * (1f + uneven * (Hash(i, 2) * 0.9f - 0.45f));
-            lengths[i] = 1f - uneven * 0.75f * Hash(i, 3);
-        }
-
-        var angles = new float[columns];
-        for (int k = 0; k < columns; k++)
-        {
-            float phi  = k * Mathf.PI * 2f / columns;
-            float reach = 0f;
-            for (int i = 0; i < count; i++)
+            foreach (var hole in holes)
             {
-                float gap = Mathf.Abs(Mathf.DeltaAngle(phi * Mathf.Rad2Deg, middles[i] * Mathf.Rad2Deg)) * Mathf.Deg2Rad;
-                float t   = gap / halves[i];
-                if (t >= 1f) continue;
-                float hump = 1f - Mathf.Pow(t, power);
-                reach += lengths[i] * hump * hump;
+                if (hole == null) continue;
+                hole.Across(out var e1, out var e2);
+                _holes.Add((hole.Middle, e1, e2, hole.EdgeAngles(EdgeSteps)));
             }
-            angles[k] = Mathf.Min(most, size * (1f + depth * reach));
         }
-        return angles;
+
+        /// <summary>
+        /// Radians from the nearest hole's edge, measured out from that hole's middle: below 0 inside
+        /// a hole, above 0 on the shell.
+        /// </summary>
+        public float Away(Vector3 n)
+        {
+            float nearest = float.MaxValue;
+            foreach (var (middle, e1, e2, edge) in _holes)
+            {
+                float theta = Mathf.Acos(Mathf.Clamp(Vector3.Dot(n, middle), -1f, 1f));
+                float phi   = Mathf.Atan2(Vector3.Dot(n, e2), Vector3.Dot(n, e1));
+                if (phi < 0f) phi += Mathf.PI * 2f;
+
+                float f = phi / (Mathf.PI * 2f) * EdgeSteps;
+                int   k = Mathf.Min((int)f, EdgeSteps - 1);
+                float at = Mathf.Lerp(edge[k], edge[(k + 1) % EdgeSteps], f - k);
+                nearest = Mathf.Min(nearest, theta - at);
+            }
+            return nearest;
+        }
     }
 
     // A fixed number in [0, 1) for shape `i` — the same every build.

@@ -51,6 +51,12 @@ public enum RiverRippleLowResStyle
 [System.Serializable]
 public class RiverEdgeRippleSettings
 {
+    [Tooltip("Scales every softness on the water at once — the lines' and rings' Softness and the " +
+             "Wave Bands' Softness — so the whole look can be softened or sharpened from one place " +
+             "without losing how they sit against each other. 1 leaves each exactly as set; 0 " +
+             "makes everything hard-edged. The Wave Bands stop softening once they reach 1.")]
+    [Range(0f, 5f)] public float overallSoftness = 1f;
+
     [Header("Lines")]
 
     [Tooltip("How white a line gets at its brightest, on rivers and pools alike — the one thing " +
@@ -180,7 +186,8 @@ public class RiverEdgeRippleSettings
 
     [Header("Grain")]
 
-    [Tooltip("How far the grain pushes the water's colour lighter and darker. 0 is no grain.")]
+    [Tooltip("How far the grain pushes the water's colour lighter and darker. 0 is no grain. Full " +
+             "on black water, fading to none on white, so it sits in the darks.")]
     [Min(0f)] public float grainStrength = 0f;
 
     [Tooltip("Metres across one grain. Pinned to the world, so it runs straight across rivers, " +
@@ -189,7 +196,8 @@ public class RiverEdgeRippleSettings
 
     [Tooltip("How far the same grain thins the water's alpha where it runs dark. 0 leaves the " +
              "alpha alone; 1 takes the darkest of the grain fully clear. Separate from Grain " +
-             "Strength, so the alpha can take the grain with or without the colour.")]
+             "Strength, so the alpha can take the grain with or without the colour. Like the " +
+             "Strength, full on black water and none on white.")]
     [Range(0f, 1f)] public float grainAlpha = 0f;
 
     [Header("Wave Bands")]
@@ -255,13 +263,6 @@ public class RiverEdgeRippleSettings
              "water as the camera moves and line up across every join.")]
     public bool blocksOnScreen = false;
 
-    [Header("Final Colour")]
-
-    [Tooltip("Contrast on the water's finished colour, pushed out from mid-grey: 1 leaves it as " +
-             "it is, higher pulls lights and darks apart, lower flattens them together. Only " +
-             "heard once the River Water Contrast subgraph sits just before Base Color.")]
-    [Min(0f)] public float contrast = 1f;
-
     // ─────────────────────────────────────────────────────────────
     // PUSHING
     // ─────────────────────────────────────────────────────────────
@@ -323,7 +324,6 @@ public class RiverEdgeRippleSettings
     private static readonly int BlockScreenId         = Shader.PropertyToID("_RiverEdgeRippleBlockScreen");
     private static readonly int LowResStyleId         = Shader.PropertyToID("_RiverEdgeRippleLowResStyle");
     private static readonly int ScatterGrainId        = Shader.PropertyToID("_RiverEdgeRippleScatterGrain");
-    private static readonly int ContrastId            = Shader.PropertyToID("_RiverEdgeRippleContrast");
     private static readonly int DebugId             = Shader.PropertyToID("_RiverEdgeRippleDebug");
 
     /// <summary>
@@ -360,7 +360,7 @@ public class RiverEdgeRippleSettings
         Shader.SetGlobalFloat(StrengthId,            strength);
         Shader.SetGlobalFloat(SpeedId,               speed);
         Shader.SetGlobalFloat(WidthId,               width);
-        Shader.SetGlobalFloat(SoftnessId,            softness);
+        Shader.SetGlobalFloat(SoftnessId,            softness * overallSoftness);
 
         Shader.SetGlobalFloat(ReachId,               reachPercent);
         Shader.SetGlobalFloat(BevelId,               bevel);
@@ -398,7 +398,7 @@ public class RiverEdgeRippleSettings
         Shader.SetGlobalFloat(WaveBandFrequencyId,       waveBandFrequency);
         Shader.SetGlobalFloat(WaveBandSpeedId,           waveBandSpeed);
         Shader.SetGlobalFloat(WaveBandWidthId,           waveBandWidth);
-        Shader.SetGlobalFloat(WaveBandSoftnessId,        waveBandSoftness);
+        Shader.SetGlobalFloat(WaveBandSoftnessId,        waveBandSoftness * overallSoftness);
         Shader.SetGlobalFloat(WaveBandWavinessId,        waveBandWaviness);
         Shader.SetGlobalFloat(WaveBandWavinessScaleId,   waveBandWavinessScale);
         Shader.SetGlobalFloat(WaveBandMeanderStrengthId, waveBandMeanderStrength);
@@ -409,14 +409,14 @@ public class RiverEdgeRippleSettings
         Shader.SetGlobalFloat(BlockScreenId,         blocksOnScreen ? 1f : 0f);
         Shader.SetGlobalFloat(LowResStyleId,         (float)lowResStyle);
         Shader.SetGlobalFloat(ScatterGrainId,        scatterGrain);
-
-        Shader.SetGlobalFloat(ContrastId,            contrast);
     }
 
     /// <summary>Field-by-field copy, so the tuner can load a preset without holding on to it.</summary>
     public void CopyFrom(RiverEdgeRippleSettings other)
     {
         if (other == null) return;
+
+        overallSoftness = other.overallSoftness;
 
         spacing  = other.spacing;
         strength = other.strength;
@@ -468,7 +468,5 @@ public class RiverEdgeRippleSettings
         blocksOnScreen = other.blocksOnScreen;
         lowResStyle    = other.lowResStyle;
         scatterGrain   = other.scatterGrain;
-
-        contrast = other.contrast;
     }
 }

@@ -332,6 +332,31 @@ public static class SoulJourneyData
     }
 
     // ─────────────────────────────────────────────
+    // SOUL FISH GATES
+    // Shared player progress: the gates across Soul Fish Area pools the player has opened.
+    // ─────────────────────────────────────────────
+
+    /// <summary>Whether the gate across the Soul Fish Area pool on <paramref name="poolNodeId"/> has been opened.</summary>
+    public static bool IsGateOpen(string poolNodeId)
+    {
+        if (string.IsNullOrEmpty(poolNodeId)) return false;
+        return SaveManager.Load().openedSoulFishGates.Contains(poolNodeId);
+    }
+
+    /// <summary>Records the gate on <paramref name="poolNodeId"/> as opened, for good.</summary>
+    public static void OpenGate(string poolNodeId)
+    {
+        if (string.IsNullOrEmpty(poolNodeId)) return;
+
+        var data = SaveManager.Load();
+        if (data.openedSoulFishGates.Contains(poolNodeId)) return;
+
+        data.openedSoulFishGates.Add(poolNodeId);
+        SaveManager.Write();
+        Debug.Log($"[SoulJourney] Soul fish gate on pool '{poolNodeId}' opened.");
+    }
+
+    // ─────────────────────────────────────────────
     // MAINTENANCE
     // ─────────────────────────────────────────────
 

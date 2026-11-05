@@ -17,6 +17,6 @@ MonoBehaviour:
   homeLevelID: LargeLevelTest3
   associatedWavePreset: {fileID: 11400000, guid: 7b44327b8a695e8499633a917141d38f, type: 2}
   allocated: 1
-  allocatedToLevelID: LargeLevelTest3
+  allocatedToLevelID: soulfisharea:d5dc6d03-edde-45fd-8a5f-bc4863bb4e7a
   soulName: Soul #6
   videoClip: {fileID: 32900000, guid: a0081b150ecf4994c9e3a025d8879995, type: 3}

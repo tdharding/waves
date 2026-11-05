@@ -12,17 +12,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 543bd502426c2614e82f49cea0595f9e, type: 3}
   m_Name: NewLevelSelectLightingPreset
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelectLightingPreset
-  position: {x: 213.8, y: 54, z: 164.2}
+  position: {x: 213.8, y: 123.8, z: 394.9}
   strength: 1.18
-  boatLightRadius: 0.11
-  boatLightSoftness: 4.37
-  boatLightStrength: 0.259
-  boatLightFacing: 0.3
-  boatLightColour: {r: 1, g: 1, b: 1, a: 1}
+  boatLightRadius: 0.1
+  boatLightSoftness: 1.21
+  boatLightStrength: 0.08
+  boatLightFacing: 0.44
+  boatLightColour: {r: 0.9098039, g: 0.95281965, b: 0.98039216, a: 1}
+  boatLightWaterLines: 4
   shadowDarkness: 0.88
   shadowEdgeSoftness: 0.41
   shadowMapSize: 8192
-  glowStrength: 0.2
+  glowStrength: 0.58
+  glowKeepColour: 1
+  glowFacing: 0.21
   glowReach: 7.31
   riverGlowResolution: 1
   soulGlowResolution: 1
+  soulPoolGlowStrength: 5.37

@@ -49,6 +49,8 @@ public enum StoneDesignation
     RiverPortholes         = 17,
     PoolDoorways           = 18,
     SoulFishBowls          = 19,
+    GatePuzzles            = 20,
+    StructureSpheres       = 21,
 }
 
 /// <summary>Which way a stone type's gradient runs across the piece it is on.</summary>
@@ -1296,6 +1298,10 @@ public class RiverRunShadingSettings
     [PartName("Damage Edge")]
     public StoneFaceKind wallDamageEdge = StoneFaceKind.Auto;
 
+    [Tooltip("The bars of a Destruction hole's Hole Grid, reaching out of its edge. Auto = D.")]
+    [PartName("Damage Grid")]
+    public StoneFaceKind wallDamageGrid = StoneFaceKind.Auto;
+
     [Tooltip("The top of the lip ring round a column. Auto = the same as the lip's top.")]
     [PartName("Column Ring Top")]
     public StoneFaceKind wallColumnLipTop = StoneFaceKind.Auto;
@@ -1379,6 +1385,52 @@ public class RiverRunShadingSettings
 
     [Tooltip("The sides of both rims and of the disc, where they stand off the sheet.")]
     public StoneFaceKind doorEdges = StoneFaceKind.Auto;
+
+    [Header("Gate Puzzles — needs rebuild")]
+    [Tooltip("The front of the slab across the screen that the grooves and cups are cut into, and its edges.")]
+    [PartName("Backdrop")]
+    public StoneFaceKind gatePuzzleBackdrop = StoneFaceKind.D;
+
+    [Tooltip("The two crossing grooves the sphere is dragged along — their walls and floor.")]
+    [PartName("Grooves")]
+    public StoneFaceKind gatePuzzleGrooves = StoneFaceKind.D;
+
+    [Tooltip("The four cups at N, S, W and E — their walls, their floors, and the step between a cup and a groove.")]
+    [PartName("Node Cups")]
+    public StoneFaceKind gatePuzzleCups = StoneFaceKind.D;
+
+    [Tooltip("The rod the sphere stands out of the grooves on.")]
+    [PartName("Rod")]
+    public StoneFaceKind gatePuzzleRod = StoneFaceKind.D;
+
+    [Tooltip("The sphere you drag.")]
+    [PartName("Sphere")]
+    public StoneFaceKind gatePuzzleSphere = StoneFaceKind.D;
+
+    [Header("Structure Spheres — needs rebuild")]
+    [Tooltip("The outside of every Structure Sphere placed on the landscape.")]
+    [PartName("Orb")]
+    public StoneFaceKind sphereOrb = StoneFaceKind.D;
+
+    [Tooltip("The inside of a Structure Sphere, seen through its holes — only there with Damage on.")]
+    [PartName("Orb Inside")]
+    public StoneFaceKind sphereOrbInside = StoneFaceKind.D;
+
+    [Tooltip("The band round a Structure Sphere's holes, the shell's thickness — only there with Damage on.")]
+    [PartName("Orb Hole Edge")]
+    public StoneFaceKind sphereOrbHoleEdge = StoneFaceKind.D;
+
+    [Tooltip("The orb of the small lollipop standing inside a damaged Structure Sphere — only there with Inner Lollipop on.")]
+    [PartName("Inner Lollipop Orb")]
+    public StoneFaceKind sphereInnerLollipopOrb = StoneFaceKind.D;
+
+    [Tooltip("The stem of the small lollipop standing inside a damaged Structure Sphere — only there with Inner Lollipop on.")]
+    [PartName("Inner Lollipop Stem")]
+    public StoneFaceKind sphereInnerLollipopStem = StoneFaceKind.D;
+
+    [Tooltip("The base tiers of the small lollipop standing inside a damaged Structure Sphere — only there with Inner Lollipop on.")]
+    [PartName("Inner Lollipop Base")]
+    public StoneFaceKind sphereInnerLollipopBase = StoneFaceKind.D;
 
     // ─────────────────────────────────────────────────────────────
     // DESIGNATION SCALES
@@ -1694,6 +1746,26 @@ public class RiverRunShadingSettings
         copy.towerUpperRampTop    = settings.towerInnerLollipopBase;
         copy.towerSecondBaseSides = settings.towerInnerLollipopBase;
         copy.towerSecondBaseTop   = settings.towerInnerLollipopBase;
+        return copy;
+    }
+
+    /// <summary>
+    /// These settings as a Structure Sphere is built from them: a copy with the Structure Spheres
+    /// parts standing in the lollipop orb's places — its outside, inside, hole edge and inner
+    /// lollipop. Only read, so the copy is shallow. Null stays null.
+    /// </summary>
+    public static RiverRunShadingSettings ForStructureSphere(RiverRunShadingSettings settings)
+    {
+        if (settings == null) return null;
+
+        var copy = (RiverRunShadingSettings)settings.MemberwiseClone();
+        copy.towerOrb               = settings.sphereOrb;
+        copy.towerOrbInside         = settings.sphereOrbInside;
+        copy.towerOrbHoleEdge       = settings.sphereOrbHoleEdge;
+        copy.towerInnerLollipopOrb  = settings.sphereInnerLollipopOrb;
+        copy.towerInnerLollipopStem = settings.sphereInnerLollipopStem;
+        copy.towerInnerLollipopBase = settings.sphereInnerLollipopBase;
+        copy.towerAs                = StoneDesignation.StructureSpheres;
         return copy;
     }
 
@@ -2346,6 +2418,7 @@ public class RiverRunShadingSettings
         wallLipUnderside  = other.wallLipUnderside;
         wallPortholes          = other.wallPortholes;
         wallDamageEdge         = other.wallDamageEdge;
+        wallDamageGrid         = other.wallDamageGrid;
         wallColumnLipTop       = other.wallColumnLipTop;
         wallColumnLipSides     = other.wallColumnLipSides;
         wallColumnLipUnderside = other.wallColumnLipUnderside;
@@ -2373,6 +2446,19 @@ public class RiverRunShadingSettings
         doorFlapRim       = other.doorFlapRim;
         doorDisc          = other.doorDisc;
         doorEdges         = other.doorEdges;
+
+        gatePuzzleBackdrop = other.gatePuzzleBackdrop;
+        gatePuzzleGrooves  = other.gatePuzzleGrooves;
+        gatePuzzleCups     = other.gatePuzzleCups;
+        gatePuzzleRod      = other.gatePuzzleRod;
+        gatePuzzleSphere   = other.gatePuzzleSphere;
+
+        sphereOrb               = other.sphereOrb;
+        sphereOrbInside         = other.sphereOrbInside;
+        sphereOrbHoleEdge       = other.sphereOrbHoleEdge;
+        sphereInnerLollipopOrb  = other.sphereInnerLollipopOrb;
+        sphereInnerLollipopStem = other.sphereInnerLollipopStem;
+        sphereInnerLollipopBase = other.sphereInnerLollipopBase;
 
         partsSeeded       = other.partsSeeded;
         towerTiersSeeded  = other.towerTiersSeeded;

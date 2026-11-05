@@ -64,9 +64,10 @@ public partial class LevelSelectDesignerWindow
 
     /// <summary>
     /// Names the node a junction: the river running through is the river, the one starting
-    /// there its branch. Check <see cref="WhyCannotMakeJunctionAt"/> first.
+    /// there its branch. Check <see cref="WhyCannotMakeJunctionAt"/> first. A branch that already
+    /// has a lead-in beside the node (a pasted river) can hand it in as <paramref name="branchLeadInId"/>.
     /// </summary>
-    private void MakeJunctionAt(string nodeId)
+    private void MakeJunctionAt(string nodeId, string branchLeadInId = null)
     {
         var rivers = RiversMeetingAt(nodeId);
         var river  = rivers.First(p => HowRiverMeets(p, nodeId) == RiverAtNode.Through);
@@ -80,6 +81,8 @@ public partial class LevelSelectDesignerWindow
             riverPathId  = river.pathId,
             branchPathId = branch.pathId,
         };
+        if (branchLeadInId != null)
+            junc.leadIns.Add(new LevelSelectDesignerData.JunctionLeadIn { nodeId = branchLeadInId });
         _data.junctions.Add(junc);
         RefreshJunctionLeadIns(junc);
 

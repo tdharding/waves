@@ -592,6 +592,16 @@ public partial class LevelSelectDesignerWindow
         {
             DrawLollipopPresetRow(s.towerPreset, s.tower, p => s.towerPreset = p, t => s.tower = t);
             tower      = s.tower;   // read back: picking a preset just loaded it
+            bool  texOn    = s.towerTextureScaleOverride;
+            float texScale = s.towerTextureScale;
+            if (DrawTextureScaleOverrideField(ref texOn, ref texScale))
+            {
+                Undo.RecordObject(_data, "Edit Texture Scale Override");
+                s.towerTextureScaleOverride = texOn;
+                s.towerTextureScale         = texScale;
+                MarkDirty();
+                ApplyTextureScaleOverrideLive(StructureObjectName(s.structureId), texOn, texScale);
+            }
             towerScale = DrawLollipopScaleField(s.towerScale);
         }
         else if (top == LevelSelectDesignerData.StructureTop.Turret)
@@ -727,6 +737,21 @@ public partial class LevelSelectDesignerWindow
             RebuildStructure(s);
         });
 
+        // Only with a lollipop on its top: a turret's stone is its own.
+        if (o.towerKind != LevelSelectDesignerData.TowerKind.Turret)
+        {
+            bool  texOn    = o.towerTextureScaleOverride;
+            float texScale = o.towerTextureScale;
+            if (DrawTextureScaleOverrideField(ref texOn, ref texScale))
+            {
+                Undo.RecordObject(_data, "Edit Texture Scale Override");
+                o.towerTextureScaleOverride = texOn;
+                o.towerTextureScale         = texScale;
+                MarkDirty();
+                ApplyTextureScaleOverrideLive(StructureObjectName(s.structureId), texOn, texScale);
+            }
+        }
+
         EditorGUI.BeginChangeCheck();
         float towerScale = DrawLollipopScaleField(o.towerScale);
         if (EditorGUI.EndChangeCheck())
@@ -764,6 +789,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildStructures()
     {
+        if (HeldByGenerateLock("RebuildStructures")) return;
         var parent = FindOrCreateParent(StructuresParent);
 
         var wanted = new HashSet<string>();
@@ -784,6 +810,7 @@ public partial class LevelSelectDesignerWindow
 
     private void RebuildStructure(LevelSelectDesignerData.DesignerStructure s)
     {
+        if (HeldByGenerateLock("RebuildStructure", s?.structureId)) return;
         if (s == null) return;
         BuildStructure(s, FindOrCreateParent(StructuresParent));
         AssetDatabase.SaveAssets();
@@ -832,6 +859,11 @@ public partial class LevelSelectDesignerWindow
         var bases  = StructureTowerBases(s);
         var turret = StructureTurret(s);
         RefreshTurrets(go, turret, turret != null ? bases : null, name, material);
+        MarkLollipopHoles(go, lollipop == null ? null : outpost ? o.towerPreset : s.towerPreset,
+                          outpost ? o.towerScale : s.towerScale, bases);
+        MarkTextureScaleOverride(go, name,
+                                 lollipop != null && (outpost ? o.towerTextureScaleOverride : s.towerTextureScaleOverride),
+                                 outpost ? o.towerTextureScale : s.towerTextureScale);
 
         // Her feet go on the top of the (first) tower, or on the middle of the top with none.
         Vector3 tip = bases.Count > 0

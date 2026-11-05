@@ -22,6 +22,7 @@ public class LevelSelectLightingPreset : ScriptableObject
     [Range(0f, 4f)] public float boatLightStrength = 0.3f;
     [Range(0f, 4f)] public float boatLightFacing = 0.3f;
     public Color boatLightColour = Color.white;
+    [Range(0f, 4f)] public float boatLightWaterLines = 0f;
 
     [Header("Shadows")]
     [Range(0f, 1f)] public float shadowDarkness = 0.5f;
@@ -30,11 +31,14 @@ public class LevelSelectLightingPreset : ScriptableObject
 
     [Header("River Glow")]
     [Range(0f, 10f)] public float glowStrength = 1f;
+    [Range(0f, 1f)] public float glowKeepColour = 0f;
+    [Range(0f, 1f)] public float glowFacing = 0.5f;
     [Range(0.5f, 20f)] public float glowReach = 3f;
     [Range(1f, 2f)] public float riverGlowResolution = 1f;
 
     [Header("Soul Path Glow")]
     [Range(1f, 2f)] public float soulGlowResolution = 1f;
+    [Range(0f, 10f)] public float soulPoolGlowStrength = 1f;
 
     /// <summary>Takes every saved value off <paramref name="light"/>.</summary>
     public void CopyFrom(LevelSelectLight light)
@@ -46,13 +50,17 @@ public class LevelSelectLightingPreset : ScriptableObject
         boatLightStrength   = light.boatLightStrength;
         boatLightFacing     = light.boatLightFacing;
         boatLightColour     = light.boatLightColour;
+        boatLightWaterLines = light.boatLightWaterLines;
         shadowDarkness      = light.shadowDarkness;
         shadowEdgeSoftness  = light.shadowEdgeSoftness;
         shadowMapSize       = light.shadowMapSize;
         glowStrength        = light.glowStrength;
+        glowKeepColour      = light.glowKeepColour;
+        glowFacing          = light.glowFacing;
         glowReach           = light.glowReach;
         riverGlowResolution = light.riverGlowResolution;
         soulGlowResolution  = light.soulGlowResolution;
+        soulPoolGlowStrength = light.soulPoolGlowStrength;
     }
 
     /// <summary>Puts every saved value on <paramref name="light"/>.</summary>
@@ -65,12 +73,16 @@ public class LevelSelectLightingPreset : ScriptableObject
         light.boatLightStrength   = boatLightStrength;
         light.boatLightFacing     = boatLightFacing;
         light.boatLightColour     = boatLightColour;
+        light.boatLightWaterLines = boatLightWaterLines;
         light.shadowDarkness      = shadowDarkness;
         light.shadowEdgeSoftness  = shadowEdgeSoftness;
         light.shadowMapSize       = shadowMapSize;
         light.glowStrength        = glowStrength;
+        light.glowKeepColour      = glowKeepColour;
+        light.glowFacing          = glowFacing;
         light.glowReach           = glowReach;
         light.riverGlowResolution = riverGlowResolution;
         light.soulGlowResolution  = soulGlowResolution;
+        light.soulPoolGlowStrength = soulPoolGlowStrength;
     }
 }

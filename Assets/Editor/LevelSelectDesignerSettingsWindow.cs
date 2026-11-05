@@ -223,6 +223,25 @@ public static class LevelSelectDesignerSettings
     // ── Gizmo visibility ──
     public static bool  ShowPerchRadius   { get => GetB("ShowPerchRadius", true);        set => SetB("ShowPerchRadius", value); }
 
+    // One tick per canvas element type — off leaves that type undrawn on the map.
+    public static bool  ShowSoulRoutes        { get => GetB("ShowSoulRoutes",        true); set => SetB("ShowSoulRoutes",        value); }
+    public static bool  ShowSpikes            { get => GetB("ShowSpikes",            true); set => SetB("ShowSpikes",            value); }
+    public static bool  ShowNomKabarTrees     { get => GetB("ShowNomKabarTrees",     true); set => SetB("ShowNomKabarTrees",     value); }
+    public static bool  ShowBlobStructures    { get => GetB("ShowBlobStructures",    true); set => SetB("ShowBlobStructures",    value); }
+    public static bool  ShowStructureSpheres  { get => GetB("ShowStructureSpheres",  true); set => SetB("ShowStructureSpheres",  value); }
+    public static bool  ShowStructures        { get => GetB("ShowStructures",        true); set => SetB("ShowStructures",        value); }
+    public static bool  ShowTowers            { get => GetB("ShowTowers",            true); set => SetB("ShowTowers",            value); }
+    public static bool  ShowPipes             { get => GetB("ShowPipes",             true); set => SetB("ShowPipes",             value); }
+    public static bool  ShowWalls             { get => GetB("ShowWalls",             true); set => SetB("ShowWalls",             value); }
+    public static bool  ShowOutposts          { get => GetB("ShowOutposts",          true); set => SetB("ShowOutposts",          value); }
+    public static bool  ShowWalkways          { get => GetB("ShowWalkways",          true); set => SetB("ShowWalkways",          value); }
+    public static bool  ShowRimWalls          { get => GetB("ShowRimWalls",          true); set => SetB("ShowRimWalls",          value); }
+    public static bool  ShowBridges           { get => GetB("ShowBridges",           true); set => SetB("ShowBridges",           value); }
+    public static bool  ShowArchways          { get => GetB("ShowArchways",          true); set => SetB("ShowArchways",          value); }
+    public static bool  ShowPortholes         { get => GetB("ShowPortholes",         true); set => SetB("ShowPortholes",         value); }
+    public static bool  ShowFogZones          { get => GetB("ShowFogZones",          true); set => SetB("ShowFogZones",          value); }
+    public static bool  ShowPerches           { get => GetB("ShowPerches",           true); set => SetB("ShowPerches",           value); }
+
     // ── Navigation ──
     public static bool  InvertPanX        { get => GetB("InvertPanX", false);            set => SetB("InvertPanX", value); }
     public static bool  InvertPanY        { get => GetB("InvertPanY", false);            set => SetB("InvertPanY", value); }
@@ -574,6 +593,42 @@ public class LevelSelectDesignerSettingsWindow : EditorWindow
     {
         Toggle("Perch Radius", "The washed disc round each perch — markers, spikes and structures.",
                LevelSelectDesignerSettings.ShowPerchRadius, v => LevelSelectDesignerSettings.ShowPerchRadius = v);
+
+        Header("Elements");
+        Toggle("Spikes",             "Spike rocks on the map.",
+               LevelSelectDesignerSettings.ShowSpikes,           v => LevelSelectDesignerSettings.ShowSpikes           = v);
+        Toggle("NomKabar Trees",     "NomKabar trees on the map.",
+               LevelSelectDesignerSettings.ShowNomKabarTrees,    v => LevelSelectDesignerSettings.ShowNomKabarTrees    = v);
+        Toggle("Blob Structures",    "Blob structures on the map.",
+               LevelSelectDesignerSettings.ShowBlobStructures,   v => LevelSelectDesignerSettings.ShowBlobStructures   = v);
+        Toggle("Structure Spheres",  "Structure spheres on the map.",
+               LevelSelectDesignerSettings.ShowStructureSpheres, v => LevelSelectDesignerSettings.ShowStructureSpheres = v);
+        Toggle("Structures",         "Freestanding structures on the map.",
+               LevelSelectDesignerSettings.ShowStructures,       v => LevelSelectDesignerSettings.ShowStructures       = v);
+        Toggle("Towers",             "Pool towers and arena centre towers on the map.",
+               LevelSelectDesignerSettings.ShowTowers,           v => LevelSelectDesignerSettings.ShowTowers           = v);
+        Toggle("Pipes",              "Pipes on the map.",
+               LevelSelectDesignerSettings.ShowPipes,            v => LevelSelectDesignerSettings.ShowPipes            = v);
+        Toggle("Walls",              "Spline walls on the map.",
+               LevelSelectDesignerSettings.ShowWalls,            v => LevelSelectDesignerSettings.ShowWalls            = v);
+        Toggle("Outposts",           "Installation outposts on the map.",
+               LevelSelectDesignerSettings.ShowOutposts,         v => LevelSelectDesignerSettings.ShowOutposts         = v);
+        Toggle("Walkways",           "River walkways on the map.",
+               LevelSelectDesignerSettings.ShowWalkways,         v => LevelSelectDesignerSettings.ShowWalkways         = v);
+        Toggle("Rim Walls",          "Rim walls on the map.",
+               LevelSelectDesignerSettings.ShowRimWalls,         v => LevelSelectDesignerSettings.ShowRimWalls         = v);
+        Toggle("Bridges",            "River bridges on the map.",
+               LevelSelectDesignerSettings.ShowBridges,          v => LevelSelectDesignerSettings.ShowBridges          = v);
+        Toggle("Archways",           "River archways on the map.",
+               LevelSelectDesignerSettings.ShowArchways,         v => LevelSelectDesignerSettings.ShowArchways         = v);
+        Toggle("Portholes",          "River portholes on the map.",
+               LevelSelectDesignerSettings.ShowPortholes,        v => LevelSelectDesignerSettings.ShowPortholes        = v);
+        Toggle("Soul Routes",        "Soul fish routes on the map.",
+               LevelSelectDesignerSettings.ShowSoulRoutes,       v => LevelSelectDesignerSettings.ShowSoulRoutes       = v);
+        Toggle("Fog Zones",          "Fog zones on the map.",
+               LevelSelectDesignerSettings.ShowFogZones,         v => LevelSelectDesignerSettings.ShowFogZones         = v);
+        Toggle("Perches",            "Standalone angel perch markers on the map.",
+               LevelSelectDesignerSettings.ShowPerches,          v => LevelSelectDesignerSettings.ShowPerches          = v);
     }
 
     static void DrawPipes()

@@ -32,6 +32,7 @@ public partial class LevelSelectDesignerWindow
             Undo.RecordObject(_data, "Soul Fish Area");
             pool.soulFishArea = on;
             MarkDirty();
+            RebuildPoolRimWall(pool);   // the gate across its doorways comes and goes with the tick
         }
         if (!pool.soulFishArea) return;
 
@@ -88,6 +89,20 @@ public partial class LevelSelectDesignerWindow
         if (souls.Count > 0)
             EditorGUILayout.LabelField("The water draws 32 fish at most, shared with the river and the tanks.",
                                        EditorStyles.miniLabel);
+
+        EditorGUI.BeginChangeCheck();
+        float drop = Mathf.Max(0f, EditorGUILayout.FloatField(new GUIContent("Gate Drop",
+            "How far below the water surface the gate across this pool's doorways goes, so nothing " +
+            "swims under it."), pool.gateDrop));
+        if (EditorGUI.EndChangeCheck())
+        {
+            Undo.RecordObject(_data, "Gate Drop");
+            pool.gateDrop = drop;
+            MarkDirty();
+            RebuildPoolRimWall(pool);
+        }
+
+        DrawPoolGateCamera(pool);
         EditorGUI.indentLevel--;
     }
 
@@ -124,6 +139,8 @@ public partial class LevelSelectDesignerWindow
             return;
         }
 
+        // Read the souls fresh, as a route's Auto-Assign does.
+        _allSouls = null;
         EnsureSoulCache();
         var free = new Queue<SoulData>();
         if (_allSouls != null)
@@ -132,6 +149,7 @@ public partial class LevelSelectDesignerWindow
 
         if (free.Count == 0)
         {
+            if (_allSouls != null) LogSoulClaims();
             EditorUtility.DisplayDialog("Auto-Assign Souls",
                 "No unallocated souls available. Free some with the Game Tester tool's soul cleanup.", "OK");
             return;

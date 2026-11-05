@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 8274097792387838864}
   - component: {fileID: 4449478253986680826}
   - component: {fileID: 2489950899038052500}
+  - component: {fileID: 7987961754410645223}
   m_Layer: 0
   m_Name: boatEYEFILL1.001
   m_TagString: Untagged
@@ -40,7 +41,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1576271538583434741}
-  m_Mesh: {fileID: 8218097324641424834, guid: 7345636d7f7565545b3229cf5417ce53, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 3cab621cc83c6c44793ab9ff7707d654, type: 2}
 --- !u!23 &2489950899038052500
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -63,10 +64,10 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 513
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: d4583609a96b5f548b8c16df805886c1, type: 2}
+  - {fileID: 2100000, guid: 3aa0c44df442be146b3b4e4ffac08739, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -90,6 +91,19 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7987961754410645223
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1576271538583434741}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aad108885dfc51749b50fb0f98ab914d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraSequenceLink
+  id: bb7e7a5130f041b4afb597b9c2355c3c
 --- !u!1 &2930755653396789597
 GameObject:
   m_ObjectHideFlags: 0
@@ -135,6 +149,8 @@ GameObject:
   - component: {fileID: 5948905900585385629}
   - component: {fileID: 5039176491590513229}
   - component: {fileID: 8764496665436206004}
+  - component: {fileID: 1669979805003438836}
+  - component: {fileID: 3819410564840667433}
   m_Layer: 0
   m_Name: LevelSelectBoat
   m_TagString: BoatPrefab
@@ -204,7 +220,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.5
+  m_Radius: 0.22
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &8764496665436206004
 MonoBehaviour:
@@ -219,6 +235,60 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelectBoatToShaders
   boatControl: {fileID: 0}
+--- !u!114 &1669979805003438836
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3274025100092174629}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23258c09ba5fc2246b425e5d3d9890b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoatWakeBandsController
+  waterMaterial: {fileID: 2100000, guid: 0774dc2c0e7fdb3419b6ba9a9f7ac002, type: 2}
+  boat: {fileID: 5225368971487640994}
+  boatMovement: {fileID: 0}
+  levelSelectBoat: {fileID: 0}
+  capOffset: 0.02
+  capWidth: -0.77
+  beam: -0.26
+  wakeWidth: 0.11
+  flare: 0.16
+  minLength: 0.27
+  maxLength: 0.54
+  noseFade: 0.79
+  tailFade: 0
+  strength: 0.32
+  count: 3
+  lineWidth: 0.592
+  softness: 0
+  distortStrength: 1
+  distortScale: 8
+  minPhaseSpeed: 0.05
+  maxPhaseSpeed: 0.2
+  turnStrength: 1.54
+  turnResponse: 1.59
+  turnClamp: 1.43
+  waveBandDistort: 3.87
+  waveBandReach: 0.55
+  waveBandBevel: 1
+  waveBandScale: 3.29
+--- !u!114 &3819410564840667433
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3274025100092174629}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: abc9e357e9a0a83448dbd6c072c2d841, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LevelSelectInteractor
+  boatControl: {fileID: 0}
+  interactKey: 101
 --- !u!1 &4332667731821666365
 GameObject:
   m_ObjectHideFlags: 0
@@ -262,6 +332,7 @@ GameObject:
   - component: {fileID: 3584588674822852717}
   - component: {fileID: 8913795259858056425}
   - component: {fileID: 663072349020666554}
+  - component: {fileID: 4630131712474080068}
   m_Layer: 0
   m_Name: BoatDesign2026
   m_TagString: Untagged
@@ -291,7 +362,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7192136584520557355}
-  m_Mesh: {fileID: 7425603737479824688, guid: 7345636d7f7565545b3229cf5417ce53, type: 3}
+  m_Mesh: {fileID: 4300000, guid: bace6f1c331cab34dbe266d83e544959, type: 2}
 --- !u!23 &663072349020666554
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -314,10 +385,10 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 513
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: ded85741b864d4d43981bf6ed34656e5, type: 2}
+  - {fileID: 2100000, guid: 0b9fe02e16d5058449f668508f01d05d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -341,6 +412,19 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4630131712474080068
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7192136584520557355}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aad108885dfc51749b50fb0f98ab914d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraSequenceLink
+  id: c1f5109c4ae049d283e77f1599c794ff
 --- !u!1 &7725140413258941310
 GameObject:
   m_ObjectHideFlags: 0

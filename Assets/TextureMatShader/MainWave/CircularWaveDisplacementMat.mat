@@ -128,7 +128,7 @@ Material:
     - _AlphaClip: 0
     - _AlphaToMask: 0
     - _ArenaFadeStart: 1
-    - _ArenaRadius1: 30.1
+    - _ArenaRadius1: 18.8
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BoatDarknessRadius: 6.55
@@ -147,7 +147,7 @@ Material:
     - _BoatRippleSpeed: 0.2
     - _BoatRipplesFrequency: 10
     - _BoatSonarPosition: 0
-    - _BoatSpeed01: 0.33271462
+    - _BoatSpeed01: 0.33374214
     - _BoatTrailWidth: 40
     - _BowAmplitude: -2.43
     - _BowFrontWaveClamp: 1
@@ -298,12 +298,12 @@ Material:
     m_Colors:
     - _ArenaMask: {r: 0, g: 0, b: 0, a: 0}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _BoatCenter: {r: -9.518725, g: 0, b: 0.40748563, a: 0}
-    - _BoatForward: {r: 0.37216598, g: 0.009622835, b: -0.9281169, a: 0}
-    - _BoatForwardLocal: {r: 0.37216598, g: -0.92811704, b: 0, a: 0}
-    - _BoatPosition: {r: -9.481509, g: -0.0109436605, b: 0.31467387, a: 0}
-    - _BoatRight: {r: -0.9276881, g: -0.02825215, b: -0.37228698, a: 0}
-    - _BoatSonarPosition: {r: -9.518173, g: 0, b: 0.40770707, a: 0}
+    - _BoatCenter: {r: -7.3457394, g: 0, b: 7.987613, a: 0}
+    - _BoatForward: {r: -0.52100295, g: -0.006509482, b: -0.8535306, a: 0}
+    - _BoatForwardLocal: {r: -0.52100295, g: -0.8535307, b: 0, a: 0}
+    - _BoatPosition: {r: -7.3978395, g: -0.015723517, b: 7.9022593, a: 0}
+    - _BoatRight: {r: -0.85351187, g: 0.014068018, b: 0.5208842, a: 0}
+    - _BoatSonarPosition: {r: -7.345231, g: 0.0000000015299751, b: 7.987302, a: 0}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _DeepColour: {r: 1, g: 0, b: 0, a: 1}
     - _DepthColour: {r: 1, g: 1, b: 1, a: 0}
@@ -319,16 +319,16 @@ Material:
     - _ShadowColour: {r: 0, g: 0, b: 0, a: 1}
     - _SonarRadiusDimensions: {r: 0, g: 0, b: 0, a: 0}
     - _Sonar_Effect_Color: {r: 0, g: 0, b: 0, a: 0}
-    - _SoulFishPosition1: {r: -15.095477, g: 0.3, b: 26.041058, a: 2}
-    - _SoulFishPosition10: {r: -10.426913, g: 1.28, b: 17.69703, a: 1}
-    - _SoulFishPosition2: {r: -13.504078, g: 0.3, b: 23.527779, a: 2}
-    - _SoulFishPosition3: {r: -12.022478, g: 0.3, b: 20.963476, a: 2}
-    - _SoulFishPosition4: {r: -10.426913, g: 0.3, b: 17.69703, a: 2}
-    - _SoulFishPosition5: {r: -11.676081, g: 0.3, b: 13.283676, a: 2}
-    - _SoulFishPosition6: {r: -12.653291, g: 0.3, b: 11.089941, a: 2}
-    - _SoulFishPosition7: {r: -12.79289, g: 0.3, b: 7.879116, a: 2}
-    - _SoulFishPosition8: {r: -11.715967, g: 0.3, b: 5.864873, a: 2}
-    - _SoulFishPosition9: {r: -10.346875, g: 0.3, b: 0.940625, a: 1}
+    - _SoulFishPosition1: {r: -9.428404, g: 0.3, b: 16.264845, a: 2}
+    - _SoulFishPosition10: {r: 99999, g: 99999, b: 99999, a: 0}
+    - _SoulFishPosition2: {r: -8.434441, g: 0.3, b: 14.69509, a: 2}
+    - _SoulFishPosition3: {r: -7.5090556, g: 0.3, b: 13.093466, a: 2}
+    - _SoulFishPosition4: {r: -6.5124903, g: 0.3, b: 11.053293, a: 1}
+    - _SoulFishPosition5: {r: -6.5124903, g: 1.28, b: 11.053293, a: 1}
+    - _SoulFishPosition6: {r: 99999, g: 99999, b: 99999, a: 0}
+    - _SoulFishPosition7: {r: 99999, g: 99999, b: 99999, a: 0}
+    - _SoulFishPosition8: {r: 99999, g: 99999, b: 99999, a: 0}
+    - _SoulFishPosition9: {r: 99999, g: 99999, b: 99999, a: 0}
     - _SoulFishWaveColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
     - _SurfaceColourTest1: {r: 0, g: 0.8023877, b: 1, a: 1}

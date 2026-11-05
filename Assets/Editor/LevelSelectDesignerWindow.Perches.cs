@@ -520,8 +520,7 @@ public partial class LevelSelectDesignerWindow
 
         foreach (var pool in _data.pools)
             if (pool != null && pool.hasTower &&
-                pool.towerKind != LevelSelectDesignerData.TowerKind.SoulJuiceTank &&   // no perch on a soul juice tank
-                pool.towerKind != LevelSelectDesignerData.TowerKind.SoulFishBowl &&    // or a soul fish bowl
+                pool.towerKind != LevelSelectDesignerData.TowerKind.SoulFishBowl &&    // no perch on a soul fish bowl
                 Starts(pool.towerPerch)) count++;
 
         foreach (var tree in _data.nomKabarTrees)

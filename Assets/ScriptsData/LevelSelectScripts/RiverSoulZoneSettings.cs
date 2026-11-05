@@ -32,6 +32,14 @@ public class RiverSoulZoneSettings
              "way from the centre line; near 1 is a hard edge.")]
     [Range(0f, 1f)] public float fadeStart = 0.6f;
 
+    [Tooltip("How far the outer path reaches past the band's edge on each side, in metres — a wider " +
+             "copy of the band round it, with the same look and soft edge. 0 = no outer path.")]
+    [Min(0f)] public float outerPathWidth = 1f;
+
+    [Tooltip("How strong the outer path is beside the band itself: 1 = as strong as the band, 0 = " +
+             "none. Where the two overlap the stronger shows.")]
+    [Range(0f, 1f)] public float outerPathStrength = 0.35f;
+
     [Tooltip("How far the drawn band's middle swings to either side of the route's line, in " +
              "metres — an even wavy line down the river. 0 = straight.")]
     [Min(0f)] public float meanderWidth = 0f;
@@ -61,19 +69,15 @@ public class RiverSoulZoneSettings
              "pressed. When it is gone the pool round the tower fills.")]
     [Min(0.001f)] public float drainSpeed = 0.05f;
 
-    [Tooltip("How far across the pool's water round the tower the zone fills: 0 = the island's " +
-             "edge, 1 = the pool's outer edge. Worked out from each pool's own size. Not affected " +
-             "by Width.")]
-    [Range(0f, 1f)] public float poolFillRadius = 1f;
-
     [Tooltip("World units per second the zone grows across the pool round the tower, out to its " +
-             "Pool Fill Radius. Then the souls set off along their routes.")]
+             "Pool Fill Radius (on its Soul Juice Tank preset). Then the souls set off along their routes.")]
     [Min(0.01f)] public float fillSpeed = 1f;
 
     [Header("Soul Path Glow")]
     [Tooltip("How brightly a soul route's band lights the walls, rims, banks, hills and fog " +
              "around it, once the band has drawn out past them. 0 leaves the glow out. Live — no " +
-             "need to bake again.")]
+             "need to bake again. Soul juice tank pools have their own Pool Glow Strength in the " +
+             "Lighting window.")]
     [Range(0f, 10f)] public float glowStrength = 1f;
 
     [Tooltip("How far the soul route's glow reaches from the band, in metres. Baked — press Bake " +
@@ -83,6 +87,15 @@ public class RiverSoulZoneSettings
     [Tooltip("How many metres the glow takes to come up behind the band's front as it draws out " +
              "along its route. 0 comes up at once. Live.")]
     [Min(0f)] public float glowRevealSoftness = 2f;
+
+    [Header("Fish Glow")]
+    [Tooltip("How far the soft white glow on the water reaches round each fish swimming on the " +
+             "river, in metres from the fish's middle. Fish in a tank's bowl have none. Live.")]
+    [Min(0f)] public float fishGlowRadius = 1f;
+
+    [Tooltip("How bright the glow on the water round each river fish is. 0 = no glow, 1 = white " +
+             "at the fish. Live.")]
+    [Range(0f, 1f)] public float fishGlowIntensity = 0.5f;
 
     // ─────────────────────────────────────────────────────────────
     // PUSHING
@@ -107,8 +120,9 @@ public class RiverSoulZoneSettings
     private static readonly int GrainStrengthId = Shader.PropertyToID("_TravelSoulZoneGrainStrength");
     private static readonly int ScrollSpeedId = Shader.PropertyToID("_TravelSoulZoneScrollSpeed");
     private static readonly int MeanderId     = Shader.PropertyToID("_TravelSoulZoneMeander");
+    private static readonly int OuterPathId   = Shader.PropertyToID("_TravelSoulZoneOuter");
     private static readonly int GlowStrengthId = Shader.PropertyToID("_SoulGlowStrength");
-    private static readonly int GlowSoftnessId = Shader.PropertyToID("_SoulGlowSoftness");
+    private static readonly int GlowSoftnessId = Shader.PropertyToID("_SoulGlowSoftness");    private static readonly int FishGlowId     = Shader.PropertyToID("_TravelSoulFishGlow");
 
     /// <summary>The numbers in force: the tuner's while it drives, this world's otherwise.</summary>
     public static RiverSoulZoneSettings Resolve(RiverSoulZoneSettings settings) => Live ?? settings ?? None;
@@ -131,8 +145,11 @@ public class RiverSoulZoneSettings
         Shader.SetGlobalFloat(ScrollSpeedId, scrollSpeed);
         Shader.SetGlobalVector(MeanderId, new Vector4(Mathf.Max(meanderWidth, 0f),
                                                       Mathf.Max(meanderLength, 0.1f), 0f, 0f));
+        Shader.SetGlobalVector(OuterPathId, new Vector4(Mathf.Max(outerPathWidth, 0f),
+                                                        Mathf.Clamp01(outerPathStrength), 0f, 0f));
         Shader.SetGlobalFloat(GlowStrengthId, glowStrength);
-        Shader.SetGlobalFloat(GlowSoftnessId, glowRevealSoftness);
+        Shader.SetGlobalFloat(GlowSoftnessId, glowRevealSoftness);        Shader.SetGlobalVector(FishGlowId, new Vector4(Mathf.Max(fishGlowRadius, 0f),
+                                                       Mathf.Clamp01(fishGlowIntensity), 0f, 0f));
     }
 
     /// <summary>Field-by-field copy, so the tuner can load a preset without holding on to it.</summary>
@@ -145,6 +162,8 @@ public class RiverSoulZoneSettings
         brightness  = other.brightness;
         baseColour  = other.baseColour;
         fadeStart   = other.fadeStart;
+        outerPathWidth    = other.outerPathWidth;
+        outerPathStrength = other.outerPathStrength;
         meanderWidth  = other.meanderWidth;
         meanderLength = other.meanderLength;
         cornerSmoothing = other.cornerSmoothing;
@@ -153,9 +172,10 @@ public class RiverSoulZoneSettings
         scrollSpeed = other.scrollSpeed;
         drainSpeed  = other.drainSpeed;
         fillSpeed   = other.fillSpeed;
-        poolFillRadius = other.poolFillRadius;
-        glowStrength       = other.glowStrength;
+        glowStrength      = other.glowStrength;
         glowReach          = other.glowReach;
         glowRevealSoftness = other.glowRevealSoftness;
+        fishGlowRadius    = other.fishGlowRadius;
+        fishGlowIntensity = other.fishGlowIntensity;
     }
 }

@@ -31,6 +31,17 @@ float _BoatGlowSize;
 float _BoatGlowStrength;
 float _BoatGlowOpacity;
 
+// How each outer glow meets the picture. 0 = Lift: maxed into the point mask above and lifted by
+// _BrightnessIntensity, as it always was. 1 Add, 2 Screen, 3 Overlay, 4 Soft Light: left out of the
+// mask and blended as a white layer onto the finished colour by GlowFXBlend instead.
+float _AngelGlowBlend;
+float _BoatGlowBlend;
+
+// Scales the picture's saturation under each outer glow, by how much glow covers it. 1 = unchanged,
+// 0 = grey, above 1 = richer. Applied by GlowFXBlend in every blend mode, Lift included.
+float _AngelGlowSaturation;
+float _BoatGlowSaturation;
+
 #define ANGEL_GLOW_TAPS 32
 
 // Blurs the silhouette and keeps only what spills OUTSIDE it, so the light spreads off the edges
@@ -88,12 +99,13 @@ void GlowFXMask_float(float2 UV, float2 ScreenSize, out float Mask)
 
     Mask *= _GlowOpacity;
 
-    // Rides the same brightness lift as the points; max for the same reason as above.
-    if (_AngelGlowOpacity > 0.0)
+    // In Lift mode it rides the same brightness lift as the points; max for the same reason as above.
+    // Any other mode is blended later by GlowFXBlend.
+    if (_AngelGlowOpacity > 0.0 && (int)_AngelGlowBlend == 0)
         Mask = max(Mask, GlowFX_OuterGlow(TEXTURE2D_ARGS(_AngelGlowMask, sampler_AngelGlowMask), UV, ScreenSize,
                                           _AngelGlowSize, _AngelGlowStrength, _AngelGlowOpacity));
 
-    if (_BoatGlowOpacity > 0.0)
+    if (_BoatGlowOpacity > 0.0 && (int)_BoatGlowBlend == 0)
         Mask = max(Mask, GlowFX_OuterGlow(TEXTURE2D_ARGS(_BoatGlowMask, sampler_BoatGlowMask), UV, ScreenSize,
                                           _BoatGlowSize, _BoatGlowStrength, _BoatGlowOpacity));
 }
@@ -103,6 +115,55 @@ void GlowFXMask_half(half2 UV, half2 ScreenSize, out half Mask)
     float fMask;
     GlowFXMask_float((float2)UV, (float2)ScreenSize, fMask);
     Mask = (half)fMask;
+}
+
+// A white layer at coverage g, blended onto c. The blend is worked on c clamped to 0-1 and never
+// allowed below c, so HDR highlights the glow passes over are never pulled down.
+float3 GlowFX_BlendWhite(float3 c, float g, int mode)
+{
+    float3 s = saturate(c);
+    if (mode == 1) return c + g;                     // Add
+    if (mode == 2) return c + g * (1.0 - s);         // Screen
+    float3 target = mode == 3
+                  ? lerp(2.0 * s, 1.0, step(0.5, s)) // Overlay: darks doubled, lights to white
+                  : s * (2.0 - s);                   // Soft Light: a gentle lift, strongest in the mids
+    return lerp(c, max(c, target), g);
+}
+
+// Saturation first, so the white layer goes on over the re-saturated picture. Lift's brightening
+// was already done in GlowFXMask, so for Lift only the saturation is left to do here.
+float3 GlowFX_ApplyOuterGlow(float3 c, float g, int mode, float saturation)
+{
+    float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
+    c = lerp(c, max(lum + (c - lum) * saturation, 0.0), g);
+    return mode != 0 ? GlowFX_BlendWhite(c, g, mode) : c;
+}
+
+// Runs after the brightness Lerp, on the finished colour. An outer glow in Lift mode at Saturation 1
+// was handled whole in GlowFXMask and passes straight through. In Lift mode with Saturation moved off
+// 1 the glow's blur runs a second time here, once for the mask and once for the saturation.
+void GlowFXBlend_float(float3 Colour, float2 UV, float2 ScreenSize, out float3 Out)
+{
+    Out = Colour;
+
+    int angelMode = (int)_AngelGlowBlend;
+    if (_AngelGlowOpacity > 0.0 && (angelMode != 0 || _AngelGlowSaturation != 1.0))
+        Out = GlowFX_ApplyOuterGlow(Out, GlowFX_OuterGlow(TEXTURE2D_ARGS(_AngelGlowMask, sampler_AngelGlowMask), UV,
+                                        ScreenSize, _AngelGlowSize, _AngelGlowStrength, _AngelGlowOpacity),
+                                    angelMode, _AngelGlowSaturation);
+
+    int boatMode = (int)_BoatGlowBlend;
+    if (_BoatGlowOpacity > 0.0 && (boatMode != 0 || _BoatGlowSaturation != 1.0))
+        Out = GlowFX_ApplyOuterGlow(Out, GlowFX_OuterGlow(TEXTURE2D_ARGS(_BoatGlowMask, sampler_BoatGlowMask), UV,
+                                        ScreenSize, _BoatGlowSize, _BoatGlowStrength, _BoatGlowOpacity),
+                                    boatMode, _BoatGlowSaturation);
+}
+
+void GlowFXBlend_half(half3 Colour, half2 UV, half2 ScreenSize, out half3 Out)
+{
+    float3 fOut;
+    GlowFXBlend_float((float3)Colour, (float2)UV, (float2)ScreenSize, fOut);
+    Out = (half3)fOut;
 }
 
 #endif

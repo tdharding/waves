@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbf23bcaee6d7964785e7e45c54f4d4d, type: 3}
+  m_Name: NewGatePuzzlePreset
+  m_EditorClassIdentifier: Assembly-CSharp::GatePuzzlePreset
+  slabThickness: 0.3
+  pathwayWidth: 0.07
+  grooveDepth: 9.15
+  centreSize: 0.07
+  armLength: 0.35
+  verticalLength: 0.39
+  nodeSize: 0.08
+  cupDepth: 9.15
+  sphereSize: 0.1
+  sphereSides: 9
+  sphereRows: 5
+  rodLength: 0.24
+  rodWidth: 0.05
+  returnTime: 0.45
+  solvedPause: 0.6
+  scrapeSound: {fileID: 8300000, guid: 94e877c960f2d8f42a5dcb5744408221, type: 3}
+  scrapeVolume: 1
+  fullVolumeSpeed: 2
+  volumeSmoothing: 0.08
+  cinematic: 1
+  cinematicHold: 1.5

@@ -133,6 +133,15 @@ public class LevelSelectRiverTuner : EditorWindow
 
     private void OnGUI()
     {
+        // An edit, Load or Save brings the "unsaved changes?" check forward, so closing straight
+        // after asks right. In a finally, so a button that ends in ExitGUI still counts.
+        EditorGUI.BeginChangeCheck();
+        try     { DrawTuner(); }
+        finally { if (EditorGUI.EndChangeCheck()) _saveReminder.Edited(); }
+    }
+
+    private void DrawTuner()
+    {
         if (_window == null) _window = new SerializedObject(this);
         _window.Update();
 
@@ -147,6 +156,8 @@ public class LevelSelectRiverTuner : EditorWindow
         // depth settings, beside the Depth Colour it is blended away from.
         EditorGUI.BeginChangeCheck();
         EditorGUILayout.PropertyField(_window.FindProperty("depth").FindPropertyRelative("waterColour"));
+        // Up here rather than among the lines, because it reaches past them to the Wave Bands too.
+        EditorGUILayout.PropertyField(_window.FindProperty("edgeRipples").FindPropertyRelative("overallSoftness"));
         if (EditorGUI.EndChangeCheck())
         {
             _window.ApplyModifiedProperties();
@@ -173,15 +184,7 @@ public class LevelSelectRiverTuner : EditorWindow
 
         EditorGUI.BeginChangeCheck();
 
-        var ripples = _window.FindProperty("edgeRipples");
-        var end     = ripples.GetEndProperty();
-        var field   = ripples.Copy();
-        field.NextVisible(true);
-        while (!SerializedProperty.EqualContents(field, end))
-        {
-            EditorGUILayout.PropertyField(field, true);
-            if (!field.NextVisible(false)) break;
-        }
+        DrawChildren(_window.FindProperty("edgeRipples"), "overallSoftness");
 
         if (EditorGUI.EndChangeCheck())
         {
@@ -366,11 +369,11 @@ public class LevelSelectRiverTuner : EditorWindow
         Repaint();
     }
 
-    private void SaveToPreset(string reminder = null)
+    private void SaveToPreset(string reminder = null, bool ask = true)
     {
         if (!TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)) return;
 
-        if (!EditorUtility.DisplayDialog(
+        if (ask && !EditorUtility.DisplayDialog(
                 "Save Level Select River Water Preset",
                 reminder +
                 $"Overwrite '{activePreset.name}' with the current tuner values?\n\n" +
@@ -394,11 +397,20 @@ public class LevelSelectRiverTuner : EditorWindow
         preset.depth.CopyFrom(depth);
     }
 
-    // Ten minutes of changes the preset hasn't got, and Save asks for itself.
-    private void RemindToSave() => _saveReminder.Tick(
-        () => TunerLoadedPreset.IsLoaded(activePreset, loadedPreset) &&
-              TunerSaveChanges.List(activePreset, WriteTo).Count > 0,
-        SaveToPreset);
+    // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
+    private void RemindToSave() => _saveReminder.Tick(this, activePreset,
+        () => TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)
+            ? TunerSaveChanges.List(activePreset, WriteTo)
+            : null,
+        (unsaved, message) => (hasUnsavedChanges, saveChangesMessage) = (unsaved, message),
+        reminder => SaveToPreset(reminder));
+
+    // Save on the "unsaved changes" prompt when closing — that prompt has listed them already.
+    public override void SaveChanges()
+    {
+        SaveToPreset(ask: false);
+        base.SaveChanges();
+    }
 
     private void SaveAsNewPreset()
     {

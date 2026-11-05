@@ -463,6 +463,15 @@ public class FogMapWindow : EditorWindow
         if (Section(ref _openDistribution, "Distribution"))
         {
             Field("blobCount", "Blob Count");
+
+            // A level select fog zone can set its own count while the boat is under its sheet, and
+            // then this one is not the number on the water.
+            int zoneCount = FogFieldManager.ZoneBlobCount;
+            if (zoneCount > 0)
+                EditorGUILayout.LabelField(" ",
+                    $"zone override: {zoneCount}  (set per zone in the Level Select Designer's Fog Zones)",
+                    EditorStyles.miniLabel);
+
             Field("spacing", "Spacing");
 
             // Spacing is world units now and measured between masses, so it can be read against blob
@@ -601,7 +610,9 @@ public class FogMapWindow : EditorWindow
                 "boat is under (the zone's sheet, in Zones mode), measured from that sheet's height right " +
                 "over the point, so it follows Landscape Influence. Outside it, it neither pushes fog nor " +
                 "cuts the mask. A freestanding structure's column is tested base to top: it counts when any " +
-                "part of its height is within the window. The boat always counts.", MessageType.None);
+                "part of its height is within the window. River run points ignore the window: they count " +
+                "only while the fog plane over them is below the run's rim top. The boat always counts.",
+                MessageType.None);
             if (Application.isPlaying)
                 EditorGUILayout.LabelField(" ",
                     $"in range {FogFieldManager.NearRepellerCount}  ·  pushing {FogFieldManager.PushingCount}" +

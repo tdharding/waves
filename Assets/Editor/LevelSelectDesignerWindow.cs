@@ -12,7 +12,7 @@ using UnityEngine.Splines;
 public partial class LevelSelectDesignerWindow : EditorWindow
 {
     // ── Modes ─────────────────────────────────────────────────────
-    private enum DesignerMode { Draw, Select, Junction, Obstacle, Landscape, SoulRoute, Pipe, Perch, Wall, Spike, FogZone, Structure, RiverSelect, PipeSelect, LandscapeMaps, NomKabarTree }
+    private enum DesignerMode { Draw, Select, Junction, Obstacle, Landscape, SoulRoute, Pipe, Perch, Wall, Spike, FogZone, Structure, RiverSelect, PipeSelect, LandscapeMaps, NomKabarTree, BlobStructure, StructureSphere }
 
     // ── Data ──────────────────────────────────────────────────────
     private LevelSelectDesignerData _sourceData; // The actual asset on disk
@@ -153,6 +153,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         SyncCameraInfluences();
         // Screen cameras: on or off with their toggles, gone with their screens.
         SyncScreenCameras();
+        // Gate cameras: the same, with their pools, and handed to their gates.
+        SyncGateCameras();
     }
 
     // Undo/redo marks dirty through here — the change log records those by their own name.
@@ -484,6 +486,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         Undo.undoRedoPerformed += OnUndoRedoPerformed;
         SpikeStudio.PresetSaved += OnSpikePresetSaved;
         LevelSelectPresetEditorWindow.PresetEdited += OnPresetEdited;
+        DoorwayPreset.ShapeChanged += OnDoorwayShapeChanged;
+        GatePuzzlePreset.ShapeChanged += OnGatePuzzleShapeChanged;
         EditorApplication.projectChanged += OnProjectChangedGridData;
         FogZoneSceneEnable();
         CameraInfluenceSceneEnable();
@@ -500,6 +504,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         Undo.undoRedoPerformed -= OnUndoRedoPerformed;
         SpikeStudio.PresetSaved -= OnSpikePresetSaved;
         LevelSelectPresetEditorWindow.PresetEdited -= OnPresetEdited;
+        DoorwayPreset.ShapeChanged -= OnDoorwayShapeChanged;
+        GatePuzzlePreset.ShapeChanged -= OnGatePuzzleShapeChanged;
         EditorApplication.projectChanged -= OnProjectChangedGridData;
         FogZoneSceneDisable();
         CameraInfluenceSceneDisable();
@@ -555,6 +561,14 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         bool wantMoves = _mode == DesignerMode.LandscapeMaps;
         if (wantsMouseMove != wantMoves) wantsMouseMove = wantMoves;
 
+        // [PressStallDebug] temporary: times each part of a pass, logged when the pass is slow.
+        var stallEvent = Event.current.type;
+        var stallRaw   = Event.current.rawType;
+        var stallKey   = Event.current.keyCode;
+        var stallWatch = System.Diagnostics.Stopwatch.StartNew();
+        long stallSync = 0, stallBars = 0, stallLeft = 0, stallCanvas = 0, stallRight = 0, stallDirty = 0, stallMark;
+        s_pressStallRebuilds = null;
+
         if (Event.current.type == EventType.Layout)
         {
             SyncPoolLeadIns();
@@ -565,26 +579,45 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             SyncWallSpotNodes();
             RunValidation();
         }
+        stallSync = stallWatch.ElapsedMilliseconds;
 
         DrawToolbar();
         DrawModeBar();
+        stallBars = stallWatch.ElapsedMilliseconds;
 
         EditorGUI.BeginChangeCheck();
         EditorGUILayout.BeginHorizontal(GUILayout.ExpandHeight(true));
         DrawLeftPanel();
+        stallLeft = stallWatch.ElapsedMilliseconds;
         DrawPanelHandle(ref _isResizingLeft,  ref _leftPanelWidth,  +1f);
         DrawCanvas();
+        stallCanvas = stallWatch.ElapsedMilliseconds;
         DrawPanelHandle(ref _isResizingRight, ref _rightPanelWidth, -1f);
         DrawRightPanel();
+        stallRight = stallWatch.ElapsedMilliseconds;
         EditorGUILayout.EndHorizontal();
 
-        if (EditorGUI.EndChangeCheck())
+        bool stallChanged = EditorGUI.EndChangeCheck();
+        if (stallChanged)
         {
             MarkDirty();
         }
+        stallDirty = stallWatch.ElapsedMilliseconds;
 
         RememberPlaytestCanvasRect();
+
+        stallMark = stallWatch.ElapsedMilliseconds;
+        if (stallMark >= 50)
+            Debug.Log($"[PressStallDebug] {stallEvent} (raw {stallRaw}, key {stallKey}) took {stallMark} ms — " +
+                      $"sync {stallSync}, bars {stallBars - stallSync}, left {stallLeft - stallBars}, " +
+                      $"canvas {stallCanvas - stallLeft}, right {stallRight - stallCanvas}, " +
+                      $"markDirty {stallDirty - stallRight} (changed {stallChanged}), mode {_mode}, " +
+                      $"hotControl {GUIUtility.hotControl}, keyboardControl {GUIUtility.keyboardControl}, " +
+                      $"editingText {EditorGUIUtility.editingTextField}, rebuilds [{s_pressStallRebuilds}]");
     }
+
+    // [PressStallDebug] temporary: what RebuildAfterEdit did during this pass.
+    internal static string s_pressStallRebuilds;
 
     // ── Panel resize handle ───────────────────────────────────────
     // sign: +1 = left handle (delta grows left panel), -1 = right handle (delta shrinks right panel)
@@ -733,6 +766,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         (DesignerMode.Wall,      "Walls",                   "Walls"),
         (DesignerMode.Spike,     "Spikes",                  "Spikes"),
         (DesignerMode.NomKabarTree, "NomKabar Trees",       "Trees"),
+        (DesignerMode.BlobStructure, "Blob Structures",     "Blobs"),
+        (DesignerMode.StructureSphere, "Structure Spheres", "Spheres"),
         (DesignerMode.Perch,     "Perches",                 "Perches"),
         (DesignerMode.Pipe,      "Pipes",                   "Pipes"),
     };
@@ -1224,6 +1259,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         DrawSelectedPerchProps();
         DrawSelectedSpikeProps();
         DrawSelectedNomKabarTreeProps();
+        DrawSelectedBlobStructureProps();
+        DrawSelectedStructureSphereProps();
         DrawSelectedStructureProps();
         DrawCanvasSettingsSection();
 
@@ -1241,6 +1278,12 @@ public partial class LevelSelectDesignerWindow : EditorWindow
 
         if (_mode == DesignerMode.NomKabarTree)
             DrawNomKabarTreePanel();
+
+        if (_mode == DesignerMode.BlobStructure)
+            DrawBlobStructurePanel();
+
+        if (_mode == DesignerMode.StructureSphere)
+            DrawStructureSpherePanel();
 
         if (_mode == DesignerMode.Structure)
             DrawStructurePanel();
@@ -1352,6 +1395,30 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             EditorGUILayout.Space(2);
             path.curveStrength     = EditorGUILayout.Slider("Curve Strength",      path.curveStrength,     0.1f, 3f);
             path.curveSubdivisions = EditorGUILayout.IntSlider("Curve Subdivisions", path.curveSubdivisions, 1,    20);
+
+            EditorGUI.BeginChangeCheck();
+            path.angularWidths = EditorGUILayout.Slider(
+                new GUIContent("Angular Widths",
+                    "How sharply the channel's width changes at this path's width overrides. 0 " +
+                    "eases it in and out of every node; 1 changes it in a straight line from node " +
+                    "to node, with a corner at each one."),
+                path.angularWidths, 0f, 1f);
+            if (EditorGUI.EndChangeCheck())
+            {
+                string riverName = path.riverName;
+                string pathId    = path.pathId;
+                RebuildAfterTowerEdit("RiverWidth:" + pathId, () =>
+                {
+                    RebuildRunMeshes(riverName);
+                    RebuildOutpostsOnPath(pathId);
+                });
+            }
+            path.angularHeights = EditorGUILayout.Slider(
+                new GUIContent("Angular Heights",
+                    "How sharply the run rises and falls at this path's nodes. 0 rounds every " +
+                    "change of slope; 1 runs straight slopes from node to node, with a corner at " +
+                    "each one. Seen from above the path keeps its curves. Shows on GENERATE."),
+                path.angularHeights, 0f, 1f);
 
             EditorGUILayout.LabelField($"Knots: {path.nodeIds.Count}", EditorStyles.miniLabel);
 
@@ -1468,14 +1535,15 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             ? (path.arenaIsAtEnd ? path.nodeIds[path.nodeIds.Count - 1] : path.nodeIds[0])
             : null;
 
-        // The selected node is drawn first, under "Selected:", then the rest in river order.
+        // The selected node is drawn first, open under "Selected:", then every node in river
+        // order — the selected one again in its own place, highlighted but closed.
         int selectedIndex = _selectedNodeId != null ? path.nodeIds.IndexOf(_selectedNodeId) : -1;
-        foreach (int i in SelectedFirst(path.nodeIds.Count, selectedIndex))
+        foreach (var (i, atTop) in SelectedFirst(path.nodeIds.Count, selectedIndex))
         {
             var node = _data.nodes.Find(n => n.id == path.nodeIds[i]);
             if (node == null) continue;
 
-            if (i == selectedIndex) EditorGUILayout.LabelField("Selected:", EditorStyles.miniBoldLabel);
+            if (atTop) EditorGUILayout.LabelField("Selected:", EditorStyles.miniBoldLabel);
 
             string typeLabel = node.type switch
             {
@@ -1485,9 +1553,10 @@ public partial class LevelSelectDesignerWindow : EditorWindow
                 _                                              => "●"
             };
 
-            bool isOpen = node.id == _selectedNodeId;
+            bool isSelected = node.id == _selectedNodeId;
+            bool isOpen     = atTop;
             var prevBg = GUI.backgroundColor;
-            if (isOpen) GUI.backgroundColor = new Color(0.3f, 0.7f, 1f);
+            if (isSelected) GUI.backgroundColor = new Color(0.3f, 0.7f, 1f);
 
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
             GUI.backgroundColor = prevBg;
@@ -1496,8 +1565,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             if (GUILayout.Button($"{(isOpen ? "▼" : "▶")} {typeLabel} {i}",
                                  EditorStyles.label, GUILayout.Width(50)))
             {
-                if (isOpen) ClearNodeSelection();
-                else        SelectNodeInList(node.id);
+                if (isSelected) ClearNodeSelection();
+                else            SelectNodeInList(node.id);
                 GUI.FocusControl(null);
                 Repaint();
             }
@@ -1518,6 +1587,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             {
                 Undo.RecordObject(_data, "Edit Node Y");
                 node.worldPosition = new Vector3(node.worldPosition.x, newY, node.worldPosition.z);
+                HoldNodeHeightEdit();
                 MarkDirty();
             }
             if (GUILayout.Button(new GUIContent("⟳", "Regenerate the scene so it shows the node heights as they are now."),
@@ -1545,7 +1615,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             }
 
             EditorGUILayout.EndVertical();
-            if (i == selectedIndex) EditorGUILayout.Space(6);
+            if (atTop) EditorGUILayout.Space(6);
         }
 
         // Adding a pool or an outpost adds nodes of its own, so both wait until the list has
@@ -1564,15 +1634,14 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     }
 
     /// <summary>
-    /// Indices 0..count-1 with `selected` (when it is one of them) moved to the front — a node
-    /// list draws its selected node at the top.
+    /// The rows of a node list: the selected node (when there is one) first, as the open copy at
+    /// the top, then every node 0..count-1 in order — the selected one again in its own place,
+    /// as a closed row. `atTop` is true only for that first copy.
     /// </summary>
-    private static IEnumerable<int> SelectedFirst(int count, int selected)
+    private static IEnumerable<(int i, bool atTop)> SelectedFirst(int count, int selected)
     {
-        bool hasSelected = selected >= 0 && selected < count;
-        if (hasSelected) yield return selected;
-        for (int i = 0; i < count; i++)
-            if (!hasSelected || i != selected) yield return i;
+        if (selected >= 0 && selected < count) yield return (selected, true);
+        for (int i = 0; i < count; i++) yield return (i, false);
     }
 
     /// <summary>
@@ -1675,7 +1744,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
 
     private void QueueLiveRegenerate()
     {
-        if (_liveRegenerateQueued) return;
+        if (_liveRegenerateQueued || HeldByGenerateLock(FullGenerateKind)) return;
         _liveRegenerateQueued = true;
         EditorApplication.delayCall += () =>
         {
@@ -1687,6 +1756,10 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             Repaint();
         };
     }
+
+    // An edited height goes on the Changes list as Node heights, lock or no lock — heights never
+    // rebuild live, so GENERATE turns amber until a Generate (or ⟳) shows them.
+    private void HoldNodeHeightEdit() => AddHeldChange(FullGenerateKind);
 
     /// <summary>
     /// Everything standing on one node, drawn inside its open row in the Nodes list: what can
@@ -2243,14 +2316,6 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         foreach (string riverName in riverNames)
             if (DrawRiverShapeOverride(riverName)) break;
 
-        EditorGUILayout.Space(2);
-        if (GUILayout.Button("Rebuild Runs"))
-        {
-            int n = RebuildRunMeshes();
-            AssetDatabase.SaveAssets();
-            _consoleStatusMsg = $"Rebuilt {n} river run(s).";
-            Debug.Log($"[LevelSelectDesigner] Rebuilt {n} river run(s) from the current Run Shapes.");
-        }
     }
 
     /// <summary>
@@ -3035,6 +3100,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     /// </summary>
     private void RebuildDoorsFromShapes()
     {
+        if (HeldByGenerateLock("RebuildDoorsFromShapes")) return;
         int n = RebuildArchwayMeshes();
         AssetDatabase.SaveAssets();
         _consoleStatusMsg = $"Saved, and rebuilt {n} door(s).";
@@ -4874,15 +4940,42 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             EditorGUILayout.LabelField("Fix console errors before generating.", s);
         }
 
+        // Amber: changes are waiting (held by Lock Generate, or node heights) — clicking opens the Changes list.
+        bool outOfDate = GenerateOutOfDate;
         var prevColor = GUI.backgroundColor;
+        EditorGUILayout.BeginHorizontal();
         GUI.enabled = canGenerate;
-        GUI.backgroundColor = canGenerate ? new Color(0.4f, 1f, 0.5f) : Color.gray;
-        if (GUILayout.Button("GENERATE", GUILayout.Height(30)))
+        GUI.backgroundColor = !canGenerate ? Color.gray
+                            : outOfDate    ? new Color(1f, 0.7f, 0.2f)
+                            :                new Color(0.4f, 1f, 0.5f);
+        if (GUILayout.Button(new GUIContent(outOfDate ? "GENERATE LIST ▾" : "GENERATE ALL",
+                outOfDate ? "Edits made while Generate was locked are waiting. Click to pick which to generate." : null),
+                GUILayout.Height(30)))
         {
-            PruneLooseNodes();
-            EditorApplication.delayCall += () => { if (_data != null) Generate(); };
+            if (outOfDate)
+                ShowGenerateChangesPopup(GUILayoutUtility.GetLastRect());
+            else
+            {
+                PruneLooseNodes();
+                EditorApplication.delayCall += () => { if (_data != null) Generate(); };
+            }
         }
         GUI.backgroundColor = prevColor;
+        GUI.enabled = true;
+        DrawGenerateLockButton();
+        EditorGUILayout.EndHorizontal();
+
+        // Rebuilds only the river runs, from the current Run Shapes — GENERATE ALL does this too.
+        GUI.enabled = canGenerate;
+        if (GUILayout.Button(new GUIContent("Rebuild Runs",
+                "Rebuild only the river runs from the current Run Shapes. GENERATE ALL rebuilds them too."),
+                GUILayout.Height(22)))
+        {
+            int n = RebuildRunMeshes();
+            AssetDatabase.SaveAssets();
+            _consoleStatusMsg = $"Rebuilt {n} river run(s).";
+            Debug.Log($"[LevelSelectDesigner] Rebuilt {n} river run(s) from the current Run Shapes.");
+        }
         GUI.enabled = true;
 
         bool canPlaytest = _data != null && !string.IsNullOrEmpty(_data.targetScenePath);
@@ -4969,22 +5062,24 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             // layers out (Level Select Settings > Landscape > Landscape Mode).
             bool landscape = InLandscapeMode;
             _structureFade = landscape ? LevelSelectDesignerSettings.LandscapeStructureOpacity : 1f;
+            // Settings > Gizmo Visibility > Elements: one tick per element type.
             DrawPaths();
             DrawPools();
-            DrawPoolTowers();
-            DrawArenaCentreTowers();
-            DrawWalkways();
-            DrawRimWalls();
-            DrawBridges();
-            DrawArchways();
-            DrawRiverPortholes();
-            DrawOutposts();
-            DrawPipes();
-            DrawWalls();
+            if (LevelSelectDesignerSettings.ShowTowers)    DrawPoolTowers();
+            if (LevelSelectDesignerSettings.ShowTowers)    DrawArenaCentreTowers();
+            if (LevelSelectDesignerSettings.ShowWalkways)  DrawWalkways();
+            if (LevelSelectDesignerSettings.ShowRimWalls)  DrawRimWalls();
+            if (LevelSelectDesignerSettings.ShowBridges)   DrawBridges();
+            if (LevelSelectDesignerSettings.ShowArchways)  DrawArchways();
+            if (LevelSelectDesignerSettings.ShowPortholes) DrawRiverPortholes();
+            if (LevelSelectDesignerSettings.ShowOutposts)  DrawOutposts();
+            if (LevelSelectDesignerSettings.ShowPipes)     DrawPipes();
+            if (LevelSelectDesignerSettings.ShowWalls)     DrawWalls();
             DrawRimNodes();
             _structureFade = 1f;
 
-            if (!landscape || LevelSelectDesignerSettings.LandscapeShowSoulPaths) DrawSoulRoutes();
+            if ((!landscape || LevelSelectDesignerSettings.LandscapeShowSoulPaths)
+                && LevelSelectDesignerSettings.ShowSoulRoutes)                    DrawSoulRoutes();
             if (!landscape || LevelSelectDesignerSettings.LandscapeShowArenas)    DrawArenaOrbitRings();
             DrawNodes();
             DrawObstacles();
@@ -4992,11 +5087,14 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             DrawBoatStart();
             DrawPlaytestBoat();
             DrawBoatExits();
-            if (!landscape || LevelSelectDesignerSettings.LandscapeShowSpikes)    DrawSpikes();
-            if (!landscape)                                                       DrawNomKabarTrees();
-            DrawStructures();
-            DrawFogZones();
-            DrawPerchMarkers();
+            if ((!landscape || LevelSelectDesignerSettings.LandscapeShowSpikes)
+                && LevelSelectDesignerSettings.ShowSpikes)                        DrawSpikes();
+            if (!landscape && LevelSelectDesignerSettings.ShowNomKabarTrees)      DrawNomKabarTrees();
+            if (!landscape && LevelSelectDesignerSettings.ShowBlobStructures)     DrawBlobStructures();
+            if (!landscape && LevelSelectDesignerSettings.ShowStructureSpheres)   DrawStructureSpheres();
+            if (LevelSelectDesignerSettings.ShowStructures)                       DrawStructures();
+            if (LevelSelectDesignerSettings.ShowFogZones)                         DrawFogZones();
+            if (LevelSelectDesignerSettings.ShowPerches)                          DrawPerchMarkers();
             DrawShotCameras();
             DrawInProgressPath();
             DrawHillPointsOnTop();
@@ -5015,7 +5113,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             string hint = _mode switch
             {
                 DesignerMode.Draw     => _isDrawing ? "Click to place knot — Enter/double-click to finish — Esc to cancel" : "Click to start drawing a path",
-                DesignerMode.Select   => "Click node or path to select — drag node to move — Delete to remove",
+                DesignerMode.Select   => "Click node or path to select — drag node to move — Alt+drag to slide it along its river — Delete to remove",
                 DesignerMode.RiverSelect => "Click a river to select it — Shift+click to add or remove rivers — drag to move the selected rivers together",
                 DesignerMode.PipeSelect  => "Click a pipe to select it — Shift+click to add or remove pipes — drag to move the selected pipes together",
                 DesignerMode.Junction => "Click a node to toggle JunctionSplit",
@@ -5027,6 +5125,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
                 DesignerMode.Perch     => "Click to drop an angel perch — click one to select — Delete to remove",
                 DesignerMode.Spike     => "Click to drop a spike — click one to select, drag to move — Delete to remove",
                 DesignerMode.NomKabarTree => "Click to drop a NomKabar tree — click one to select, drag to move — D to duplicate — Delete to remove",
+                DesignerMode.BlobStructure => "Click to drop a blob structure — click one to select, drag to move — D to duplicate — Delete to remove",
+                DesignerMode.StructureSphere => "Click to drop a structure sphere — click one to select, drag to move — D to duplicate — Delete to remove",
                 DesignerMode.Structure => "Click to drop a structure — click one to select, drag to move — D to duplicate — Delete to remove",
                 DesignerMode.FogZone   => "Click to drop a fog zone — drag a sheet to move the zone, drag its bounds to move only them — Delete to remove",
                 DesignerMode.Pipe      => _isDrawingPipe
@@ -5190,7 +5290,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             e.Use();
         }
 
-        if (!inCanvas && !_canvasFocused && !_isDraggingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree &&!_isDraggingStructure && !_isPanning && !_isPaintingLandscapeMap) return;
+        if (!inCanvas && !_canvasFocused && !_isDraggingNode && !_isSlidingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree && !_isDraggingBlobStructure && !_isDraggingStructureSphere &&!_isDraggingStructure && !_isPanning && !_isPaintingLandscapeMap) return;
 
         // Space + left-drag  OR  middle-mouse: pan
         bool startSpacePan  = _spaceHeld && e.type == EventType.MouseDown && e.button == 0 && inCanvas;
@@ -5240,7 +5340,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         // Don't dispatch to mode handlers while space-panning
         if (_spaceHeld || _isPanning) return;
 
-        if (!inCanvas && !_isDraggingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree &&!_isDraggingStructure && !_isDraggingFogZone && !_isDraggingRivers && !_isDraggingPipes && !_isPaintingLandscapeMap) return;
+        if (!inCanvas && !_isDraggingNode && !_isSlidingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree && !_isDraggingBlobStructure && !_isDraggingStructureSphere &&!_isDraggingStructure && !_isDraggingFogZone && !_isDraggingRivers && !_isDraggingPipes && !_isPaintingLandscapeMap) return;
 
         // Picking the boat's start node takes the click before anything else.
         if (HandleBoatStartPick(e)) return;
@@ -5265,6 +5365,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             case DesignerMode.Wall:      HandleWallMode(e);      break;
             case DesignerMode.Spike:     HandleSpikeMode(e);     break;
             case DesignerMode.NomKabarTree: HandleNomKabarTreeMode(e); break;
+            case DesignerMode.BlobStructure: HandleBlobStructureMode(e); break;
+            case DesignerMode.StructureSphere: HandleStructureSphereMode(e); break;
             case DesignerMode.FogZone:   HandleFogZoneMode(e);   break;
             case DesignerMode.Structure: HandleStructureMode(e); break;
         }
@@ -5469,6 +5571,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         if (HandlePerchDrag(e)) return;
         if (HandleSpikeDrag(e)) return;
         if (HandleNomKabarTreeDrag(e)) return;
+        if (HandleBlobStructureDrag(e)) return;
+        if (HandleStructureSphereDrag(e)) return;
         if (HandleStructureDrag(e)) return;
         if (HandleStructureKeys(e)) return;
 
@@ -5513,17 +5617,51 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             return;
         }
 
+        if (e.type == EventType.KeyDown &&
+            (e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.Backspace) &&
+            SelectedBlobStructure != null)
+        {
+            DeleteSelectedBlobStructure();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.D && SelectedBlobStructure != null)
+        {
+            DuplicateSelectedBlobStructure();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown &&
+            (e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.Backspace) &&
+            SelectedStructureSphere != null)
+        {
+            DeleteSelectedStructureSphere();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.D && SelectedStructureSphere != null)
+        {
+            DuplicateSelectedStructureSphere();
+            e.Use();
+            return;
+        }
+
         if (e.type == EventType.MouseDown && e.button == 0)
         {
             // Perch markers are drawn over everything else, so they are tried first, then the
-            // spikes and trees drawn just beneath them.
-            _selectedPerchId        = null;
-            _selectedSpikeId        = null;
-            _selectedNomKabarTreeId = null;
-            _selectedStructureId    = null;
-            _selectedShotCamera     = null;
+            // spikes, trees and blobs drawn just beneath them.
+            _selectedPerchId         = null;
+            _selectedSpikeId         = null;
+            _selectedNomKabarTreeId  = null;
+            _selectedBlobStructureId = null;
+            _selectedStructureSphereId = null;
+            _selectedStructureId     = null;
+            _selectedShotCamera      = null;
             if (TryPickStructure(e)) return;   // picks it alone — clears everything else itself
-            if (TryPickPerchMarker(e) || TryPickSpike(e) || TryPickNomKabarTree(e))
+            if (TryPickPerchMarker(e) || TryPickSpike(e) || TryPickNomKabarTree(e) || TryPickBlobStructure(e) || TryPickStructureSphere(e))
             {
                 _selectedNodeId      = null;
                 _selectedPathId      = null;
@@ -5561,7 +5699,10 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             {
                 _selectedNodeId     = nodeId;
                 _selectedObstacleId = null;
-                _isDraggingNode     = startDrag && !BeginNodeGroupDrag(e.mousePosition);
+                // Alt+drag slides the node along its river; Alt on a node that can't slide just picks it.
+                bool slide          = e.alt && !e.shift;
+                _isSlidingNode      = startDrag && slide && BeginNodeSlide(nodeId);
+                _isDraggingNode     = startDrag && !slide && !BeginNodeGroupDrag(e.mousePosition);
                 _draggingNodeId     = nodeId;
                 var node            = _data.nodes.Find(n => n.id == nodeId);
                 _dragOffset         = e.mousePosition - (Vector2)WorldToCanvas(node.worldPosition);
@@ -5583,7 +5724,9 @@ public partial class LevelSelectDesignerWindow : EditorWindow
                 SelectPipe(null, -1, -1);
                 SelectWall(wallId, wallNode);
                 _wallDragOffset = e.mousePosition - WorldToCanvas(WallNodeWorldFlat(SelectedWall.nodes[wallNode]));
+                BeginWallNodeSlide(e, SelectedWall, wallNode);   // Alt+drag slides it along the wall
                 _isDraggingWall = true;
+                _wallNodeMoved  = false;
                 e.Use();
                 return;
             }
@@ -5597,6 +5740,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
                 SelectPipe(pipeId, pipeNode, -1);
                 _pipeDragOffset = e.mousePosition - WorldToCanvas(PipeNodeWorldFlat(SelectedPipe.nodes[pipeNode]));
                 _isDraggingPipe = true;
+                _pipeNodeMoved  = false;
                 e.Use();
                 return;
             }
@@ -5651,7 +5795,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             if (wall != null && _selectedWallNode >= 0 && _selectedWallNode < wall.nodes.Count)
             {
                 Undo.RecordObject(_data, "Move Wall Node");
-                wall.nodes[_selectedWallNode].positionXZ = CanvasToWorld2D(e.mousePosition - _wallDragOffset);
+                wall.nodes[_selectedWallNode].positionXZ = WallNodeDragTo(e.mousePosition - _wallDragOffset);
+                _wallNodeMoved = true;
                 MarkDirty();
             }
             Repaint();
@@ -5661,7 +5806,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         if (e.type == EventType.MouseUp && _isDraggingWall)
         {
             _isDraggingWall = false;
-            RebuildWall(SelectedWall);
+            _wallSlideLine  = null;
+            if (_wallNodeMoved) RebuildWall(SelectedWall);
         }
 
         if (e.type == EventType.MouseDrag && _isDraggingPipe)
@@ -5671,6 +5817,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             {
                 Undo.RecordObject(_data, "Move Pipe Node");
                 pipe.nodes[_selectedPipeNode].positionXZ = CanvasToWorld2D(e.mousePosition - _pipeDragOffset);
+                _pipeNodeMoved = true;
                 MarkDirty();
             }
             Repaint();
@@ -5680,7 +5827,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         if (e.type == EventType.MouseUp && _isDraggingPipe)
         {
             _isDraggingPipe = false;
-            RebuildPipe(SelectedPipe);
+            if (_pipeNodeMoved) RebuildPipe(SelectedPipe);
         }
 
         if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Delete &&
@@ -5701,6 +5848,15 @@ public partial class LevelSelectDesignerWindow : EditorWindow
 
         if (e.type == EventType.MouseUp && _isDraggingNodeGroup)
             EndNodeGroupDrag();
+
+        if (e.type == EventType.MouseDrag && _isSlidingNode)
+        {
+            DragNodeSlide(e.mousePosition - _dragOffset);
+            e.Use();
+        }
+
+        if (e.type == EventType.MouseUp && _isSlidingNode)
+            EndNodeSlide();
 
         if (e.type == EventType.MouseDrag && _isDraggingNode)
         {
@@ -5814,6 +5970,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         _selectedPerchId        = null;
         _selectedSpikeId        = null;
         _selectedNomKabarTreeId = null;
+        _selectedBlobStructureId = null;
+        _selectedStructureSphereId = null;
         _selectedStructureId    = null;
         _selectedShotCamera     = null;
         _clampPicking           = false;
@@ -8277,6 +8435,9 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     {
         if (_data == null) { Debug.LogWarning("[LevelSelectDesigner] No data asset."); return; }
 
+        // GENERATE works as usual under Lock Generate: the rebuilds it calls go through.
+        using var lockBypass = new GenerateLockBypassScope(this);
+
         SyncPoolLeadIns();
         SyncArenaLeadIns();
         SyncJunctionLeadIns();
@@ -8533,6 +8694,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         RebuildPerchMarkers();
         RebuildSpikes();
         RebuildNomKabarTrees();
+        RebuildBlobStructures();
+        RebuildStructureSpheres();
         RebuildStructures();
         RebuildFogZones();
         GenerateOutposts(FindOrCreateParent(OutpostsParent));
@@ -8550,6 +8713,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         RebuildCinematicTriggers();
         SyncCameraInfluences(spawnMissing: true);
         SyncScreenCameras();
+        SyncGateCameras();
 
         WireAllSceneObjects();
 
@@ -8565,6 +8729,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         AssetDatabase.SaveAssets();   // the run and hub meshes written during this pass
 
         Undo.CollapseUndoOperations(undoGroup);
+        ClearHeldChanges();
         Debug.Log($"[LevelSelectDesigner] Generated {generatedRuns} run(s), " +
                   $"{_data.obstacles.Count} obstacle(s), {_data.arenas.Count} arena(s).");
     }
@@ -9130,7 +9295,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
 
         var built = RiverMeshBuilder.BuildRun(profile, centres, forwards, notches, step, capStart, capEnd,
                                               StoneShadingForBuild);
-        if (IsNaturalRun(path)) ApplyLandscapeNoise(built, segmentGO.transform.localToWorldMatrix);
+        if (IsNaturalRun(path)) ShadeAsNaturalRun(built, segmentGO.transform.localToWorldMatrix, true, centres);
 
         var mesh = SaveGeneratedMesh(runName, built);
         if (mesh == null) return;
@@ -9214,6 +9379,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     /// </summary>
     private int RebuildRunMeshes(string onlyRiverName = null)
     {
+        if (HeldByGenerateLock("RebuildRunMeshes", onlyRiverName ?? "")) return 0;
         if (_data == null) return 0;
 
         int rebuilt = 0;
@@ -9262,7 +9428,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
 
             var built = RiverMeshBuilder.BuildRun(profile, centres, forwards, notches, MeshEdge,
                                                   record.capStart, record.capEnd, StoneShadingForBuild);
-            if (IsNaturalRun(path)) ApplyLandscapeNoise(built, record.transform.localToWorldMatrix);
+            if (IsNaturalRun(path)) ShadeAsNaturalRun(built, record.transform.localToWorldMatrix, true, centres);
 
             var mesh = SaveGeneratedMesh(record.meshAssetName, built);
             if (mesh == null) continue;
@@ -9497,6 +9663,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             centres[At(k)] = record.transform.InverseTransformPoint(w);
         }
 
+        if (waterName != null)
         Debug.Log($"[LSD] Water '{waterName}' held level with the pool at its " +
                   $"{(fromEnd ? "end" : "start")}: it was {gap:+0.000;-0.000;0.000} off the pool's " +
                   $"water, now 0 over the last {hold:F2} m, eased back over {hold:F2} m.", record);
@@ -9508,7 +9675,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     /// </summary>
     private void RefreshWater(
         RiverRunMesh record, RiverProfile profile,
-        List<Vector3> centres, List<Vector3> forwards)
+        List<Vector3> centres, List<Vector3> forwards, bool refreshBranches = true)
     {
         if (record == null || string.IsNullOrEmpty(record.meshAssetName)) return;
 
@@ -9524,40 +9691,37 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         }
 
         // A branch's water is cut on the edge of the river it leaves's water, so the two butt.
-        RiverMeshBuilder.RiverJoin? join = null;
-        if (!string.IsNullOrEmpty(record.joinRiver) && record.joinAcross.sqrMagnitude > 0.5f)
+        var join = WaterJoinFor(record);
+
+        WaterSweepFor(record, profile, centres, forwards, join, waterName,
+                      out var waterCentres, out var waterForwards);
+
+        // Cut on the edge that river's water was really built to, not the straight line across
+        // the junction: that river bends, and the straight cut left a sliver of bed showing
+        // between the two waters (4-12 cm on World2's Branch_14 off the starting river).
+        if (join.HasValue)
         {
-            var joined = RunProfileForRiver(record.joinRiver);
-            join = new RiverMeshBuilder.RiverJoin
+            var main = JoinedRun(record);
+            var edge = main != null
+                     ? JoinWaterEdge(record, main, join.Value,
+                                     RiverMeshBuilder.WaterRibbonHalfWidth(profile, _data.waterLevel))
+                     : null;
+            if (edge != null)
             {
-                point  = record.joinPoint,
-                across = record.joinAcross,
-                shore  = RiverMeshBuilder.WaterHalfWidth(joined, _data.waterLevel),
-                ribbon = RiverMeshBuilder.WaterRibbonHalfWidth(joined, _data.waterLevel),
-            };
+                var j = join.Value;
+                j.edge = edge;
+                join   = j;
+                Debug.Log($"[LSD] Water '{waterName}' cut on '{main.meshAssetName}''s water edge " +
+                          $"({edge.Length} points).", record);
+            }
+            else
+            {
+                // On Generate the river it leaves may simply not be built yet; when it is, it
+                // re-cuts this water (RefreshBranchWaters).
+                Debug.Log($"[LSD] Water '{waterName}': no built run of '{record.joinRiver}' at its " +
+                          "junction yet — cut on the straight line for now.", record);
+            }
         }
-
-        float leadIn = record.waterLeadIn;
-        if (join.HasValue && forwards.Count > 0)
-            leadIn += JoinLeadReach(join.Value, forwards[0],
-                                    RiverMeshBuilder.WaterRibbonHalfWidth(profile, _data.waterLevel));
-
-        WaterSweep(leadIn, record.waterLeadOut,
-                   Mathf.Max(0.01f, _data.splineInstantiateSpacing),
-                   centres, forwards, out var waterCentres, out var waterForwards);
-
-        if (record.poolAtStart)
-            LevelWaterIntoPool(record, waterCentres, fromEnd: false, record.poolRimYStart,
-                               record.waterLeadIn, waterName);
-        if (record.poolAtEnd)
-            LevelWaterIntoPool(record, waterCentres, fromEnd: true, record.poolRimYEnd,
-                               record.waterLeadOut, waterName);
-
-        // Rings a whole Detail apart leave the slope turning a corner at each one, and the boat
-        // rides every corner. Fill them in along a smooth curve; the rings already there stay put.
-        RiverMeshBuilder.SmoothWaterSweep(waterCentres, waterForwards,
-                                          RiverMeshBuilder.WaterSmoothEdge,
-                                          out waterCentres, out waterForwards);
 
         var mesh = SaveGeneratedMesh(waterName,
             RiverMeshBuilder.BuildWater(profile, _data.waterLevel, waterCentres, waterForwards,
@@ -9594,6 +9758,154 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         EditorUtility.SetDirty(record);
 
         StampWaterColour(record);
+
+        // Branches cut their water on this river's, so theirs follows this one wherever it is
+        // built from — and on Generate a branch built before this river had nothing to cut on.
+        if (refreshBranches) RefreshBranchWaters(record);
+    }
+
+    /// <summary>
+    /// The river a branch leaves, as its water's cut sees it: that river's centreline and its
+    /// water's half widths, all taken as straight across the junction. Null for anything that
+    /// does not start at a junction.
+    /// </summary>
+    private RiverMeshBuilder.RiverJoin? WaterJoinFor(RiverRunMesh record)
+    {
+        if (string.IsNullOrEmpty(record.joinRiver) || record.joinAcross.sqrMagnitude <= 0.5f)
+            return null;
+
+        var joined = RunProfileForRiver(record.joinRiver);
+        return new RiverMeshBuilder.RiverJoin
+        {
+            point  = record.joinPoint,
+            across = record.joinAcross,
+            shore  = RiverMeshBuilder.WaterHalfWidth(joined, _data.waterLevel),
+            ribbon = RiverMeshBuilder.WaterRibbonHalfWidth(joined, _data.waterLevel),
+        };
+    }
+
+    /// <summary>
+    /// The centres a run's water is swept along: the run's own, with its leads carried on past
+    /// either end, held level into any pool, then smoothed for the boat to ride.
+    /// </summary>
+    private void WaterSweepFor(
+        RiverRunMesh record, RiverProfile profile,
+        List<Vector3> centres, List<Vector3> forwards, RiverMeshBuilder.RiverJoin? join,
+        string waterName, out List<Vector3> waterCentres, out List<Vector3> waterForwards)
+    {
+        float leadIn = record.waterLeadIn;
+        if (join.HasValue && forwards.Count > 0)
+            leadIn += JoinLeadReach(join.Value, forwards[0],
+                                    RiverMeshBuilder.WaterRibbonHalfWidth(profile, _data.waterLevel));
+
+        WaterSweep(leadIn, record.waterLeadOut,
+                   Mathf.Max(0.01f, _data.splineInstantiateSpacing),
+                   centres, forwards, out waterCentres, out waterForwards);
+
+        // A null name is a sweep only being measured, not built: it says nothing.
+        if (record.poolAtStart)
+            LevelWaterIntoPool(record, waterCentres, fromEnd: false, record.poolRimYStart,
+                               record.waterLeadIn, waterName);
+        if (record.poolAtEnd)
+            LevelWaterIntoPool(record, waterCentres, fromEnd: true, record.poolRimYEnd,
+                               record.waterLeadOut, waterName);
+
+        // Rings a whole Detail apart leave the slope turning a corner at each one, and the boat
+        // rides every corner. Fill them in along a smooth curve; the rings already there stay put.
+        RiverMeshBuilder.SmoothWaterSweep(waterCentres, waterForwards,
+                                          RiverMeshBuilder.WaterSmoothEdge,
+                                          out waterCentres, out waterForwards);
+    }
+
+    /// <summary>
+    /// The built run of the river a branch leaves: the one under that river's name whose path
+    /// runs through the node the branch starts at. Null when it is not built (yet).
+    /// </summary>
+    private RiverRunMesh JoinedRun(RiverRunMesh record)
+    {
+        if (record == null || string.IsNullOrEmpty(record.joinRiver)) return null;
+        if (record.pathNodes == null || record.pathNodes.Count == 0) return null;
+
+        string start = record.pathNodes[0].nodeId;
+        return FindObjectsOfType<RiverRunMesh>().FirstOrDefault(r =>
+            r != record && r.riverName == record.joinRiver && r.knots.Count >= 2
+            && r.pathNodes != null && r.pathNodes.Exists(n => n.nodeId == start));
+    }
+
+    /// <summary>
+    /// The edge of <paramref name="main"/>'s water on the branch's side, swept exactly as that
+    /// water is built, in the branch's own space — the stretch of it either side of the junction
+    /// the branch's water could reach. Null when that river's run cannot be sampled.
+    /// </summary>
+    private Vector3[] JoinWaterEdge(
+        RiverRunMesh record, RiverRunMesh main, RiverMeshBuilder.RiverJoin join, float branchHalf)
+    {
+        var profile = RunProfileFor(main);
+        if (!SampleRun(main.ToSpline(), MeshEdge, profile, ToNotches(main.mouths),
+                       out var centres, out var forwards)) return null;
+        FitRunToArena(centres, forwards, ArenaReachAt(main.arenaAtStart),
+                      ArenaReachAt(main.arenaAtEnd), MeshEdge);
+
+        WaterSweepFor(main, profile, centres, forwards, WaterJoinFor(main), null,
+                      out var waterCentres, out var waterForwards);
+        RiverMeshBuilder.WaterSides(profile, _data.waterLevel, waterCentres, waterForwards,
+                                    out var left, out var right, out _, out _, out _);
+        if (left.Length < 2) return null;
+
+        Vector3 ToBranch(Vector3 p) => record.transform.InverseTransformPoint(main.transform.TransformPoint(p));
+        float Flat(Vector3 a, Vector3 b) { Vector3 d = a - b; d.y = 0f; return d.magnitude; }
+
+        // The side facing the branch is the one passing nearest where the straight cut lies.
+        Vector3 aim = join.point + join.across * join.ribbon;
+        int     nearL = 0, nearR = 0;
+        float   bestL = float.MaxValue, bestR = float.MaxValue;
+        var     sideL = new Vector3[left.Length];
+        var     sideR = new Vector3[right.Length];
+        for (int i = 0; i < left.Length; i++)
+        {
+            sideL[i] = ToBranch(left[i]);
+            sideR[i] = ToBranch(right[i]);
+            float dl = Flat(sideL[i], aim), dr = Flat(sideR[i], aim);
+            if (dl < bestL) { bestL = dl; nearL = i; }
+            if (dr < bestR) { bestR = dr; nearR = i; }
+        }
+        var side = bestL <= bestR ? sideL : sideR;
+        int near = bestL <= bestR ? nearL : nearR;
+
+        // Only the stretch either side of the junction a leaning branch could reach, so the cut
+        // never finds that river's edge again somewhere else along it.
+        float reach = 3f * (join.ribbon + branchHalf) + 1f;
+        int   from  = near, to = near;
+        while (from > 0               && Flat(side[from - 1], join.point) <= reach) from--;
+        while (to   < side.Length - 1 && Flat(side[to + 1],   join.point) <= reach) to++;
+        if (to - from < 1) return null;
+
+        var edge = new Vector3[to - from + 1];
+        System.Array.Copy(side, from, edge, 0, edge.Length);
+        return edge;
+    }
+
+    /// <summary>
+    /// Rebuilds the water of every branch leaving <paramref name="main"/>, so each is cut on
+    /// that river's water as it now stands.
+    /// </summary>
+    private void RefreshBranchWaters(RiverRunMesh main)
+    {
+        if (main == null || main.mouths == null || main.mouths.Count == 0) return;
+
+        foreach (var r in FindObjectsOfType<RiverRunMesh>())
+        {
+            if (r == main || string.IsNullOrEmpty(r.joinRiver) || r.knots.Count < 2) continue;
+            if (string.IsNullOrEmpty(r.meshAssetName) || JoinedRun(r) != main) continue;
+
+            var profile = RunProfileFor(r);
+            if (!SampleRun(r.ToSpline(), MeshEdge, profile, ToNotches(r.mouths),
+                           out var centres, out var forwards)) continue;
+            FitRunToArena(centres, forwards, ArenaReachAt(r.arenaAtStart),
+                          ArenaReachAt(r.arenaAtEnd), MeshEdge);
+
+            RefreshWater(r, profile, centres, forwards, refreshBranches: false);
+        }
     }
 
     private const string RiverWaterSortingLayer = "Default";
@@ -10086,7 +10398,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             var built = RiverMeshBuilder.BuildPool(profile, shape.poolRadius, shape.islandRadius,
                                                   shape.floorDepth, ToPoolMouths(mouths, pool), MeshEdge);
             var poolPath = PoolPath(pool);
-            if (IsNaturalRun(poolPath)) ApplyLandscapeNoise(built, go.transform.localToWorldMatrix);
+            if (IsNaturalRun(poolPath)) ShadeAsNaturalRun(built, go.transform.localToWorldMatrix, true);
 
             var mesh = SaveGeneratedMesh(poolName, built);
             if (mesh == null) continue;
@@ -10127,6 +10439,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     /// </summary>
     private int RebuildPoolMeshes(string onlyRiverName = null)
     {
+        if (HeldByGenerateLock("RebuildPoolMeshes", onlyRiverName ?? "")) return 0;
         if (_data == null) return 0;
 
         int rebuilt = 0;
@@ -10148,7 +10461,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             var profile = RunProfileFor(path, record.riverName);
             var built   = RiverMeshBuilder.BuildPool(profile, record.poolRadius, record.islandRadius,
                                                     record.floorDepth, ToPoolMouths(record.mouths, pool), MeshEdge);
-            if (IsNaturalRun(path)) ApplyLandscapeNoise(built, record.transform.localToWorldMatrix);
+            if (IsNaturalRun(path)) ShadeAsNaturalRun(built, record.transform.localToWorldMatrix, true);
 
             var mesh = SaveGeneratedMesh(record.meshAssetName, built);
             if (mesh == null) continue;
@@ -10412,6 +10725,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     /// </summary>
     private int RebuildArenaWallMeshes(string onlyNodeId = null)
     {
+        if (HeldByGenerateLock("RebuildArenaWallMeshes", onlyNodeId ?? "")) return 0;
         if (_data == null) return 0;
 
         int rebuilt = 0;
@@ -10717,6 +11031,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     /// </summary>
     private int RebuildArchwayMeshes(string onlyNodeId = null)
     {
+        if (HeldByGenerateLock("RebuildArchwayMeshes", onlyNodeId ?? "")) return 0;
         if (_data == null) return 0;
         FollowFirstDoorPreset();
 
@@ -11528,6 +11843,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
 
         var spline = SplineFromPositions(space, positions, path.curveStrength);
         if (spline.Count < 2) return spline;
+        StraightenHeights(spline, path.angularHeights);
 
         // ── 1. Trim leading end (Junctions) ───────────────────────
         // Cut back the collar, so the whole of this branch's last ring stands clear of the
@@ -11563,9 +11879,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             }
 
             var trimPos = new List<float3> { startP };
-            for (int i = 0; i <= steps; i++)
+            foreach (float t in ResampleTs(spline, steps, path.angularHeights))
             {
-                float t = (float)i / steps;
                 if (t <= T_start) continue;
 
                 float3 p = spline.EvaluatePosition(t);
@@ -11577,7 +11892,10 @@ public partial class LevelSelectDesignerWindow : EditorWindow
                 trimPos.Add(endP);
 
             if (trimPos.Count >= 2)
+            {
                 spline = SplineSplitUtility.BuildSplineFromPositions(trimPos, TangentMode.AutoSmooth);
+                StraightenHeights(spline, path.angularHeights);
+            }
         }
 
         // ── 1b. Trim either end against a pool ────────────────────
@@ -11698,6 +12016,67 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     }
 
     /// <summary>
+    /// Angular Heights: the rise and fall between each pair of knots taken <paramref name="amount"/>
+    /// of the way toward a straight slope, so at 1 the run kinks at each knot instead of rounding
+    /// over it. Only the up-and-down of each tangent changes — seen from above the curve is the
+    /// one it was.
+    ///
+    /// Every knot goes <see cref="TangentMode.Broken"/> first (writing an AutoSmooth knot
+    /// re-derives its tangents), and the tangents are worked in the spline's space and turned
+    /// back into each knot's own frame, which is where a knot keeps them.
+    /// </summary>
+    private static void StraightenHeights(Spline spline, float amount)
+    {
+        amount = Mathf.Clamp01(amount);
+        if (amount <= 0f || spline == null || spline.Count < 2) return;
+
+        int n = spline.Count;
+        for (int i = 0; i < n; i++) spline.SetTangentMode(i, TangentMode.Broken);
+
+        var knots = new BezierKnot[n];
+        for (int i = 0; i < n; i++) knots[i] = spline[i];
+
+        for (int i = 0; i < n; i++)
+        {
+            var        knot = knots[i];
+            quaternion turn = knot.Rotation;
+            float3     tOut = math.rotate(turn, knot.TangentOut);
+            float3     tIn  = math.rotate(turn, knot.TangentIn);
+
+            // A straight slope puts each control point a third of the way up the rise.
+            if (i < n - 1)
+                tOut.y = Mathf.Lerp(tOut.y, (knots[i + 1].Position.y - knot.Position.y) / 3f, amount);
+            if (i > 0)
+                tIn.y  = Mathf.Lerp(tIn.y,  (knots[i - 1].Position.y - knot.Position.y) / 3f, amount);
+
+            quaternion back = math.inverse(turn);
+            knot.TangentOut = math.rotate(back, tOut);
+            knot.TangentIn  = math.rotate(back, tIn);
+            spline.SetKnot(i, knot);
+        }
+    }
+
+    /// <summary>
+    /// Where along a spline to sample it when it is rebuilt from its own points: evenly, and with
+    /// Angular Heights on, at each knot too — so the corner a straight slope makes there is
+    /// sampled exactly rather than cut off by the samples either side.
+    /// </summary>
+    private static List<float> ResampleTs(Spline spline, int steps, float angularHeights)
+    {
+        var ts = new List<float>(steps + 1 + spline.Count);
+        for (int i = 0; i <= steps; i++) ts.Add((float)i / steps);
+        if (angularHeights <= 0f) return ts;
+
+        for (int k = 1; k < spline.Count - 1; k++)
+        {
+            float t = spline.ConvertIndexUnit(k, PathIndexUnit.Knot, PathIndexUnit.Normalized);
+            if (ts.All(s => Mathf.Abs(s - t) > 1e-4f)) ts.Add(t);
+        }
+        ts.Sort();
+        return ts;
+    }
+
+    /// <summary>
     /// Cuts one end of a river off at the pool it meets — exactly where its curve crosses the
     /// pool's outer wall. Returns whether it cut anything; where the run ended up is read back
     /// afterwards by <see cref="RecordPoolArrival"/>, once both ends have been cut.
@@ -11735,9 +12114,8 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         if (!fromEnd) Place(spline.EvaluatePosition(tCut));
         else          Place(spline.EvaluatePosition(0f));
 
-        for (int i = 0; i <= steps; i++)
+        foreach (float t in ResampleTs(spline, steps, path.angularHeights))
         {
-            float t = (float)i / steps;
             if (fromEnd ? (t > 0f && t < tCut) : (t > tCut && t < 1f))
                 Place(spline.EvaluatePosition(t));
         }
@@ -11754,6 +12132,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
         if (positions.Count < 2) return false;
 
         spline = SplineSplitUtility.BuildSplineFromPositions(positions, TangentMode.AutoSmooth);
+        StraightenHeights(spline, path.angularHeights);
 
         // This end now runs into the pool, so the run is left open there.
         (fromEnd ? _poolOpenEnd : _poolOpenStart).Add(path.pathId);
@@ -12435,6 +12814,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     /// </summary>
     private void ApplyLandscapeHeight()
     {
+        if (HeldByGenerateLock("ApplyLandscapeHeight")) return;
         if (_data == null) return;
 
         var parent = GameObject.Find("LANDSCAPETILES");
@@ -12459,6 +12839,7 @@ public partial class LevelSelectDesignerWindow : EditorWindow
     /// </summary>
     private void ApplyLandscapeSubdivisions()
     {
+        if (HeldByGenerateLock("ApplyLandscapeSubdivisions")) return;
         if (_data == null) return;
 
         var parent = GameObject.Find("LANDSCAPETILES");
@@ -12517,9 +12898,11 @@ public partial class LevelSelectDesignerWindow : EditorWindow
             shape.noise      = hp.noise;
         }
 
-        // Spikes, trees and structures stand on the hills, so they move with them.
+        // Spikes, trees, blobs and structures stand on the hills, so they move with them.
         PlaceAllSpikes();
         PlaceAllNomKabarTrees();
+        PlaceAllBlobStructures();
+        PlaceAllStructureSpheres();
         PlaceAllStructures();
     }
 

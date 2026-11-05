@@ -1,0 +1,433 @@
+using System.Collections.Generic;
+using System.Linq;
+using Unity.Mathematics;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Splines;
+
+#if UNITY_EDITOR
+
+/// <summary>
+/// What the Lighting window's Lit Areas reach into the designer for: given the thing standing
+/// between the light and a Lit Area, and the points the light's lines cross it at, the opening
+/// that would let them through — a river porthole for a run, a Destruction hole for a wall — at
+/// the nearest node that can hold one, sized to take every crossing. Applying it is the same edit
+/// as ticking it in that node's panel, so it is undone, saved and rebuilt the same way.
+/// </summary>
+public partial class LevelSelectDesignerWindow
+{
+    /// <summary>An opening suggested for a Lit Area: what the button says, and what it does.</summary>
+    internal class LitAreaFix
+    {
+        public string     button;   // null when nothing can be opened here
+        public string     note;
+        // Makes the opening and hands back the record of it, with what the node had before.
+        public System.Func<LevelSelectLight.LitAreaChange> apply;
+        public LitAreaFix alternative;   // a second choice, offered beside it
+    }
+
+    // A little more than the crossings need, so the lines don't graze the opening's edge.
+    private const float LitAreaRoom = 1.1f;
+
+    internal LitAreaFix PlanLitAreaFix(LevelSelectLitAreas.Blocker blocker)
+    {
+        if (_data == null) return new LitAreaFix { note = "The designer has no world loaded." };
+        switch (blocker.kind)
+        {
+            case LevelSelectLitAreas.PieceKind.Wall: return PlanWallHole(blocker);
+            case LevelSelectLitAreas.PieceKind.Run:  return PlanRunPorthole(blocker);
+            default: return new LitAreaFix { note = "Nothing can be opened in this one." };
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // RIVER RUN → PORTHOLE
+    // ─────────────────────────────────────────────
+
+    private LitAreaFix PlanRunPorthole(LevelSelectLitAreas.Blocker blocker)
+    {
+        var run  = blocker.run;
+        string pathId = run.pathId?.Split('#')[0];
+        var path = _data.paths.Find(p => p.pathId == pathId);
+        if (path == null || run.pathNodes == null || run.pathNodes.Count < 2)
+            return new LitAreaFix { note = "This run's river isn't in the designer's world." };
+        if (RunWallsOff(path))
+            return new LitAreaFix { note = "This river's Run Type has its outer walls off — no portholes." };
+
+        // The run's centreline, in its own space, with how far along it each point is.
+        var line = RunCentreline(run, out var arc);
+        var local = blocker.crossings.Select(p => run.transform.InverseTransformPoint(p)).ToList();
+        var along = local.Select(p => ArcNear(line, arc, p)).ToList();
+        float sMid = (along.Min() + along.Max()) * 0.5f;
+
+        // The nearest node of the run that can hold a porthole.
+        string nodeId = null;
+        float  sNode  = 0f, bestGap = float.MaxValue;
+        foreach (var pn in run.pathNodes)
+        {
+            if (!CanHoldRiverPorthole(pn.nodeId, out _)) continue;
+            float s = ArcNear(line, arc, pn.position);
+            if (Mathf.Abs(s - sMid) < bestGap) { bestGap = Mathf.Abs(s - sMid); nodeId = pn.nodeId; sNode = s; }
+        }
+        if (nodeId == null)
+            return new LitAreaFix { note = "No node of this run can hold a porthole." };
+
+        var profile = ProfileAtNode(_data.ProfileFor(path.riverName), nodeId);
+        var hole    = _data.RiverPortholeAt(nodeId);
+        bool widen  = hole != null && hole.enabled;
+
+        // Measured on the run's cross line where the hole's middle is: along the river, and up.
+        float sHole = widen ? sNode + hole.offsetAlong : sMid;
+        StationOn(line, arc, sHole, out Vector3 c, out Vector3 f);
+        float underside = c.y - profile.depth;
+        float floor     = c.y - profile.riverDepth;
+
+        if (local.Any(p => p.y > floor))
+            return new LitAreaFix { note = "The light crosses this run above its channel floor — a porthole only " +
+                                           "bores under the channel." };
+
+        var flat = local.Select(p => new Vector2(Vector3.Dot(p - c, f), p.y)).ToList();
+        float radius, height, offset;
+        if (widen)
+        {
+            RiverMeshBuilder.PortholeFit(profile, hole.radius, hole.height, out float r0, out float h0);
+            var centre = new Vector2(0f, underside + h0);
+            radius = Mathf.Max(hole.radius, flat.Max(p => Vector2.Distance(p, centre)) * LitAreaRoom);
+            height = hole.height;
+            offset = hole.offsetAlong;
+        }
+        else
+        {
+            var lo = new Vector2(flat.Min(p => p.x), flat.Min(p => p.y));
+            var hi = new Vector2(flat.Max(p => p.x), flat.Max(p => p.y));
+            var centre = (lo + hi) * 0.5f;
+            radius = flat.Max(p => Vector2.Distance(p, centre)) * LitAreaRoom;
+            height = centre.y - underside;
+            offset = sMid - sNode + centre.x;
+        }
+
+        int    index = path.nodeIds.IndexOf(nodeId);
+        string where = $"node {index} of {path.riverName}";
+        string note;
+        if (!RiverMeshBuilder.PortholeFit(profile, radius, height, out float fitR, out float fitH))
+            return new LitAreaFix { note = $"No room for a porthole under the channel at {where}." };
+        note = fitR < radius - 1e-5f || Mathf.Abs(fitH - height) > 1e-5f
+            ? $"At {where}: radius {radius:0.###} is needed, only {fitR:0.###} fits under the channel — " +
+              "some of the light may stay blocked."
+            : $"At {where}: radius {radius:0.###}, height {height:0.###}, offset along {offset:0.###}.";
+
+        string riverName = path.riverName;
+        return new LitAreaFix
+        {
+            button = widen ? "Widen Porthole" : "Add Porthole",
+            note   = note,
+            apply  = () =>
+            {
+                string button = widen ? "Widen Porthole" : "Add Porthole";
+                Undo.RecordObject(_data, button);
+                _data.riverPortholes ??= new List<LevelSelectDesignerData.DesignerRiverPorthole>();
+                var entry = _data.RiverPortholeAt(nodeId);
+                var change = new LevelSelectLight.LitAreaChange
+                {
+                    what        = $"{button} — {where}",
+                    porthole    = true,
+                    nodeId      = nodeId,
+                    hadPorthole = entry != null,
+                    before      = PortholeOpening(entry),
+                };
+                if (entry == null)
+                {
+                    entry = new LevelSelectDesignerData.DesignerRiverPorthole { nodeId = nodeId };
+                    _data.riverPortholes.Add(entry);
+                }
+                entry.enabled     = true;
+                entry.radius      = radius;
+                entry.height      = height;
+                entry.offsetAlong = offset;
+                change.made = PortholeOpening(entry);
+
+                MarkDirty();
+                RebuildAfterTowerEdit("Porthole:" + path.pathId, () => RebuildRunMeshes(riverName));
+                Repaint();
+                return change;
+            },
+        };
+    }
+
+    // The run's swept curve sampled finely, in the run's own space, and how far along each sample is.
+    private static List<Vector3> RunCentreline(RiverRunMesh run, out List<float> arc)
+    {
+        var spline = run.ToSpline();
+        const int steps = 400;
+        var line = new List<Vector3>(steps + 1);
+        arc = new List<float>(steps + 1);
+        for (int i = 0; i <= steps; i++)
+        {
+            float3 p = spline.EvaluatePosition(i / (float)steps);
+            var v = new Vector3(p.x, p.y, p.z);
+            arc.Add(i == 0 ? 0f : arc[i - 1] + Vector3.Distance(line[i - 1], v));
+            line.Add(v);
+        }
+        return line;
+    }
+
+    // How far along a line the point nearest p is, seen from above.
+    private static float ArcNear(IList<Vector3> line, IList<float> arc, Vector3 p)
+    {
+        float best = float.MaxValue, at = 0f;
+        for (int i = 0; i + 1 < line.Count; i++)
+        {
+            Vector2 a = new Vector2(line[i].x, line[i].z), b = new Vector2(line[i + 1].x, line[i + 1].z);
+            Vector2 q = new Vector2(p.x, p.z), ab = b - a;
+            float t = ab.sqrMagnitude > 1e-12f ? Mathf.Clamp01(Vector2.Dot(q - a, ab) / ab.sqrMagnitude) : 0f;
+            float d = (a + ab * t - q).sqrMagnitude;
+            if (d < best) { best = d; at = Mathf.Lerp(arc[i], arc[i + 1], t); }
+        }
+        return at;
+    }
+
+    // The point a distance along a line, and the flat way along it there.
+    private static void StationOn(IList<Vector3> line, IList<float> arc, float s, out Vector3 at, out Vector3 forward)
+    {
+        int i = 0;
+        while (i + 2 < line.Count && arc[i + 1] < s) i++;
+        float span = arc[i + 1] - arc[i];
+        float t = span > 1e-9f ? Mathf.Clamp01((s - arc[i]) / span) : 0f;
+        at = Vector3.Lerp(line[i], line[i + 1], t);
+        forward = line[i + 1] - line[i];
+        forward.y = 0f;
+        forward = forward.sqrMagnitude > 1e-12f ? forward.normalized : Vector3.forward;
+    }
+
+    // ─────────────────────────────────────────────
+    // WALL → DESTRUCTION
+    // ─────────────────────────────────────────────
+
+    private LitAreaFix PlanWallHole(LevelSelectLitAreas.Blocker blocker)
+    {
+        var wall = FindWall(blocker.wall.wallId);
+        if (wall == null || wall.nodes.Count < 2)
+            return new LitAreaFix { note = "This wall isn't in the designer's world." };
+
+        var nodes  = WallNodes(wall);
+        var pieces = WallMesh.CentreLines(nodes, wall.closed);
+        if (pieces.Count == 0) return new LitAreaFix { note = "This wall has no length." };
+
+        // In the wall's own frame: x and z on the map, y up from the rim top.
+        var local = blocker.crossings.Select(p => p - WallFrameOrigin).ToList();
+
+        // The piece of the wall the crossings are on — the one nearest the first of them.
+        List<Vector3> line = null;
+        List<float>   arc  = null;
+        float nearest = float.MaxValue;
+        foreach (var (points, loop) in pieces)
+        {
+            var pts = new List<Vector3>(points);
+            if (loop) pts.Add(points[0]);
+            var a = ArcOf(pts);
+            float s = ArcNear(pts, a, local[0]);
+            StationOn(pts, a, s, out Vector3 at, out _);
+            float d = new Vector2(at.x - local[0].x, at.z - local[0].z).sqrMagnitude;
+            if (d < nearest) { nearest = d; line = pts; arc = a; }
+        }
+
+        var along = local.Select(p => ArcNear(line, arc, p)).ToList();
+        float sMid = (along.Min() + along.Max()) * 0.5f;
+
+        // The nearest node on that piece that can take a hole — a column, a tower or a porthole
+        // can't — and the nearest of those without one yet.
+        int   node = -1, free = -1;
+        float sNode = 0f, sFree = 0f, bestGap = float.MaxValue, freeGap = float.MaxValue;
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            var n = wall.nodes[i];
+            if (n.hasColumn || n.hasTower || n.hasPorthole) continue;
+            int k = line.FindIndex(p => Mathf.Abs(p.x - nodes[i].top.x) < 1e-5f && Mathf.Abs(p.z - nodes[i].top.z) < 1e-5f);
+            if (k < 0) continue;
+            float gap = Mathf.Abs(arc[k] - sMid);
+            if (gap < bestGap) { bestGap = gap; node = i; sNode = arc[k]; }
+            if (!n.destruction && gap < freeGap) { freeGap = gap; free = i; sFree = arc[k]; }
+        }
+        if (node < 0)
+            return new LitAreaFix { note = "No node near here can take a hole — each has a column, a tower or a porthole." };
+
+        // How far each crossing is along the wall and down from its very top there.
+        float lip = wall.LipHeight;
+        var spots = new List<Vector2>();
+        for (int i = 0; i < local.Count; i++)
+        {
+            StationOn(line, arc, along[i], out Vector3 top, out _);
+            spots.Add(new Vector2(along[i], Mathf.Max(0f, top.y + lip - local[i].y)));
+        }
+
+        // The nearest node has no hole yet: one sized to the crossings.
+        if (!wall.nodes[node].destruction)
+            return NewWallHole(wall, node, sNode, spots, "Add Destruction");
+
+        // It has one: grow it there, keeping its shape, until every crossing is inside it — or,
+        // as well, a new hole of its own at the nearest node without one.
+        var wn = wall.nodes[node];
+        float middle = sNode + wn.holeOffset;
+        float halfW  = Mathf.Max(1e-4f, wn.holeWidth * 0.5f), h0 = Mathf.Max(1e-4f, wn.holeHeight);
+        float grow   = spots.Max(p => Mathf.Sqrt(Sq((p.x - middle) / halfW) + Sq(p.y / h0))) * LitAreaRoom;
+        grow = Mathf.Max(1f, grow);
+        var fix = WallHoleFix(wall, node, wn.holeOffset, wn.holeWidth * grow, wn.holeHeight * grow, "Widen Destruction");
+        if (free >= 0) fix.alternative = NewWallHole(wall, free, sFree, spots, "Add Hole");
+        return fix;
+    }
+
+    // A new hole at a node, half a round from the wall's top down, holding the box round the crossings.
+    private LitAreaFix NewWallHole(LevelSelectDesignerData.DesignerWall wall, int node, float sNode,
+                                   List<Vector2> spots, string button)
+    {
+        float middle = (spots.Min(p => p.x) + spots.Max(p => p.x)) * 0.5f;
+        float halfW  = spots.Max(p => Mathf.Abs(p.x - middle)) * Mathf.Sqrt(2f) * LitAreaRoom;
+        float down   = spots.Max(p => p.y) * Mathf.Sqrt(2f) * LitAreaRoom;
+        halfW = Mathf.Max(halfW, down * 0.25f);
+        return WallHoleFix(wall, node, middle - sNode, halfW * 2f, down, button);
+    }
+
+    private LitAreaFix WallHoleFix(LevelSelectDesignerData.DesignerWall wall, int node,
+                                   float offset, float width, float height, string button)
+    {
+        return new LitAreaFix
+        {
+            button = button,
+            note   = $"{button} at node {node} of {WallMeshName(wall)}: hole width {width:0.###}, " +
+                     $"height {height:0.###}, offset {offset:0.###}.",
+            apply  = () =>
+            {
+                Undo.RecordObject(_data, button);
+                var n = wall.nodes[node];
+                var change = new LevelSelectLight.LitAreaChange
+                {
+                    what     = $"{button} — node {node} of {WallMeshName(wall)}",
+                    wallId   = wall.wallId,
+                    nodeId   = n.nodeId,
+                    wallNode = node,
+                    before   = HoleOpening(n),
+                };
+                n.destruction = true;
+                n.holeOffset  = offset;
+                n.holeWidth   = width;
+                n.holeHeight  = height;
+                change.made = HoleOpening(n);
+
+                MarkDirty();
+                RebuildAfterTowerEdit(wall, () => RebuildWall(wall));
+                Repaint();
+                return change;
+            },
+        };
+    }
+
+    // ─────────────────────────────────────────────
+    // REVERTING
+    // ─────────────────────────────────────────────
+
+    private static LevelSelectLight.LitAreaOpening PortholeOpening(LevelSelectDesignerData.DesignerRiverPorthole p) =>
+        p == null ? new LevelSelectLight.LitAreaOpening()
+                  : new LevelSelectLight.LitAreaOpening { on = p.enabled, radius = p.radius, height = p.height, offset = p.offsetAlong };
+
+    private static LevelSelectLight.LitAreaOpening HoleOpening(LevelSelectDesignerData.WallNode n) =>
+        new LevelSelectLight.LitAreaOpening { on = n.destruction, offset = n.holeOffset, width = n.holeWidth, height = n.holeHeight };
+
+    private static bool Same(LevelSelectLight.LitAreaOpening a, LevelSelectLight.LitAreaOpening b) =>
+        a.on == b.on && Mathf.Approximately(a.offset, b.offset) && Mathf.Approximately(a.width, b.width) &&
+        Mathf.Approximately(a.height, b.height) && Mathf.Approximately(a.radius, b.radius);
+
+    // The wall node a change was made on — by its id, else by its place.
+    private LevelSelectDesignerData.WallNode ChangedWallNode(LevelSelectLight.LitAreaChange c,
+                                                            out LevelSelectDesignerData.DesignerWall wall)
+    {
+        wall = FindWall(c.wallId);
+        if (wall == null) return null;
+        if (!string.IsNullOrEmpty(c.nodeId))
+        {
+            var byId = wall.nodes.Find(n => n.nodeId == c.nodeId);
+            if (byId != null) return byId;
+        }
+        return c.wallNode >= 0 && c.wallNode < wall.nodes.Count ? wall.nodes[c.wallNode] : null;
+    }
+
+    /// <summary>
+    /// Whether a change can still be reverted, and what the row should say about it: gone when
+    /// its node is, "changed since" when the node no longer has what the Lit Area made.
+    /// </summary>
+    internal bool LitAreaChangeState(LevelSelectLight.LitAreaChange c, out string note)
+    {
+        note = null;
+        if (_data == null) { note = "The designer has no world loaded."; return false; }
+        LevelSelectLight.LitAreaOpening now;
+        if (c.porthole)
+        {
+            if (_data.paths.Find(p => p.nodeIds.Contains(c.nodeId)) == null)
+            { note = "Its river node is gone."; return false; }
+            now = PortholeOpening(_data.RiverPortholeAt(c.nodeId));
+        }
+        else
+        {
+            var n = ChangedWallNode(c, out _);
+            if (n == null) { note = "Its wall node is gone."; return false; }
+            now = HoleOpening(n);
+        }
+        if (!Same(now, c.made)) note = "Changed since — Revert still puts back what was there before.";
+        return true;
+    }
+
+    /// <summary>Puts back what the node had before the Lit Area changed it, and rebuilds.</summary>
+    internal bool RevertLitAreaChange(LevelSelectLight.LitAreaChange c)
+    {
+        if (!LitAreaChangeState(c, out _)) return false;
+        Undo.RecordObject(_data, "Revert Lit Area Change");
+
+        if (c.porthole)
+        {
+            var path = _data.paths.Find(p => p.nodeIds.Contains(c.nodeId));
+            var entry = _data.RiverPortholeAt(c.nodeId);
+            if (!c.hadPorthole)
+            {
+                if (entry != null) _data.riverPortholes.Remove(entry);
+            }
+            else
+            {
+                if (entry == null)
+                {
+                    entry = new LevelSelectDesignerData.DesignerRiverPorthole { nodeId = c.nodeId };
+                    _data.riverPortholes.Add(entry);
+                }
+                entry.enabled     = c.before.on;
+                entry.radius      = c.before.radius;
+                entry.height      = c.before.height;
+                entry.offsetAlong = c.before.offset;
+            }
+            MarkDirty();
+            string riverName = path.riverName;
+            RebuildAfterTowerEdit("Porthole:" + path.pathId, () => RebuildRunMeshes(riverName));
+        }
+        else
+        {
+            var n = ChangedWallNode(c, out var wall);
+            n.destruction = c.before.on;
+            n.holeOffset  = c.before.offset;
+            n.holeWidth   = c.before.width;
+            n.holeHeight  = c.before.height;
+            MarkDirty();
+            RebuildAfterTowerEdit(wall, () => RebuildWall(wall));
+        }
+        Repaint();
+        return true;
+    }
+
+    private static float Sq(float x) => x * x;
+
+    private static List<float> ArcOf(IList<Vector3> line)
+    {
+        var arc = new List<float>(line.Count) { 0f };
+        for (int i = 1; i < line.Count; i++)
+            arc.Add(arc[i - 1] + new Vector2(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z).magnitude);
+        return arc;
+    }
+}
+
+#endif

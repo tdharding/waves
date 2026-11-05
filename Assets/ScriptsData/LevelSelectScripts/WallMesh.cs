@@ -91,7 +91,11 @@ public class WallMesh : MonoBehaviour
         public int   holeEdgeComplexity;
         public float holeEdgeDepth, holeEdgeUnevenness, holeEdgeRoundness;
         public float holeCornerCurve;      // how far each top corner curves away, 0..1
-        public int   holeCornerComplexity; // rounded shapes broken into each curved corner
+        public bool  holeGrid;                // square bars left in the wall, reaching out of the hole's edge
+        public float holeGridSpacing;         // between the bars, along the wall and up it
+        public float holeGridThickness;       // across each square bar
+        public float holeGridReach;           // how far each bar reaches out of the edge into the hole
+        public float holeGridReachUnevenness; // how much that differs bar to bar, 0..1
 
         public bool  column;     // a round column standing at the node, base to past the top
         public float columnRadius;
@@ -293,6 +297,7 @@ public class WallMesh : MonoBehaviour
         stone.lipUnderside = Choice(s => s.wallLipUnderside, stone.sides);
         stone.portholes          = Choice(s => s.wallPortholes,          stone.openings);
         stone.damageEdge         = Choice(s => s.wallDamageEdge,         stone.openings);
+        stone.damageGrid         = Choice(s => s.wallDamageGrid,         StoneFaceKind.D);
         stone.columnLipTop       = Choice(s => s.wallColumnLipTop,       stone.lipTop);
         stone.columnLipSides     = Choice(s => s.wallColumnLipSides,     stone.lipSides);
         stone.columnLipUnderside = Choice(s => s.wallColumnLipUnderside, stone.lipUnderside);
@@ -313,7 +318,7 @@ public class WallMesh : MonoBehaviour
         foreach (var (points, nodeAt, loop) in CentreLinesWithNodes(nodes, closed))
         {
             var line = Cuts(points, nodeAt, loop, nodes, bottomY, lipH, out var cutIn, out var cutOut, out var closeAt,
-                            out var along, out var added, out var bounds, out var marks);
+                            out var along, out var added, out var bounds, out var marks, out var holes, out float length);
             if (line.Count < 2) continue;
 
             // The chunks along this piece, and which one each leg of it falls in. A loop's last
@@ -343,6 +348,12 @@ public class WallMesh : MonoBehaviour
             }
 
             AppendSlab(legChunk, stone, line, added, cutIn, cutOut, closeAt, loop, half, bottomY, lipH, lipHalf, rings);
+
+            // Each hole's grid in the chunk its middle falls in — the chunks end clear of the holes.
+            foreach (var hole in holes)
+                if (hole.grid)
+                    AppendHoleGrid(chunks[ChunkOf(loop ? Mathf.Repeat(hole.middle, length) : hole.middle)],
+                                   stone, line, along, loop, length, hole, holes, lipH, bottomY);
         }
 
         for (int i = 0; i < nodeCount; i++)
@@ -1003,7 +1014,7 @@ public class WallMesh : MonoBehaviour
         public StoneFaceKind sides, top, ends, openings, columnSides, columnTop;
         public StoneFaceKind lipTop, lipSides, lipUnderside;
         public StoneFaceKind portholes;
-        public StoneFaceKind damageEdge;
+        public StoneFaceKind damageEdge, damageGrid;
         public StoneFaceKind columnLipTop, columnLipSides, columnLipUnderside;
         public StoneFaceKind columnSleeve;
     }
@@ -1037,6 +1048,10 @@ public class WallMesh : MonoBehaviour
     {
         public float   middle;   // how far along the piece the hole's middle is
         public float[] xs, depths;
+
+        // Hole Grid: square bars reaching out of the edge into the hole.
+        public bool  grid;
+        public float gridSpacing, gridThickness, gridReach, gridUneven;
     }
 
     const float Eps = 1e-6f;
@@ -1069,7 +1084,7 @@ public class WallMesh : MonoBehaviour
     static List<Vector3> Cuts(List<Vector3> line, List<int> nodeAt, bool loop, IList<Node> nodes,
                               float bottomY, float lipH, out Open[][] cutIn, out Open[][] cutOut, out float[] closeAt,
                               out List<float> alongOut, out List<bool> addedOut, out List<float> bounds,
-                              out List<(int node, float at)> marks)
+                              out List<(int node, float at)> marks, out List<Hole> holesOut, out float lengthOut)
     {
         int count = line.Count;
 
@@ -1082,6 +1097,8 @@ public class WallMesh : MonoBehaviour
 
         var cuts  = new List<Cut>();
         var holes = new List<Hole>();
+        holesOut  = holes;
+        lengthOut = length;
         marks = new List<(int, float)>();
         var reach = new List<float>();   // how far each node's openings reach either side of it
         for (int i = 0; i < count; i++)
@@ -1275,53 +1292,52 @@ public class WallMesh : MonoBehaviour
 
     /// <summary>
     /// A Destruction hole's edge, from one side of its top round to the other, centred on its
-    /// node's place along the piece plus Hole Offset. Round, Hole Width across and Hole Height
-    /// deep, with Hole Edge Complexity rounded shapes along it reaching out past it by up to Hole
-    /// Edge Depth of its size — the orb's hole edge (<see cref="LollipopTower.HoleEdgeAngles"/>),
-    /// laid along half a round. Where a shape would curl back over the edge before it, the edge
-    /// steps steeply instead, so the wall is never left overhanging. Its steps stand at least
+    /// node's place along the piece plus Hole Offset. A plain half round Hole Width across and
+    /// Hole Height deep, its top corners curved away by Hole Corner Curve; then Hole Edge
+    /// Complexity spikes of wall spaced evenly along that whole edge, corners included, each
+    /// pointing out from the edge into the hole — tilted back toward straight up only as far as
+    /// it needs so the wall is never left overhanging. Its steps stand at least
     /// <see cref="HoleMinStep"/> apart along the wall.
     /// </summary>
     static Hole HoleOf(Node node, float at)
     {
-        float halfW  = node.holeWidth * 0.5f;
-        int   count  = Mathf.Max(0, node.holeEdgeComplexity);
-        float uneven = Mathf.Clamp01(node.holeEdgeUnevenness);
-        float power  = Mathf.Lerp(2f, 5f, Mathf.Clamp01(node.holeEdgeRoundness));
-        float depth  = Mathf.Clamp01(node.holeEdgeDepth);
+        float halfW = node.holeWidth * 0.5f;
 
-        var middles = new float[count];
-        var halves  = new float[count];
-        var lengths = new float[count];
-        float spacing = count > 0 ? Mathf.PI / count : 0f;
-        for (int i = 0; i < count; i++)
-        {
-            middles[i] = (i + 0.5f + (Hash(i, 1) - 0.5f) * 0.5f * uneven) * spacing;
-            halves[i]  = 0.5f * spacing * (1f + uneven * (Hash(i, 2) * 0.9f - 0.45f));
-            lengths[i] = 1f - uneven * 0.75f * Hash(i, 3);
-        }
-
-        var xs     = new List<float>(HoleSteps + 1);
-        var depths = new List<float>(HoleSteps + 1);
+        // The plain edge: half round from the left of the top to the right, x along the wall, y down.
+        var plain = new List<Vector2>(HoleSteps + 1 + 2 * CornerSteps);
         for (int k = 0; k <= HoleSteps; k++)
         {
-            float theta = Mathf.PI * (1f - k / (float)HoleSteps);   // round from the left of the top to the right
-            float reach = 0f;
-            for (int i = 0; i < count; i++)
-            {
-                float t = Mathf.Abs(theta - middles[i]) / halves[i];
-                if (t >= 1f) continue;
-                float hump = 1f - Mathf.Pow(t, power);
-                reach += lengths[i] * hump * hump;
-            }
-            float r = 1f + depth * reach;
+            float theta = Mathf.PI * (1f - k / (float)HoleSteps);
+            float down  = k == 0 || k == HoleSteps ? 0f : Mathf.Max(0f, node.holeHeight * Mathf.Sin(theta));
+            plain.Add(new Vector2(halfW * Mathf.Cos(theta), down));
+        }
 
-            float x     = halfW * r * Mathf.Cos(theta);
-            float down  = k == 0 || k == HoleSteps ? 0f : Mathf.Max(0f, node.holeHeight * r * Mathf.Sin(theta));
-            bool  last  = k == HoleSteps;
+        // Hole Corner Curve: each top corner curved away, the left one by mirroring.
+        float curve = Mathf.Clamp01(node.holeCornerCurve);
+        if (curve > 0f && plain.Count > 2)
+        {
+            Corner(node, curve, plain);
+            Mirror(plain);
+            Corner(node, curve, plain);
+            Mirror(plain);
+        }
 
-            // Only on along the wall, each step clear of the one before — the far side of the
-            // top always kept, standing in for a step too close to it.
+        var edge = Spikes(node, EvenlyAlong(plain, Mathf.Max(HoleSteps * 2, node.holeEdgeComplexity * SpikeSteps)));
+
+        // Where a leaning spike's edge doubles back, the wall stands solid under its highest part:
+        // read off at each of the edge's places along the wall, in order, each step clear of the
+        // one before — the far side of the top always kept, standing in for a step too close to it.
+        float start = edge[0].x, finish = edge[edge.Count - 1].x;
+        var places = new List<float>(edge.Count);
+        foreach (var p in edge) places.Add(Mathf.Clamp(p.x, start, finish));
+        places.Sort();
+
+        var xs     = new List<float>(edge.Count);
+        var depths = new List<float>(edge.Count);
+        for (int k = 0; k < places.Count; k++)
+        {
+            bool  last = k == places.Count - 1;
+            float x    = places[k];
             if (xs.Count > 0 && x < xs[xs.Count - 1] + HoleMinStep)
             {
                 if (!last) continue;
@@ -1329,106 +1345,154 @@ public class WallMesh : MonoBehaviour
                 x = Mathf.Max(x, xs[xs.Count - 1] + HoleMinStep);
             }
             xs.Add(x);
-            depths.Add(down);
+            depths.Add(k == 0 || last ? 0f : Mathf.Max(0f, HighestAt(edge, x)));
         }
 
-        // Hole Corner Curve: each top corner curved away, the left one by mirroring.
-        if (node.holeCornerCurve > 0f && xs.Count > 2)
+        return new Hole
         {
-            Corner(node, xs, depths, 100);
-            for (int k = 0; k < xs.Count; k++) xs[k] = -xs[k];
-            xs.Reverse(); depths.Reverse();
-            Corner(node, xs, depths, 200);
-            for (int k = 0; k < xs.Count; k++) xs[k] = -xs[k];
-            xs.Reverse(); depths.Reverse();
-        }
-        return new Hole { middle = at + node.holeOffset, xs = xs.ToArray(), depths = depths.ToArray() };
+            middle = at + node.holeOffset, xs = xs.ToArray(), depths = depths.ToArray(),
+            grid          = node.holeGrid && node.holeGridSpacing > 1e-4f && node.holeGridThickness > 1e-5f &&
+                            node.holeGridReach > 0f,
+            gridSpacing   = node.holeGridSpacing,
+            gridThickness = node.holeGridThickness,
+            gridReach     = node.holeGridReach,
+            gridUneven    = Mathf.Clamp01(node.holeGridReachUnevenness),
+        };
     }
 
     const int CornerSteps = 32;
 
-    /// <summary>
-    /// Curves the hole's right-hand top corner away: from where its edge is Hole Corner Curve of
-    /// Hole Height down, round past the corner to Hole Corner Curve of Hole Width out along the
-    /// top, meeting the top flat. Hole Corner Complexity rounded shapes are broken into the curve,
-    /// into the wall, sized by the hole edge's Depth, Unevenness and Roundness; where one would
-    /// curl back, the edge steps instead, as along the rest of the hole. <paramref name="salt"/>
-    /// keeps the two corners' shapes apart.
-    /// </summary>
-    static void Corner(Node node, List<float> xs, List<float> depths, int salt)
-    {
-        float curve = Mathf.Clamp01(node.holeCornerCurve);
-        int   last  = xs.Count - 1;
+    /// <summary>Points along a spike — enough that its two sides and tip keep their shape.</summary>
+    const int SpikeSteps = 16;
 
-        // Where the curve leaves the hole's edge: the first point in from the corner that far down.
+    /// <summary>
+    /// Curves the plain edge's right-hand top corner away: from where the edge is Hole Corner
+    /// Curve of Hole Height down, round past the corner to Hole Corner Curve of Hole Width out
+    /// along the top, meeting the top flat.
+    /// </summary>
+    static void Corner(Node node, float curve, List<Vector2> edge)
+    {
+        int last = edge.Count - 1;
+
+        // Where the curve leaves the edge: the first point in from the corner that far down.
         float want = curve * node.holeHeight;
         int   from = -1, deepest = 0;
         for (int k = last - 1; k > 0 && from < 0; k--)
-            if (depths[k] >= want) from = k;
-        for (int k = 1; k < last; k++) if (depths[k] > depths[deepest]) deepest = k;
+            if (edge[k].y >= want) from = k;
+        for (int k = 1; k < last; k++) if (edge[k].y > edge[deepest].y) deepest = k;
         if (from < 0) from = deepest;
 
-        Vector2 p0 = new Vector2(xs[from], depths[from]);
-        Vector2 p1 = new Vector2(xs[last], 0f);
-        Vector2 p2 = new Vector2(xs[last] + curve * node.holeWidth, 0f);
-        xs.RemoveRange(from + 1, last - from);
-        depths.RemoveRange(from + 1, last - from);
+        Vector2 p0 = edge[from];
+        Vector2 p1 = new Vector2(edge[last].x, 0f);
+        Vector2 p2 = new Vector2(edge[last].x + curve * node.holeWidth, 0f);
+        edge.RemoveRange(from + 1, last - from);
+        for (int k = 1; k <= CornerSteps; k++)
+        {
+            Vector2 p = Bezier(p0, p1, p2, k / (float)CornerSteps);
+            if (k == CornerSteps) p.y = 0f;
+            edge.Add(p);
+        }
+    }
 
-        // The rounded shapes along the curve, each kept inside it so the ends stay on the edge and the top.
-        int   count  = Mathf.Max(0, node.holeCornerComplexity);
+    // Flips the edge left for right, still running left to right.
+    static void Mirror(List<Vector2> edge)
+    {
+        for (int k = 0; k < edge.Count; k++) edge[k] = new Vector2(-edge[k].x, edge[k].y);
+        edge.Reverse();
+    }
+
+    /// <summary>The edge again as <paramref name="pieces"/> equal lengths along it, its two ends exactly kept.</summary>
+    static List<Vector2> EvenlyAlong(List<Vector2> edge, int pieces)
+    {
+        var sum = new float[edge.Count];
+        for (int k = 1; k < edge.Count; k++) sum[k] = sum[k - 1] + Vector2.Distance(edge[k - 1], edge[k]);
+        float length = sum[edge.Count - 1];
+
+        var even = new List<Vector2>(pieces + 1) { edge[0] };
+        int seg = 0;
+        for (int k = 1; k < pieces; k++)
+        {
+            float s = length * k / pieces;
+            while (seg < edge.Count - 2 && sum[seg + 1] < s) seg++;
+            float t = (s - sum[seg]) / Mathf.Max(sum[seg + 1] - sum[seg], 1e-9f);
+            even.Add(Vector2.Lerp(edge[seg], edge[seg + 1], Mathf.Clamp01(t)));
+        }
+        even.Add(edge[edge.Count - 1]);
+        return even;
+    }
+
+    /// <summary>
+    /// Hole Edge Complexity spikes of wall along the evenly spaced edge, each pushed out from it
+    /// into the hole: as tall as it is wide at full Hole Edge Depth, differing in spacing, tip
+    /// and length by Hole Edge Unevenness, sharp points at Hole Edge Roundness 0 and smooth waves
+    /// at 1. The wall stands solid under a spike leaning out over the hole, so it never overhangs.
+    /// </summary>
+    static List<Vector2> Spikes(Node node, List<Vector2> edge)
+    {
+        int   count  = Mathf.Max(0, node.holeEdgeComplexity);
+        float depth  = Mathf.Clamp01(node.holeEdgeDepth);
         float uneven = Mathf.Clamp01(node.holeEdgeUnevenness);
-        float power  = Mathf.Lerp(2f, 5f, Mathf.Clamp01(node.holeEdgeRoundness));
-        var middles = new float[count];
-        var halves  = new float[count];
-        var lengths = new float[count];
-        float spacing = count > 0 ? 1f / count : 0f;
+        float round  = Mathf.Clamp01(node.holeEdgeRoundness);
+        int   n      = edge.Count;
+        if (count == 0 || depth <= 0f || n < 3) return edge;
+
+        // Into the hole, square to the edge (y is down, so the hole lies on the edge's -y side at its bottom).
+        var into = new Vector2[n];
+        for (int k = 0; k < n; k++)
+        {
+            Vector2 t = edge[Mathf.Min(k + 1, n - 1)] - edge[Mathf.Max(k - 1, 0)];
+            into[k] = new Vector2(t.y, -t.x).normalized;
+        }
+
+        // Each spike's share of the edge (by point index, the points being evenly spaced) and its tip.
+        float spacing  = (n - 1) / (float)count;
+        float perPoint = EdgeLength(edge) / (n - 1);
+        var bounds = new float[count + 1];
+        for (int i = 0; i <= count; i++)
+            bounds[i] = i == 0 ? 0f : i == count ? n - 1 :
+                        (i + (Hash(i, 1) - 0.5f) * 0.8f * uneven) * spacing;
+
+        var spiked = new List<Vector2>(edge);
         for (int i = 0; i < count; i++)
         {
-            middles[i] = (i + 0.5f + (Hash(i + salt, 1) - 0.5f) * 0.5f * uneven) * spacing;
-            halves[i]  = 0.5f * spacing * (1f + uneven * (Hash(i + salt, 2) * 0.9f - 0.45f));
-            halves[i]  = Mathf.Min(halves[i], middles[i], 1f - middles[i]);
-            lengths[i] = 1f - uneven * 0.75f * Hash(i + salt, 3);
+            float a = bounds[i], b = bounds[i + 1];
+            if (b - a < 1f) continue;
+            float tip    = a + (0.5f + (Hash(i, 2) - 0.5f) * 0.6f * uneven) * (b - a);
+            float height = depth * (b - a) * perPoint * (1f - uneven * 0.75f * Hash(i, 3));
+
+            int first = Mathf.CeilToInt(a), end = Mathf.Min(Mathf.FloorToInt(b), n - 1);
+            for (int k = first; k <= end; k++)
+            {
+                // 0 at the spike's two ends, 1 at its tip: straight sides, or a smooth wave with Roundness.
+                float u = k <= tip ? (k - a) / Mathf.Max(tip - a, 1e-6f) : (b - k) / Mathf.Max(b - tip, 1e-6f);
+                u = Mathf.Clamp01(u);
+                float shape = Mathf.Lerp(u, 0.5f - 0.5f * Mathf.Cos(Mathf.PI * u), round);
+                spiked[k] = edge[k] + into[k] * (height * shape);
+            }
         }
+        return spiked;
+    }
 
-        // Half as tall as wide at full Hole Edge Depth.
-        float curveLength = 0f;
-        for (int k = 1; k <= CornerSteps; k++)
-            curveLength += Vector2.Distance(Bezier(p0, p1, p2, (k - 1) / (float)CornerSteps),
-                                            Bezier(p0, p1, p2, k / (float)CornerSteps));
-        float height = count > 0 ? Mathf.Clamp01(node.holeEdgeDepth) * 0.5f * curveLength * spacing : 0f;
-
-        for (int k = 1; k <= CornerSteps; k++)
+    // How far down the edge's highest crossing of place `x` along the wall is (y is down).
+    static float HighestAt(List<Vector2> edge, float x)
+    {
+        float best = float.MaxValue;
+        for (int k = 1; k < edge.Count; k++)
         {
-            float   t     = k / (float)CornerSteps;
-            Vector2 p     = Bezier(p0, p1, p2, t);
-            bool    final = k == CornerSteps;
-
-            float reach = 0f;
-            for (int i = 0; i < count && !final; i++)
-            {
-                float u = Mathf.Abs(t - middles[i]) / Mathf.Max(halves[i], 1e-6f);
-                if (u >= 1f) continue;
-                float hump = 1f - Mathf.Pow(u, power);
-                reach += lengths[i] * hump * hump;
-            }
-            if (reach > 0f)
-            {
-                // Into the wall: out along it and down.
-                Vector2 tangent = 2f * (1f - t) * (p1 - p0) + 2f * t * (p2 - p1);
-                Vector2 inward  = new Vector2(-tangent.y, tangent.x).normalized;
-                p += inward * (height * reach);
-            }
-
-            float x = p.x, down = final ? 0f : Mathf.Max(0f, p.y);
-            if (x < xs[xs.Count - 1] + HoleMinStep)
-            {
-                if (!final) continue;
-                if (xs.Count > from + 1) { xs.RemoveAt(xs.Count - 1); depths.RemoveAt(depths.Count - 1); }
-                x = Mathf.Max(x, xs[xs.Count - 1] + HoleMinStep);
-            }
-            xs.Add(x);
-            depths.Add(down);
+            Vector2 a = edge[k - 1], b = edge[k];
+            if (x < Mathf.Min(a.x, b.x) || x > Mathf.Max(a.x, b.x)) continue;
+            float y = Mathf.Abs(b.x - a.x) < 1e-9f ? Mathf.Min(a.y, b.y)
+                                                   : Mathf.Lerp(a.y, b.y, (x - a.x) / (b.x - a.x));
+            best = Mathf.Min(best, y);
         }
+        return best == float.MaxValue ? 0f : best;
+    }
+
+    static float EdgeLength(List<Vector2> edge)
+    {
+        float length = 0f;
+        for (int k = 1; k < edge.Count; k++) length += Vector2.Distance(edge[k - 1], edge[k]);
+        return length;
     }
 
     static Vector2 Bezier(Vector2 a, Vector2 b, Vector2 c, float t) =>
@@ -1458,6 +1522,225 @@ public class WallMesh : MonoBehaviour
             most = Mathf.Max(most, Mathf.Lerp(hole.depths[k], hole.depths[k + 1], t));
         }
         return most;
+    }
+
+    /// <summary>
+    /// A hole's Hole Grid: square bars on the wall's centre line, Grid Spacing apart — columns out
+    /// from the hole's middle along the wall, rows down from the very top over its middle. A column
+    /// comes up out of the hole's edge, a row in from its side, each with a bar's thickness buried
+    /// in the wall, and reaches Grid Reach into the hole, less by up to Grid Reach Unevenness bar
+    /// to bar. A row whose two reaches meet runs right across. Low poly: four flat sides and a cap
+    /// on the tip, none on the buried end. A row is straight from column to column, so it follows
+    /// a curved wall at the grid's spacing.
+    /// </summary>
+    static void AppendHoleGrid(Chunk c, PartKinds stone, List<Vector3> line, List<float> along, bool loop,
+                               float length, Hole hole, List<Hole> holes, float lipH, float bottomY)
+    {
+        int count = line.Count;
+        if (length <= 0f || count < 2 || hole.xs.Length < 2) return;
+
+        float spacing = hole.gridSpacing;
+        float h       = hole.gridThickness * 0.5f;
+        float bury    = hole.gridThickness;
+        var   xs      = hole.xs;
+        int   n       = xs.Length;
+
+        // The centre line d along from the hole's middle — its top, and which way it runs there.
+        Vector3 At(float d, out Vector3 runs)
+        {
+            float s = hole.middle + d;
+            s = loop ? Mathf.Repeat(s, length) : Mathf.Clamp(s, 0f, along[count - 1]);
+            int legs = loop ? count : count - 1;
+            int i = 0;
+            while (i < legs - 1 && along[i + 1] <= s) i++;
+            int   j   = (i + 1) % count;
+            float end = j == 0 ? length : along[j];
+            float t   = Mathf.Clamp01((s - along[i]) / Mathf.Max(end - along[i], 1e-9f));
+            runs = Flat(line[j] - line[i]).normalized;
+            return Vector3.Lerp(line[i], line[j], t);
+        }
+
+        // The very top at d, and the edge under it: the deepest of the holes there, never under the base.
+        float TopAt(float d)  => At(d, out _).y + lipH;
+        float EdgeAt(float d) => Mathf.Max(bottomY, TopAt(d) - HoleDepthAt(holes, hole.middle + d, length, loop));
+        float Reach(int bar, int salt) => hole.gridReach * (1f - hole.gridUneven * Hash(bar, salt));
+
+        // The edge at every step of the hole: how low it gets, and where each row crosses it.
+        var edges = new float[n];
+        float lowest = float.MaxValue;
+        for (int k = 0; k < n; k++) { edges[k] = EdgeAt(xs[k]); lowest = Mathf.Min(lowest, edges[k]); }
+        float top = TopAt(0f);
+
+        // No more than MaxGridBars: the spacing widens until a column across the hole's width and
+        // a row in from each side down its height fit — and the bars stop there whatever happens.
+        spacing  = Mathf.Max(spacing, ((xs[n - 1] - xs[0]) + 2f * Mathf.Max(0f, top - lowest)) / MaxGridBars);
+        int bars = 0;
+
+        // Rows, in from the sides — each one's stretch in the hole kept (x: height, y to z: along
+        // the wall) for the columns to hang from.
+        var spans = new List<Vector3>();
+
+        // A row from d0 to d1 at height y, straight from column to column, capped where it ends in the hole.
+        // A column's stop is only kept where the wall bends there — a straight wall's row is one bar.
+        void Row(float d0, float d1, float y, bool cap0, bool cap1)
+        {
+            var stops = new List<float> { d0 };
+            for (int k = Mathf.FloorToInt(d0 / spacing) + 1; k * spacing < d1 - h; k++)
+                if (k * spacing > d0 + h) stops.Add(k * spacing);
+            stops.Add(d1);
+
+            for (int m = stops.Count - 2; m > 0; m--)
+            {
+                Vector3 p = Flat(At(stops[m], out _));
+                Vector3 a = Flat(At(stops[m - 1], out _)), b = Flat(At(stops[m + 1], out _));
+                Vector3 chord = b - a;
+                float   off   = chord.sqrMagnitude > 1e-12f ? Vector3.Cross(chord.normalized, p - a).magnitude : 0f;
+                if (off < h * 0.25f) stops.RemoveAt(m);
+            }
+
+            for (int m = 0; m + 1 < stops.Count; m++)
+            {
+                Vector3 a = At(stops[m], out _), b = At(stops[m + 1], out _);
+                a.y = b.y = y;
+                Vector3 dir = Flat(b - a);
+                if (dir.sqrMagnitude < 1e-12f) continue;
+                dir.Normalize();
+
+                // Joins run past each other by half a bar, so a bend leaves no gap.
+                bool first = m == 0, last = m + 2 == stops.Count;
+                if (!first) a -= dir * h;
+                if (!last)  b += dir * h;
+                Bar(c, a, b, Vector3.up, Left(dir), h, first && cap0, last && cap1);
+            }
+        }
+
+        for (int j = 1; bars < MaxGridBars; j++)
+        {
+            float y = top - j * spacing;
+            if (y <= lowest || y <= bottomY + bury) break;
+
+            // Each stretch of the row inside the hole, where the edge is under it.
+            float from = edges[0] < y ? xs[0] : float.NaN;
+            for (int k = 0; k + 1 < n; k++)
+            {
+                float fa = edges[k] - y, fb = edges[k + 1] - y;
+                bool  inA = fa < 0f, inB = fb < 0f;
+                if (inA == inB) continue;
+                float x = Mathf.Lerp(xs[k], xs[k + 1], fa / (fa - fb));
+                if (inB) { from = x; continue; }
+                if (!float.IsNaN(from)) Stretch(from, x, j);
+                from = float.NaN;
+            }
+            if (!float.IsNaN(from)) Stretch(from, xs[n - 1], j);
+
+            void Stretch(float a, float b, int row)
+            {
+                if (b - a <= h * 2f || bars >= MaxGridBars) return;
+                float rL = Reach(row * 2, 37), rR = Reach(row * 2 + 1, 37);
+                if (rL + rR >= b - a)
+                {
+                    Row(a - bury, b + bury, y, false, false); bars++;
+                    spans.Add(new Vector3(y, a, b));
+                    return;
+                }
+                if (rL > h) { Row(a - bury, a + rL, y, false, true); bars++; spans.Add(new Vector3(y, a, a + rL)); }
+                if (rR > h && bars < MaxGridBars) { Row(b - rR, b + bury, y, true, false); bars++; spans.Add(new Vector3(y, b - rR, b)); }
+            }
+        }
+
+        // Columns: up out of the edge, and on down from every row crossing them — broken in places,
+        // a short end left hanging under the row where one breaks, a longer one under the lowest.
+        var crossing = new List<float>();
+        int hung = 0;
+        for (int k = Mathf.CeilToInt(xs[0] / spacing); k * spacing < xs[n - 1] && hung < MaxGridBars; k++)
+        {
+            float d = k * spacing;
+            if (d <= xs[0]) continue;
+            float edge = EdgeAt(d);
+
+            // Up out of the edge — not where it's broken through to the base, nothing to come out of.
+            float tip   = Mathf.Min(edge + Reach(k, 31), TopAt(d));
+            bool  rises = edge > bottomY + Eps && tip - edge >= h;
+
+            // The rows crossing here above that, top down.
+            crossing.Clear();
+            foreach (var span in spans)
+                if (d >= span.y + h && d <= span.z - h && (!rises || span.x > tip)) crossing.Add(span.x);
+            crossing.Sort();
+            crossing.Reverse();
+
+            Vector3 p = At(d, out Vector3 runs);
+            void Piece(float lo, float hi, bool capLo, bool capHi)
+            {
+                if (hi - lo < h || hung >= MaxGridBars) return;
+                Bar(c, new Vector3(p.x, lo, p.z), new Vector3(p.x, hi, p.z), runs, Left(runs), h, capLo, capHi);
+                hung++;
+            }
+
+            float colTop = tip, runTop = float.NaN;
+            bool  capTip = true;
+            for (int i = 0; i < crossing.Count; i++)
+            {
+                float y = crossing[i];
+                if (float.IsNaN(runTop)) runTop = y;
+
+                // On to the next row down, or the column coming up under it, if it's that close.
+                bool  lastRow = i + 1 == crossing.Count;
+                float below   = !lastRow ? crossing[i + 1] : rises ? tip : float.NaN;
+                bool  near    = !float.IsNaN(below) && y - below <= spacing * 1.5f;
+                int   bit     = k * 97 + Mathf.RoundToInt((top - y) / spacing);
+                if (near && Hash(bit, 41) >= GridBreaks)
+                {
+                    if (lastRow) { colTop = runTop; capTip = false; runTop = float.NaN; }
+                    continue;
+                }
+
+                // Ends here, hanging a little under the row — kept off the edge below.
+                float hang = near ? (Hash(bit, 43) < 0.5f ? spacing * Mathf.Lerp(0.2f, 0.6f, Hash(bit, 47)) : 0f)
+                                  : spacing * Mathf.Lerp(0.3f, 0.8f, Hash(bit, 47));
+                float lo   = Mathf.Min(y, Mathf.Max(y - hang, edge + h));
+                Piece(lo, runTop, lo < y - Eps, false);
+                runTop = float.NaN;
+            }
+            if (rises) Piece(edge - bury, colTop, false, capTip);
+        }
+
+        StoneFaces.Tag(c.kinds, c.tris, stone.damageGrid);
+        PartLabels.Mark("Damage Grid", c.verts, c.tris);
+        StoneFaces.Part(c.parts, c.tris, 8);
+    }
+
+    /// <summary>The most bars one hole's Hole Grid is built with — rows, and the columns' pieces apart.</summary>
+    const int MaxGridBars = 50;
+
+    /// <summary>How many of a Hole Grid column's stretches from one row to the next are broken.</summary>
+    const float GridBreaks = 0.3f;
+
+    // A square bar from one point to another, h either side of its middle along u and v (both
+    // square to it) — four sides smoothed round, each corner shared, and a flat cap on each end asked for.
+    static void Bar(Chunk c, Vector3 from, Vector3 to, Vector3 u, Vector3 v, float h, bool capFrom, bool capTo)
+    {
+        Vector3 axis = to - from;
+        if (axis.sqrMagnitude < 1e-12f) return;
+        axis.Normalize();
+
+        var round = new[] { (u + v) * h, (v - u) * h, (-u - v) * h, (u - v) * h };
+        int start = c.verts.Count;
+        for (int q = 0; q < 4; q++)
+        {
+            Vector3 n = round[q].normalized;
+            c.verts.Add(from + round[q]); c.norms.Add(n);
+            c.verts.Add(to + round[q]);   c.norms.Add(n);
+        }
+        for (int q = 0; q < 4; q++)
+        {
+            int b0 = start + q * 2, t0 = b0 + 1, b1 = start + (q + 1) % 4 * 2, t1 = b1 + 1;
+            Vector3 n = c.norms[b0] + c.norms[b1];
+            AddTri(c.tris, c.verts, n, b0, t0, t1);
+            AddTri(c.tris, c.verts, n, b0, t1, b1);
+        }
+        if (capTo)   Quad(c, to + round[0], to + round[1], to + round[2], to + round[3], axis);
+        if (capFrom) Quad(c, from + round[0], from + round[1], from + round[2], from + round[3], -axis);
     }
 
     /// <summary>

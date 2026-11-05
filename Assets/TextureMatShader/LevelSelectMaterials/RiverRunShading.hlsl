@@ -251,6 +251,12 @@ float _RiverRunDesignationScales[RIVER_RUN_DESIGNATIONS];
 #define RIVER_RUN_DESIGNATION_RIVER_RUNS 1
 float4 _RiverRunRunScales;
 
+// One placed piece's Texture Scale Override, written per renderer by TextureScaleOverride through
+// a property block — x the Scale, y the Designation it is for. Faces built as that Designation take
+// x in place of the Designation's own Scale; the renderer's other faces (an outpost's block round
+// its tower) keep theirs. 0 everywhere else, which is off.
+float4 _RiverRunTextureScaleOverride;
+
 // The same three parts' own Seam Extent, multiplying the seam extent after everything else — x
 // outer faces, y rim, z inner channel. w is 1 once pushed: 0 is a real setting here (no seams on
 // that part), so the zero an unpushed global arrives as cannot be read as "unset" the way the
@@ -415,6 +421,22 @@ float4 _RiverRunInterior;
 #define RIVER_RUN_FACE_RIM   2
 #define RIVER_RUN_FACE_INNER 3
 
+// Added to UV2.z on a piece that moves — FollowsObjectMark in RiverMeshBuilder.
+#define RIVER_RUN_FOLLOWS_OBJECT 2
+
+// Whether UV2.z marks this face a run part: 1, with or without the follows-object mark on top.
+bool RiverRunIsRunPart(float4 faceData)
+{
+    return fmod(floor(faceData.z + 0.5), 2.0) > 0.5;
+}
+
+// Whether this face belongs to a piece that moves — the gate puzzle's handle — and has its
+// decals and normal decals laid off its own position, so they go with it.
+bool RiverRunFollowsObject(float4 faceData)
+{
+    return faceData.w >= 0.5 && faceData.z > RIVER_RUN_FOLLOWS_OBJECT - 0.5;
+}
+
 // Which stone type a face takes, 0 for A. A run part is looked up through the River Runs
 // choices; one nobody has pushed yet reads as the A, B and C the three always were. A face with
 // no kind at all — a mesh built before they were baked — reads as A.
@@ -424,7 +446,7 @@ int RiverRunStoneIndex(float4 faceData)
 
     int kind = (int)(faceData.x + 0.5);
 
-    if (faceData.z > 0.5)
+    if (RiverRunIsRunPart(faceData))
     {
         float chosen = kind == RIVER_RUN_FACE_RIM   ? _RiverRunRunStones.y
                      : kind == RIVER_RUN_FACE_INNER ? _RiverRunRunStones.z
@@ -440,7 +462,7 @@ int RiverRunStoneIndex(float4 faceData)
 // one Designation's settings are all they take.
 bool RiverRunOnRunPart(float4 faceData)
 {
-    return (int)(faceData.w + 0.5) - 1 == RIVER_RUN_DESIGNATION_RIVER_RUNS && faceData.z > 0.5;
+    return (int)(faceData.w + 0.5) - 1 == RIVER_RUN_DESIGNATION_RIVER_RUNS && RiverRunIsRunPart(faceData);
 }
 
 // The run part's own one of a per-part River Runs setting — x outer faces, y rim, z inner channel.
@@ -459,6 +481,11 @@ float RiverRunDesignationScale(float4 faceData)
 {
     int designation = (int)(faceData.w + 0.5) - 1;
     if (designation <= 0) return 1.0;
+
+    // This piece's own Texture Scale Override takes the Designation's place outright.
+    if (_RiverRunTextureScaleOverride.x > 0.0 &&
+        designation == (int)(_RiverRunTextureScaleOverride.y + 0.5))
+        return _RiverRunTextureScaleOverride.x;
 
     float scale = _RiverRunDesignationScales[min(designation, RIVER_RUN_DESIGNATIONS - 1)];
     if (scale <= 0.0) scale = 1.0;
@@ -1320,11 +1347,29 @@ void RiverRunShadeStone(
     // The Designation's Scale goes on the grain, the decals, the normal maps and the seam extent alike.
     float  scale = RiverRunDesignationScale(FaceData);
 
+    // Where the decals, normal decals and seam mask are laid off, and which way the surface faces
+    // for them: the world, or on a piece that moves — the gate puzzle's handle — its own position
+    // and facing, in metres along its own axes, so the marks go with it at the size they always
+    // were. The light, the waterline and everything else still read the world.
+    float3 patternPos = WorldPos;
+    float3 patternN   = n;
+    bool   follows    = RiverRunFollowsObject(FaceData);
+    if (follows)
+    {
+        float3 objectScale = float3(length(UNITY_MATRIX_M._m00_m10_m20),
+                                    length(UNITY_MATRIX_M._m01_m11_m21),
+                                    length(UNITY_MATRIX_M._m02_m12_m22));
+        patternPos = TransformWorldToObject(WorldPos) * objectScale;
+        patternN   = TransformWorldToObjectNormal(n);
+    }
+
     // The normal bent by this stone's normal map groups — the one the light is worked out from,
     // and handed out for the River Glow. Everything else here (which plane a decal is laid on, the
     // seam mask, which faces take the waterline) goes on reading the surface's own n, so the
-    // relief changes how the stone is lit and nothing about where things sit on it.
-    Normal = RiverRunNormalDecalsOnStone(WorldPos, n, RiverRunStoneIndex(FaceData), scale);
+    // relief changes how the stone is lit and nothing about where things sit on it. Bent in the
+    // pattern's own space, then turned back into the world's for the light.
+    Normal = RiverRunNormalDecalsOnStone(patternPos, patternN, RiverRunStoneIndex(FaceData), scale);
+    if (follows) Normal = TransformObjectToWorldNormal(Normal);
 
     Light = RiverRunLight(Normal, WorldPos);
 
@@ -1358,7 +1403,7 @@ void RiverRunShadeStone(
     int    stoneIndex = RiverRunStoneIndex(FaceData);
     float4 decalsAbove;
     float3 aboveKeep;
-    RiverRunDecalsOnStone(WorldPos, n, stoneIndex, scale, stone, aboveKeep, decalsAbove);
+    RiverRunDecalsOnStone(patternPos, patternN, stoneIndex, scale, stone, aboveKeep, decalsAbove);
     DecalsAbove     = float4(decalsAbove.rgb * grain, decalsAbove.a);
     DecalsAboveKeep = aboveKeep;
 
@@ -1376,7 +1421,7 @@ void RiverRunShadeStone(
                        * RiverRunRunSeamExtent(FaceData);
 
     // Up here, before the early way out below, because it takes derivatives.
-    float seamMask = RiverRunSeamMask(WorldPos, n, toSeam, seamExtent);
+    float seamMask = RiverRunSeamMask(patternPos, patternN, toSeam, seamExtent);
 
     Colour    = stone * Light * grain;
     Tint      = seams.rgb;

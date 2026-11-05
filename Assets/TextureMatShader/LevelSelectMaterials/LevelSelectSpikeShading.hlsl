@@ -1,7 +1,7 @@
 // How the level select's procedural spikes are shaded.
 //
 // A spike on the map is part of the landscape, so it wears the landscape's stone: one of the
-// three variants (A, B, C) from the Level Select Landscape Tuner — its colour, its grain, and the
+// variants (A, B, C …) from the Level Select Landscape Tuner — its colour, its grain, and the
 // landscape's light — picked by the tuner's Spikes setting. On top of that, the spiral grooves the
 // mesh carved are darkened exactly as they are on a level's rocks (SpikeSpiralShade), with the
 // groove's Softness, Darkness and Resolution also in the tuner.
@@ -15,7 +15,7 @@
 #include "Assets/TextureMatShader/LevelSelectMaterials/LandscapeShading.hlsl"
 #include "Assets/TextureMatShader/Maze/SpikeSpiral.hlsl"
 
-// Which variant the spikes wear: 0 A, 1 B, 2 C.
+// Which variant the spikes wear, by its place in the list: 0 A, 1 B …
 float  _LandscapeSpikeVariant;
 
 // The spiral grooves: x Softness, y Darkness, z Resolution (0 = smooth).
@@ -26,7 +26,7 @@ float4 _LandscapeSpikeGroove;
 // WorldPos : world position, for the grain and the light.
 // UV2      : UV channel 2, where ProceduralSpikeMesh bakes where its grooves are.
 // Colour   : the spike, in its variant, grained, lit and grooved.
-// BentNormal : Normal bent by the Spikes designation's normal map decal groups — the one the
+// BentNormal : Normal bent by the spikes' variant's normal map decal groups — the one the
 //            light is worked out from, handed out for the River Glow.
 void LevelSelectSpikeShading_float(float3 Normal, float3 WorldPos, float4 UV2,
                                    out float3 Colour, out float3 BentNormal)
@@ -35,11 +35,15 @@ void LevelSelectSpikeShading_float(float3 Normal, float3 WorldPos, float4 UV2,
 
     float3 stone = LandscapeVariant(_LandscapeSpikeVariant, WorldPos, n);
 
-    // The Spikes designation's decal groups, on the stone and under the light and the grooves.
-    stone = LandscapeDecalsOnGround(stone, WorldPos, n, _LandscapeDecalDesignations.y);
+    // The spikes' variant's decal groups, on the stone and under the light and the grooves.
+    int    v   = LandscapeVariantIndex(_LandscapeSpikeVariant);
+    float4 all = float4(1.0, 0.0, 0.0, 0.0);
+    stone = LandscapeDecalsOnBlend(stone, WorldPos, n,
+                                   float4(_LandscapeDecalVariantMasks[v], 0.0, 0.0, 0.0), all);
 
     // Its normal map groups bend the light only, as on the hills.
-    BentNormal = LandscapeNormalDecalsOnGround(WorldPos, n, _LandscapeNormalDecalDesignations.y);
+    BentNormal = LandscapeNormalDecalsOnBlend(WorldPos, n,
+                                              float4(_LandscapeNormalDecalVariantMasks[v], 0.0, 0.0, 0.0), all);
 
     float shade, groove;
     SpikeSpiralShade_float(UV2, _LandscapeSpikeGroove.x, _LandscapeSpikeGroove.y,

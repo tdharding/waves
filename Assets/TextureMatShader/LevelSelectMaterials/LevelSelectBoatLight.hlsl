@@ -31,13 +31,24 @@ float4 _LevelSelectBoatLight;
 // rgb the light's colour.
 float4 _LevelSelectBoatLightColour;
 
+// How much brighter the water's wave bands and edge ripples come out inside the pool: 0 leaves
+// them as they are, 1 doubles them at full pool. Read by RiverEdgeRipples.hlsl.
+float _LevelSelectBoatLightWaterLines;
+
+// The pool's shape alone: 1 within Radius of the boat, fading to 0 over Softness past it.
+float LevelSelectBoatLightPool(float3 worldPos)
+{
+    float dist   = length(_LevelSelectBoatPosition.xyz - worldPos);
+    float radius = max(_LevelSelectBoatLight.x, 0.0);
+    return 1.0 - smoothstep(radius, radius + max(_LevelSelectBoatLight.y, 1e-4), dist);
+}
+
 // How much the boat lights this point, before its colour. Facing 0 leaves the facing part out.
 float LevelSelectBoatLightAmount(float3 n, float3 worldPos, float facing)
 {
     float3 d      = _LevelSelectBoatPosition.xyz - worldPos;
     float  dist   = length(d);
-    float  radius = max(_LevelSelectBoatLight.x, 0.0);
-    float  radial = 1.0 - smoothstep(radius, radius + max(_LevelSelectBoatLight.y, 1e-4), dist);
+    float  radial = LevelSelectBoatLightPool(worldPos);
 
     float ndl = saturate(dot(n, d / max(dist, 1e-4)));
 

@@ -15,11 +15,15 @@ using UnityEngine;
 /// </summary>
 public static partial class RiverMeshBuilder
 {
-    /// <summary>The easing from one node's width to the next: level at both.</summary>
-    public static float EaseWidth(float from, float to, float t)
+    /// <summary>
+    /// The easing from one node's width to the next: level at both, or with
+    /// <paramref name="angular"/> toward 1 a straight line between them, cornered at each node.
+    /// </summary>
+    public static float EaseWidth(float from, float to, float t, float angular = 0f)
     {
         t = Mathf.Clamp01(t);
-        return Mathf.Lerp(from, to, t * t * (3f - 2f * t));
+        float eased = t * t * (3f - 2f * t);
+        return Mathf.Lerp(from, to, Mathf.Lerp(eased, t, Mathf.Clamp01(angular)));
     }
 
     /// <summary>
@@ -59,7 +63,7 @@ public static partial class RiverMeshBuilder
             var   a    = placed[at];
             var   b    = placed[at + 1];
             float span = b.s - a.s;
-            widths[j]  = span < 1e-6f ? b.w : EaseWidth(a.w, b.w, (s - a.s) / span);
+            widths[j]  = span < 1e-6f ? b.w : EaseWidth(a.w, b.w, (s - a.s) / span, profile.angularWidths);
         }
         return widths;
     }

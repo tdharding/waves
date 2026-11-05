@@ -45,6 +45,11 @@ public class LevelSelectLight : MonoBehaviour
     [Tooltip("The boat light's colour.")]
     public Color boatLightColour = Color.white;
 
+    [Tooltip("How much brighter the river water's wave bands and edge ripples come out inside the " +
+             "boat's light, fading back over its Softness. 0 leaves them as they are; 1 doubles " +
+             "them at the middle.")]
+    [Range(0f, 4f)] public float boatLightWaterLines = 0f;
+
     [Header("Shadows")]
     [Tooltip("How dark the shadows are. 0 leaves them out; 1 is black.")]
     [Range(0f, 1f)] public float shadowDarkness = 0.5f;
@@ -65,10 +70,34 @@ public class LevelSelectLight : MonoBehaviour
     [HideInInspector] public Texture2D shadowMap;
     [HideInInspector] public Vector3   shadowBakedFrom;
 
+    /// <summary>
+    /// A spot the light is meant to reach — a circle on the ground or the water. The Lit Areas
+    /// section of the Lighting window traces lines from it to the light and says what stands in the way.
+    /// </summary>
+    [System.Serializable]
+    public class LitArea
+    {
+        public string  name = "Lit Area";
+        public Vector3 centre;
+        [Min(0f)] public float radius = 0.1f;
+        public bool    show = true;
+    }
+
+    // Kept by the Lit Areas section of the Lighting window, saved with the scene.
+    [HideInInspector] public List<LitArea> litAreas = new List<LitArea>();
+
     [Header("River Glow")]
     [Tooltip("How brightly the river water lights the walls, rims, banks, hills and fog around " +
              "it. 0 leaves the glow out. Live — no need to bake again.")]
     [Range(0f, 10f)] public float glowStrength = 1f;
+
+    [Tooltip("What the glow brightens things towards: 0 white, 1 their own colour at full " +
+             "brightness, so green banks glow green. Live.")]
+    [Range(0f, 1f)] public float glowKeepColour = 0f;
+
+    [Tooltip("How much more the glow lights faces turned towards the water than faces turned " +
+             "away. 0 lights every face the same. Live.")]
+    [Range(0f, 1f)] public float glowFacing = 0.5f;
 
     [Tooltip("How far the river's glow reaches from the water, in metres. Baked — press Bake " +
              "River Glow after changing it.")]
@@ -97,18 +126,24 @@ public class LevelSelectLight : MonoBehaviour
              "Soul Path Glow after changing it.")]
     [Range(1f, 2f)] public float soulGlowResolution = 1f;
 
+    [Tooltip("How brightly each soul juice tank's pool fill lights what is around it, apart from " +
+             "the routes' Glow Strength on the river water preset. 0 leaves the pools' glow out. " +
+             "Live — no need to bake again.")]
+    [Range(0f, 10f)] public float soulPoolGlowStrength = 1f;
+
     // Written by Bake Soul Path Glow in the Lighting window — the soul routes' glow in
     // bricks around their bands (xyz the way it comes from, w how much), beside it which route
     // lights each point and how far along that route the light comes from, the brick grid, its
     // corner (xyz) and point spacing (w), the reach and Resolution it was baked with, and the
-    // routes by slot: the shader finds each route's band front at its slot. Strength and Reveal
-    // Softness are live, on the river water preset.
+    // routes by slot: the shader finds each route's band front at its slot. The routes' Strength
+    // and Reveal Softness are live, on the river water preset; the pools' strength is above.
     [HideInInspector] public Texture3D    soulGlowAtlas;
     [HideInInspector] public Texture3D    soulGlowRoutes;
     [HideInInspector] public Texture3D    soulGlowBricks;
     [HideInInspector] public Vector4      soulGlowOrigin;
     [HideInInspector] public float        soulGlowBakedReach;
     [HideInInspector] public float        soulGlowBakedResolution = 1f;
+    // Route ids, then each soul juice tank's pool fill (SoulPathGlow.FillSlotId), in slot order.
     [HideInInspector] public List<string> soulGlowRouteIds = new List<string>();
 
     private static readonly List<LevelSelectLight> Lights = new List<LevelSelectLight>();
@@ -117,6 +152,7 @@ public class LevelSelectLight : MonoBehaviour
     private static readonly int StrengthId     = Shader.PropertyToID("_LevelSelectLightStrength");
     private static readonly int BoatLightId    = Shader.PropertyToID("_LevelSelectBoatLight");
     private static readonly int BoatColourId   = Shader.PropertyToID("_LevelSelectBoatLightColour");
+    private static readonly int BoatWaterLinesId = Shader.PropertyToID("_LevelSelectBoatLightWaterLines");
     private static readonly int ShadowMapId    = Shader.PropertyToID("_LevelSelectShadowMap");
     private static readonly int ShadowFromId   = Shader.PropertyToID("_LevelSelectShadowFrom");
     private static readonly int ShadowParamsId = Shader.PropertyToID("_LevelSelectShadowParams");
@@ -128,6 +164,7 @@ public class LevelSelectLight : MonoBehaviour
     private static readonly int GlowFarBricksId = Shader.PropertyToID("_RiverGlowFarBricks");
     private static readonly int GlowFarOriginId = Shader.PropertyToID("_RiverGlowFarOrigin");
     private static readonly int GlowFarGridId   = Shader.PropertyToID("_RiverGlowFarGrid");
+    private static readonly int GlowLookId      = Shader.PropertyToID("_RiverGlowLook");
     private static readonly int SoulAtlasId     = Shader.PropertyToID("_SoulGlowAtlas");
     private static readonly int SoulRoutesId    = Shader.PropertyToID("_SoulGlowRoutes");
     private static readonly int SoulBricksId    = Shader.PropertyToID("_SoulGlowBricks");
@@ -173,6 +210,7 @@ public class LevelSelectLight : MonoBehaviour
         {
             Shader.SetGlobalFloat(StrengthId, 0f);
             Shader.SetGlobalVector(BoatLightId, Vector4.zero);
+            Shader.SetGlobalFloat(BoatWaterLinesId, 0f);
             Shader.SetGlobalVector(ShadowFromId, Vector4.zero);
             PushNoGlow();
             PushNoSoulGlow();
@@ -185,6 +223,7 @@ public class LevelSelectLight : MonoBehaviour
         Shader.SetGlobalVector(BoatLightId, new Vector4(light.boatLightRadius, light.boatLightSoftness,
                                                         light.boatLightStrength, light.boatLightFacing));
         Shader.SetGlobalColor(BoatColourId, light.boatLightColour);
+        Shader.SetGlobalFloat(BoatWaterLinesId, light.boatLightWaterLines);
         PushShadows(light);
         PushGlow(light);
         PushSoulGlow(light);
@@ -194,7 +233,8 @@ public class LevelSelectLight : MonoBehaviour
     /// <summary>
     /// The baked soul path glow, laid out like the river glow's near points: the bricks, which
     /// route lights each point and from how far along it, the grid saying where each brick is, the
-    /// grid's corner and point spacing (w — 0 means none baked), its size, and the atlas's size.
+    /// grid's corner and point spacing (w — 0 means none baked), its size with the Pool Glow
+    /// Strength in w, and the atlas's size.
     /// </summary>
     private static void PushSoulGlow(LevelSelectLight light)
     {
@@ -211,7 +251,8 @@ public class LevelSelectLight : MonoBehaviour
         Shader.SetGlobalTexture(SoulRoutesId, routes);
         Shader.SetGlobalTexture(SoulBricksId, bricks);
         Shader.SetGlobalVector(SoulOriginId, light.soulGlowOrigin);
-        Shader.SetGlobalVector(SoulGridId, new Vector4(bricks.width, bricks.height, bricks.depth, 0f));
+        Shader.SetGlobalVector(SoulGridId,
+            new Vector4(bricks.width, bricks.height, bricks.depth, light.soulPoolGlowStrength));
         Shader.SetGlobalVector(SoulAtlasSizeId, new Vector4(atlas.width, atlas.height, atlas.depth, 0f));
     }
 
@@ -247,6 +288,7 @@ public class LevelSelectLight : MonoBehaviour
         Shader.SetGlobalVector(GlowGridId,
             new Vector4(bricks.width, bricks.height, bricks.depth, light.glowStrength));
         Shader.SetGlobalVector(GlowAtlasSizeId, new Vector4(atlas.width, atlas.height, atlas.depth, 0f));
+        Shader.SetGlobalVector(GlowLookId, new Vector4(light.glowKeepColour, light.glowFacing, 0f, 0f));
 
         // The far points, when the reach was long enough to need them.
         var far = light.riverGlowFarBricks;
@@ -287,6 +329,7 @@ public class LevelSelectLight : MonoBehaviour
         Shader.SetGlobalVector(GlowFarOriginId, Vector4.zero);
         Shader.SetGlobalVector(GlowFarGridId, Vector4.zero);
         Shader.SetGlobalVector(GlowAtlasSizeId, Vector4.one);
+        Shader.SetGlobalVector(GlowLookId, new Vector4(0f, 0.5f, 0f, 0f));
     }
 
     /// <summary>

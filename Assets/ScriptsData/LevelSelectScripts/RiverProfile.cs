@@ -72,6 +72,12 @@ public class RiverProfile
     /// </summary>
     [NonSerialized] public WidthKey[] widthKeys;
 
+    /// <summary>
+    /// Angular Widths, 0 to 1: how sharply the width changes between <see cref="widthKeys"/> —
+    /// 0 eases in and out of every node, 1 is a straight line node to node. Stamped from the path.
+    /// </summary>
+    [NonSerialized] public float angularWidths;
+
     /// <summary>The channel's width at one node of a run — see <see cref="widthKeys"/>.</summary>
     public struct WidthKey
     {

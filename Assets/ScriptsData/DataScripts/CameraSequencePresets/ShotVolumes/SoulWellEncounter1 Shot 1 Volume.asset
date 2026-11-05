@@ -129,10 +129,10 @@ MonoBehaviour:
   active: 1
   lift:
     m_OverrideState: 1
-    m_Value: {x: 1, y: 1, z: 1, w: -0.03635725}
+    m_Value: {x: 1, y: 1, z: 1, w: -0.010245979}
   gamma:
     m_OverrideState: 1
-    m_Value: {x: 1, y: 1, z: 1, w: 0.44816753}
+    m_Value: {x: 1, y: 1, z: 1, w: -0.051229503}
   gain:
     m_OverrideState: 1
     m_Value: {x: 1, y: 1, z: 1, w: 0.11270509}
@@ -179,13 +179,13 @@ MonoBehaviour:
   active: 1
   shadows:
     m_OverrideState: 1
-    m_Value: {x: 0.99584955, y: 0.99975985, z: 1, w: -0.17838392}
+    m_Value: {x: 0.99584955, y: 0.99975985, z: 1, w: 0.036780003}
   midtones:
     m_OverrideState: 1
-    m_Value: {x: 0.99052495, y: 0.9862373, z: 1, w: -0.26639342}
+    m_Value: {x: 0.99052495, y: 0.9862373, z: 1, w: -0.0000000069520056}
   highlights:
     m_OverrideState: 1
-    m_Value: {x: 1, y: 1, z: 1, w: 0.12529288}
+    m_Value: {x: 1, y: 1, z: 1, w: 0.07406337}
   shadowsStart:
     m_OverrideState: 0
     m_Value: 0.09

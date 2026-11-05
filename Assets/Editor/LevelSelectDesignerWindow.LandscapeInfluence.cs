@@ -136,6 +136,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RefreshLandscapeInfluence(bool placeSpikes = true)
     {
+        if (HeldByGenerateLock("RefreshLandscapeInfluence", "", placeSpikes.ToString())) return;
         if (_data == null) return;
 
         var tool = FindLandscapeTool();
@@ -162,6 +163,8 @@ public partial class LevelSelectDesignerWindow
         {
             PlaceAllSpikes();
             PlaceAllNomKabarTrees();
+            PlaceAllBlobStructures();
+            PlaceAllStructureSpheres();
             PlaceAllStructures();
         }
 

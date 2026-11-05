@@ -1,0 +1,437 @@
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// Tunes a gate puzzle and saves what you land on to a <see cref="GatePuzzlePreset"/>, which a
+/// screen picks in the Level Select Designer (Screen > Interact > Shows: Gate Puzzle).
+///
+/// The same arrangement as the other tuners: the window edits its own working copy, and while
+/// Apply Live is on that copy stands in for the active preset, so every screen wearing it follows
+/// the fields — the backdrop in the scene straight away, the rest while the puzzle is up in play
+/// mode. Nothing reaches the preset asset until Save. Turning the toggle off, loading, or closing
+/// the window hands the screens back to the preset's saved settings.
+///
+/// The stone of each part is picked from the world's Run Shading stone types, the same list the
+/// Run Shading Tuner edits.
+/// </summary>
+public class GatePuzzleTuner : EditorWindow
+{
+    public const string Folder = "Assets/ScriptsData/DataScripts/GatePuzzlePresets";
+
+    // What a fresh tuner scrapes with, until a preset says otherwise.
+    private const string DefaultScrapePath = "Assets/SoundMusicFX/GatePuzzle/RockScrapeLoop.wav";
+
+    [MenuItem("Tools/Level Design/Gate Puzzle Tuner", false, 104)]
+    public static void Open() => GetWindow<GatePuzzleTuner>("Gate Puzzle Tuner").Show();
+
+    public static void Open(GatePuzzlePreset preset)
+    {
+        var w = GetWindow<GatePuzzleTuner>("Gate Puzzle Tuner");
+        if (preset != null && preset != w.activePreset) w.SetActivePreset(preset);
+        w.Show();
+    }
+
+    private const string PrefPreset = "GatePuzzleTuner_PresetGUID";
+
+    [SerializeField] private GatePuzzlePreset activePreset;
+    [SerializeField] private GatePuzzlePreset loadedPreset;
+    [SerializeField] private bool             applyLive = true;
+    [SerializeField] private bool             showPuzzle;
+    [SerializeField] private GatePuzzlePreset working;
+
+    private SerializedObject _so;
+    private readonly TunerUnsavedReminder _saveReminder = new TunerUnsavedReminder(nameof(GatePuzzleTuner));
+    private Vector2          _scroll;
+
+    // ─────────────────────────────────────────────────────────────
+    // LIFETIME
+    // ─────────────────────────────────────────────────────────────
+
+    private void OnEnable()
+    {
+        if (working == null)
+        {
+            working = CreateInstance<GatePuzzlePreset>();
+            working.scrapeSound = AssetDatabase.LoadAssetAtPath<AudioClip>(DefaultScrapePath);
+
+            if (activePreset == null && EditorPrefs.HasKey(PrefPreset))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(EditorPrefs.GetString(PrefPreset));
+                if (!string.IsNullOrEmpty(path))
+                    activePreset = AssetDatabase.LoadAssetAtPath<GatePuzzlePreset>(path);
+            }
+        }
+
+        // DontSave, not HideAndDontSave — that one carries NotEditable, which greys out every
+        // field drawn from this copy.
+        working.hideFlags = HideFlags.DontSave;
+
+        _so = new SerializedObject(working);
+        Undo.undoRedoPerformed += OnUndoRedo;
+        EditorApplication.update += RemindToSave;
+        TakeOver();
+        ApplyShowPuzzle();
+    }
+
+    private void OnDisable()
+    {
+        Undo.undoRedoPerformed -= OnUndoRedo;
+        EditorApplication.update -= RemindToSave;
+        GatePuzzlePreset.ShowPuzzle(null, false);
+        HandBack();
+    }
+
+    // The pathways, nodes and sphere up on the screens wearing the active preset, or put away.
+    private void ApplyShowPuzzle()
+    {
+        GatePuzzlePreset.ShowPuzzle(activePreset, showPuzzle);
+        Refresh();
+    }
+
+    private bool ShowPuzzle
+    {
+        get => showPuzzle;
+        set
+        {
+            if (value == showPuzzle) return;
+            showPuzzle = value;
+            ApplyShowPuzzle();
+            Repaint();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (working != null) DestroyImmediate(working);
+    }
+
+    // Only once the row's preset was really loaded: before that the fields may hold defaults,
+    // which would stand in for the preset on every screen wearing it.
+    private void TakeOver()
+    {
+        if (applyLive && TunerLoadedPreset.IsLoaded(activePreset, loadedPreset))
+            GatePuzzlePreset.SetLive(activePreset, working);
+        else
+            GatePuzzlePreset.EndLive();
+        Refresh();
+    }
+
+    private void HandBack()
+    {
+        GatePuzzlePreset.EndLive();
+        Refresh();
+    }
+
+    // The puzzles rebuild in their own Update, which the editor only runs when asked.
+    private static void Refresh()
+    {
+        EditorApplication.QueuePlayerLoopUpdate();
+        SceneView.RepaintAll();
+    }
+
+    private bool ApplyLive
+    {
+        get => applyLive;
+        set
+        {
+            if (value == applyLive) return;
+            applyLive = value;
+            if (applyLive) TakeOver(); else HandBack();
+            Repaint();
+        }
+    }
+
+    private void OnUndoRedo()
+    {
+        _so?.Update();
+        GatePuzzlePreset.Changed();
+        Refresh();
+        Repaint();
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // GUI
+    // ─────────────────────────────────────────────────────────────
+
+    private void OnGUI()
+    {
+        // An edit, Load or Save brings the "unsaved changes?" check forward, so closing straight
+        // after asks right. In a finally, so a button that ends in ExitGUI still counts.
+        EditorGUI.BeginChangeCheck();
+        try     { DrawTuner(); }
+        finally { if (EditorGUI.EndChangeCheck()) _saveReminder.Edited(); }
+    }
+
+    private void DrawTuner()
+    {
+        using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+        {
+            ShowPuzzle = GUILayout.Toggle(showPuzzle, new GUIContent("Show Puzzle",
+                    "Puts the pathways, nodes and sphere up on every screen wearing the active preset, " +
+                    "without opening the puzzle, so you can see them while you tune. In the editor and in play mode."),
+                EditorStyles.toolbarButton, GUILayout.Width(90));
+            GUILayout.FlexibleSpace();
+            ApplyLive = GUILayout.Toggle(applyLive, "Apply Live",
+                                         EditorStyles.toolbarButton, GUILayout.Width(80));
+        }
+
+        DrawPresetRow();
+
+        if (_so == null || _so.targetObject != working) _so = new SerializedObject(working);
+        _so.Update();
+
+        EditorGUILayout.Space();
+        _scroll = EditorGUILayout.BeginScrollView(_scroll);
+
+        int stones = StoneTypeCount();
+
+        Section("Backdrop", "On the screen all the time.");
+        DrawPart(nameof(GatePuzzlePreset.backdrop), stones);
+        Field(nameof(GatePuzzlePreset.backdropOffset), "Offset");
+
+        Section("Pathways", "Only while the puzzle is up.");
+        DrawPart(nameof(GatePuzzlePreset.pathways), stones);
+        Field(nameof(GatePuzzlePreset.pathwayWidth), "Width");
+        Field(nameof(GatePuzzlePreset.pathwaySoftness), "Edge Softness");
+        Field(nameof(GatePuzzlePreset.centreSize),   "Centre Size");
+        Field(nameof(GatePuzzlePreset.armLength),    "Horizontal Length");
+
+        // Shown as what it comes to — the horizontal's, until it is given its own.
+        var vertical = _so.FindProperty(nameof(GatePuzzlePreset.verticalLength));
+        EditorGUI.BeginChangeCheck();
+        float shown = EditorGUILayout.FloatField(new GUIContent("Vertical Length", vertical.tooltip),
+                                                 working.VerticalLength);
+        if (EditorGUI.EndChangeCheck()) vertical.floatValue = Mathf.Max(shown, 0.01f);
+
+        Section("Nodes", "Only while the puzzle is up.");
+        DrawPart(nameof(GatePuzzlePreset.nodes), stones);
+        Field(nameof(GatePuzzlePreset.nodeSize), "Size");
+        Field(nameof(GatePuzzlePreset.nodeSoftness), "Edge Softness");
+
+        Section("Sphere", "Only while the puzzle is up.");
+        DrawPart(nameof(GatePuzzlePreset.sphere), stones);
+        Field(nameof(GatePuzzlePreset.sphereSize),  "Size");
+        Field(nameof(GatePuzzlePreset.sphereSides), "Sides");
+        Field(nameof(GatePuzzlePreset.sphereRows),  "Rows");
+
+        Section("Rod", "The sphere is fixed on it, standing out of the pathways. Only while the puzzle is up.");
+        DrawPart(nameof(GatePuzzlePreset.rod), stones);
+        Field(nameof(GatePuzzlePreset.rodLength), "Length");
+        Field(nameof(GatePuzzlePreset.rodWidth),  "Width");
+
+        Section("Play", null);
+        Field(nameof(GatePuzzlePreset.returnTime),  "Return Time");
+        Field(nameof(GatePuzzlePreset.solvedPause), "Solved Pause");
+
+        Section("Sound", null);
+        Field(nameof(GatePuzzlePreset.scrapeSound),     "Scrape Sound");
+        Field(nameof(GatePuzzlePreset.scrapeVolume),    "Volume");
+        Field(nameof(GatePuzzlePreset.fullVolumeSpeed), "Full Volume Speed");
+        Field(nameof(GatePuzzlePreset.volumeSmoothing), "Volume Smoothing");
+
+        Section("Cinematic", null);
+        Field(nameof(GatePuzzlePreset.cinematic), "Cinematic");
+        using (new EditorGUI.DisabledScope(!working.cinematic))
+            Field(nameof(GatePuzzlePreset.cinematicHold), "Hold");
+
+        EditorGUILayout.EndScrollView();
+
+        if (_so.ApplyModifiedProperties())
+        {
+            GatePuzzlePreset.Changed();
+            Refresh();
+        }
+    }
+
+    private static void Section(string title, string note)
+    {
+        EditorGUILayout.Space();
+        EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+        if (note != null) EditorGUILayout.LabelField(note, EditorStyles.miniLabel);
+    }
+
+    private void Field(string property, string label)
+    {
+        var p = _so.FindProperty(property);
+        EditorGUILayout.PropertyField(p, new GUIContent(label, p.tooltip));
+    }
+
+    // A part's stone, picked from the world's stone types, its stone scale and its brightness.
+    private void DrawPart(string property, int stones)
+    {
+        var part       = _so.FindProperty(property);
+        var stone      = part.FindPropertyRelative(nameof(GatePuzzlePreset.Part.stone));
+        var stoneScale = part.FindPropertyRelative(nameof(GatePuzzlePreset.Part.stoneScale));
+        var brightness = part.FindPropertyRelative(nameof(GatePuzzlePreset.Part.brightness));
+
+        int value   = stone.intValue;
+        bool missing = value < 1 || value > stones;
+        int  options = stones + (missing ? 1 : 0);
+        var  labels  = new GUIContent[options];
+        for (int i = 0; i < stones; i++)
+            labels[i] = new GUIContent("Stone " + RiverRunShadingSettings.StoneLetter(i));
+        if (missing)
+            labels[stones] = new GUIContent(value < 1
+                ? "(none — draws as A)"
+                : "Stone " + RiverRunShadingSettings.StoneLetter(value - 1) + " (removed — draws as A)");
+
+        int index  = missing ? stones : value - 1;
+        int picked = EditorGUILayout.Popup(new GUIContent("Stone",
+            "Which of the Run Shading Tuner's stone types this part is drawn in."), index, labels);
+        if (picked != index && picked < stones) stone.intValue = picked + 1;
+
+        EditorGUILayout.PropertyField(stoneScale, new GUIContent("Stone Scale", stoneScale.tooltip));
+        EditorGUILayout.PropertyField(brightness, new GUIContent("Brightness",  brightness.tooltip));
+    }
+
+    // How many stone types the open world holds — the Run Shading Tuner's while it is live.
+    private static int StoneTypeCount()
+    {
+        var settings = RiverRunShadingSettings.Live;
+        if (settings == null)
+        {
+            var controller = Object.FindAnyObjectByType<LevelSelectDataController>();
+            var data       = controller != null ? controller.DesignerData : null;
+            settings = data != null && data.structurePreset != null ? data.structurePreset.runShading : null;
+        }
+
+        int held = settings?.stoneTypes?.Count ?? 0;
+        return Mathf.Clamp(held, RiverRunShadingSettings.FixedStoneTypes, RiverRunShadingSettings.MaxStoneTypes);
+    }
+
+    private void DrawPresetRow()
+    {
+        var before = TunerLoadedPreset.TintRow(activePreset, loadedPreset);
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            var picked = LevelSelectRiverPresetLibrary.DrawPicker(
+                new GUIContent("Active Preset",
+                               "The gate puzzle presets kept in " + Folder + ". A screen wears whichever " +
+                               "the Level Select Designer gives it."),
+                activePreset, Folder);
+
+            var chosen = (GatePuzzlePreset)EditorGUILayout.ObjectField(
+                picked, typeof(GatePuzzlePreset), false, GUILayout.Width(150f));
+
+            if (chosen != activePreset) SetActivePreset(chosen);
+        }
+        GUI.backgroundColor = before;
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            using (new EditorGUI.DisabledScope(activePreset == null))
+                if (GUILayout.Button("Load")) LoadFromPreset();
+            using (new EditorGUI.DisabledScope(!TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)))
+                if (GUILayout.Button("Save")) SaveToPreset();
+            if (GUILayout.Button("Save as New")) SaveAsNewPreset();
+        }
+
+        TunerLoadedPreset.DrawNotLoaded(activePreset, loadedPreset);
+
+        if (activePreset == null)
+        {
+            EditorGUILayout.HelpBox(
+                "Assign a preset to enable Load and Save, or tune first and Save as New. Apply Live " +
+                "drives the screens wearing the active preset (Level Select Designer > a rim node's " +
+                "Screen > Interact > Shows: Gate Puzzle > Preset).",
+                MessageType.Info);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // PRESETS
+    // ─────────────────────────────────────────────────────────────
+
+    private void SetActivePreset(GatePuzzlePreset preset)
+    {
+        HandBack();
+        activePreset = preset;
+        RememberPreset();
+        ApplyShowPuzzle();
+        if (activePreset != null) LoadFromPreset();
+    }
+
+    private void RememberPreset()
+    {
+        if (activePreset == null)
+        {
+            EditorPrefs.DeleteKey(PrefPreset);
+            return;
+        }
+
+        EditorPrefs.SetString(
+            PrefPreset,
+            AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(activePreset)));
+    }
+
+    private void LoadFromPreset()
+    {
+        if (activePreset == null) return;
+
+        working.CopySettingsFrom(activePreset);
+        loadedPreset = activePreset;
+        _so = new SerializedObject(working);
+        TakeOver();
+        Repaint();
+    }
+
+    private void SaveToPreset(string reminder = null, bool ask = true)
+    {
+        if (activePreset == null || !TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)) return;
+
+        if (ask && !EditorUtility.DisplayDialog(
+                "Save Gate Puzzle",
+                reminder +
+                $"Overwrite '{activePreset.name}' with the current tuner values?\n\n" +
+                TunerSaveChanges.Describe(activePreset, p => p.CopySettingsFrom(working)),
+                "Save", "Cancel"))
+            return;
+
+        Undo.RecordObject(activePreset, "Save Gate Puzzle");
+        activePreset.CopySettingsFrom(working);
+        EditorUtility.SetDirty(activePreset);
+        AssetDatabase.SaveAssetIfDirty(activePreset);
+        GatePuzzlePreset.Changed();
+        Refresh();
+
+        Debug.Log($"[GatePuzzleTuner] Saved to {activePreset.name}");
+    }
+
+    // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
+    private void RemindToSave() => _saveReminder.Tick(this, activePreset,
+        () => working != null && TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)
+            ? TunerSaveChanges.List(activePreset, p => p.CopySettingsFrom(working))
+            : null,
+        (unsaved, message) => (hasUnsavedChanges, saveChangesMessage) = (unsaved, message),
+        reminder => SaveToPreset(reminder));
+
+    // Save on the "unsaved changes" prompt when closing — that prompt has listed them already.
+    public override void SaveChanges()
+    {
+        SaveToPreset(ask: false);
+        base.SaveChanges();
+    }
+
+    private void SaveAsNewPreset()
+    {
+        string path = EditorUtility.SaveFilePanelInProject(
+            "Save Gate Puzzle Preset", "NewGatePuzzlePreset", "asset",
+            "Choose save location", LevelSelectRiverPresetLibrary.EnsureFolder(Folder));
+        if (string.IsNullOrEmpty(path)) return;
+
+        HandBack();
+
+        var preset = CreateInstance<GatePuzzlePreset>();
+        preset.CopySettingsFrom(working);
+        AssetDatabase.CreateAsset(preset, path);
+        AssetDatabase.SaveAssets();
+
+        activePreset = preset;
+        loadedPreset = preset;
+        RememberPreset();
+        ApplyShowPuzzle();
+        TakeOver();
+
+        Debug.Log($"[GatePuzzleTuner] Saved new preset at {path}");
+    }
+}

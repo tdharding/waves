@@ -29,6 +29,8 @@ public partial class LevelSelectDesignerWindow
     private int    _selectedPipeSupport = -1;
     private bool   _isDrawingPipe;
     private bool   _isDraggingPipe;
+    // Set once a held pipe node or support really moves, so a click that only selects it doesn't rebuild.
+    private bool   _pipeNodeMoved;
     private Vector2 _pipeDragOffset;
 
     private static float PipeNodeRadius => LevelSelectDesignerSettings.PipeNodeSize;
@@ -77,6 +79,42 @@ public partial class LevelSelectDesignerWindow
             distances.Add(n.hubLeadInDistance);
         }
         return leadIns.Count == 0 ? nodes : PipeMesh.WithLeadIns(nodes, leadIns, distances);
+    }
+
+    /// <summary>The pipe's thickness at each node — its own where it overrides it.</summary>
+    private static List<float> PipeNodeThicknesses(LevelSelectDesignerData.DesignerPipe pipe)
+    {
+        var thick = new List<float>(pipe.nodes.Count);
+        for (int i = 0; i < pipe.nodes.Count; i++) thick.Add(pipe.ThicknessAt(i));
+        return thick;
+    }
+
+    /// <summary>
+    /// The thickness at each of <see cref="PipeLinePoints"/>' points, a hub's lead-ins taking
+    /// the hub's — or null when no node overrides it, so the pipe is built one thickness all along.
+    /// </summary>
+    private static List<float> PipeLineThicknesses(LevelSelectDesignerData.DesignerPipe pipe)
+    {
+        if (!pipe.HasThicknessOverride) return null;
+        var leadIns = new List<int>();
+        for (int i = 0; i < pipe.nodes.Count; i++)
+            if (pipe.nodes[i].hub && pipe.nodes[i].hubLeadIns) leadIns.Add(i);
+        return PipeMesh.ThicknessesWithLeadIns(PipeNodeThicknesses(pipe), pipe.nodes.Count, leadIns);
+    }
+
+    /// <summary>
+    /// The pipe's rounded centre line as the build draws it, and the thickness at each of its
+    /// points — the pipe's own all along when no node overrides it.
+    /// </summary>
+    private List<Vector3> PipeCentreLine(LevelSelectDesignerData.DesignerPipe pipe, out List<float> thickness)
+    {
+        var points = PipeLinePoints(pipe);
+        var lineThick = PipeLineThicknesses(pipe);
+        if (lineThick != null) return PipeMesh.CentreLine(points, lineThick, out thickness);
+
+        var line = PipeMesh.CentreLine(points, pipe.pipeThickness);
+        thickness = Enumerable.Repeat(pipe.pipeThickness, line.Count).ToList();
+        return line;
     }
 
     // ─────────────────────────────────────────────
@@ -241,20 +279,36 @@ public partial class LevelSelectDesignerWindow
             // a darker line down the middle for the hollow.
             if (pipe.nodes.Count >= 2)
             {
-                var line   = PipeMesh.CentreLine(PipeLinePoints(pipe), pipe.pipeThickness);
-                var canvas = line.Select(p => (Vector3)WorldToCanvas(p)).ToArray();
-                float width = Mathf.Max(3f, pipe.pipeThickness * _zoom);
-
-                Handles.color = PipeFaded(body);
-                DrawSolidLine(width, canvas);
-                float hollow = Mathf.Max(0f, pipe.pipeThickness - pipe.wallThickness * 2f) * _zoom;
-                if (hollow > 1f)
+                var line = PipeCentreLine(pipe, out var thick);
+                if (pipe.HasThicknessOverride)
                 {
-                    Handles.color = PipeFaded(bore);
-                    DrawSolidLine(Mathf.Max(1f, hollow), canvas);
+                    // A pipe that changes thickness: the band laid piece by piece, each as wide as
+                    // the pipe is there.
+                    float px = 1f / Mathf.Max(1e-4f, _zoom);
+                    Handles.color = PipeFaded(body);
+                    DrawPipeBand(line, i => Mathf.Max(3f * px, thick[i]) * 0.5f);
+                    if (thick.Exists(t => (t - pipe.wallThickness * 2f) * _zoom > 1f))
+                    {
+                        Handles.color = PipeFaded(bore);
+                        DrawPipeBand(line, i => Mathf.Max(0f, thick[i] - pipe.wallThickness * 2f) * 0.5f);
+                    }
+                }
+                else
+                {
+                    var canvas = line.Select(p => (Vector3)WorldToCanvas(p)).ToArray();
+                    float width = Mathf.Max(3f, pipe.pipeThickness * _zoom);
+
+                    Handles.color = PipeFaded(body);
+                    DrawSolidLine(width, canvas);
+                    float hollow = Mathf.Max(0f, pipe.pipeThickness - pipe.wallThickness * 2f) * _zoom;
+                    if (hollow > 1f)
+                    {
+                        Handles.color = PipeFaded(bore);
+                        DrawSolidLine(Mathf.Max(1f, hollow), canvas);
+                    }
                 }
 
-                DrawPipeSupports(pipe, line, selected);
+                DrawPipeSupports(pipe, line, thick, selected);
                 DrawPipeHubs(pipe);
             }
 
@@ -320,15 +374,27 @@ public partial class LevelSelectDesignerWindow
         }
     }
 
+    // A band down the centre line, halfWidth(i) world units either side of point i, drawn as
+    // one quad per piece in the current Handles.color.
+    private void DrawPipeBand(List<Vector3> line, Func<int, float> halfWidth)
+    {
+        var left  = RimCanvasPoints(line, i =>  halfWidth(i));
+        var right = RimCanvasPoints(line, i => -halfWidth(i));
+        for (int i = 0; i < line.Count - 1; i++)
+            Handles.DrawAAConvexPolygon(left[i], left[i + 1], right[i + 1], right[i]);
+    }
+
     // Each support as a short bar laid across the pipe, as wide as the ring and as thick as the stem.
-    private void DrawPipeSupports(LevelSelectDesignerData.DesignerPipe pipe, List<Vector3> line, bool selected)
+    private void DrawPipeSupports(LevelSelectDesignerData.DesignerPipe pipe, List<Vector3> line,
+                                  List<float> lineThick, bool selected)
     {
         var nodes = PipeNodePoints(pipe);
         for (int i = 0; i < pipe.supports.Count; i++)
         {
-            if (!TryPipeSupportCanvas(pipe, nodes, line, i, out Vector2 at, out Vector2 across)) continue;
+            if (!TryPipeSupportCanvas(pipe, nodes, line, lineThick, i, out Vector2 at, out Vector2 across,
+                                      out float thickness)) continue;
 
-            float half  = Mathf.Max(8f, (pipe.pipeThickness * 0.5f + pipe.ringOverhang) * _zoom + 3f);
+            float half  = Mathf.Max(8f, (thickness * 0.5f + pipe.ringOverhang) * _zoom + 3f);
             float thick = Mathf.Max(2.5f, pipe.supportThickness * _zoom);
 
             Handles.color = PipeFaded(LevelSelectDesignerSettings.PipeOutlineColour);
@@ -339,14 +405,20 @@ public partial class LevelSelectDesignerWindow
         }
     }
 
-    /// <summary>Canvas position of a support, and the canvas direction straight across the pipe there.</summary>
+    /// <summary>
+    /// Canvas position of a support, the canvas direction straight across the pipe there, and
+    /// the pipe's thickness there.
+    /// </summary>
     private bool TryPipeSupportCanvas(LevelSelectDesignerData.DesignerPipe pipe, List<Vector3> nodes,
-                                      List<Vector3> line, int index, out Vector2 at, out Vector2 across)
+                                      List<Vector3> line, List<float> thick, int index,
+                                      out Vector2 at, out Vector2 across, out float thickness)
     {
         at = across = default;
+        thickness = pipe.pipeThickness;
         if (pipe.nodes.Count < 2 || index < 0 || index >= pipe.supports.Count) return false;
 
-        PipeMesh.SupportOnLine(nodes, line, ToMeshSupport(pipe.supports[index]), out Vector3 p, out Vector3 t);
+        PipeMesh.SupportOnLine(nodes, line, thick, ToMeshSupport(pipe.supports[index]),
+                               out Vector3 p, out Vector3 t, out thickness);
         at = WorldToCanvas(p);
         Vector2 dir = WorldToCanvas(p + t) - at;
         if (dir.sqrMagnitude < 1e-8f) dir = Vector2.right;
@@ -388,12 +460,13 @@ public partial class LevelSelectDesignerWindow
             if (pipe.nodes.Count < 2 || pipe.supports.Count == 0) continue;
 
             var nodes = PipeNodePoints(pipe);
-            var line  = PipeMesh.CentreLine(nodes, pipe.pipeThickness);
-            float half = Mathf.Max(8f, (pipe.pipeThickness * 0.5f + pipe.ringOverhang) * _zoom + 3f);
+            var line  = PipeCentreLine(pipe, out var thick);
 
             for (int i = pipe.supports.Count - 1; i >= 0; i--)
             {
-                if (!TryPipeSupportCanvas(pipe, nodes, line, i, out Vector2 at, out Vector2 across)) continue;
+                if (!TryPipeSupportCanvas(pipe, nodes, line, thick, i, out Vector2 at, out Vector2 across,
+                                          out float thickness)) continue;
+                float half = Mathf.Max(8f, (thickness * 0.5f + pipe.ringOverhang) * _zoom + 3f);
                 if (DistanceToSegment(canvas, at - across * half, at + across * half) > PipeHitReach * 0.6f) continue;
                 pipeId = pipe.pipeId; support = i;
                 return true;
@@ -412,7 +485,8 @@ public partial class LevelSelectDesignerWindow
             if (pipe.nodes.Count < 2) continue;
 
             NearestPipeLeg(pipe, canvas, out int l, out float t, out float dist);
-            if (dist > Mathf.Max(PipeHitReach, pipe.pipeThickness * _zoom * 0.5f + 3f)) continue;
+            float thickest = Mathf.Max(pipe.ThicknessAt(l), pipe.ThicknessAt(l + 1));
+            if (dist > Mathf.Max(PipeHitReach, thickest * _zoom * 0.5f + 3f)) continue;
             pipeId = pipe.pipeId; leg = l; along = t;
             return true;
         }
@@ -482,6 +556,7 @@ public partial class LevelSelectDesignerWindow
                 var pipe = SelectedPipe;
                 _pipeDragOffset = e.mousePosition - WorldToCanvas(PipeNodeWorldFlat(pipe.nodes[node]));
                 _isDraggingPipe = true;
+                _pipeNodeMoved  = false;
                 e.Use();
                 return;
             }
@@ -490,6 +565,7 @@ public partial class LevelSelectDesignerWindow
             {
                 SelectPipe(supportPipe, -1, support);
                 _isDraggingPipe = true;
+                _pipeNodeMoved  = false;
                 e.Use();
                 return;
             }
@@ -503,6 +579,7 @@ public partial class LevelSelectDesignerWindow
                     pipe.supports.Add(new LevelSelectDesignerData.PipeSupport { leg = leg, along = along });
                     SelectPipe(pipeId, -1, pipe.supports.Count - 1);
                     _isDraggingPipe = true;
+                    _pipeNodeMoved  = false;
                     MarkDirty();
                     RebuildPipe(pipe);
                 }
@@ -550,6 +627,7 @@ public partial class LevelSelectDesignerWindow
                 Undo.RecordObject(_data, "Move Pipe Node");
                 Vector2 xz = CanvasToWorld2D(e.mousePosition - _pipeDragOffset);
                 pipe.nodes[_selectedPipeNode].positionXZ = xz;
+                _pipeNodeMoved = true;
                 MarkDirty();
             }
             else if (pipe != null && _selectedPipeSupport >= 0 && _selectedPipeSupport < pipe.supports.Count)
@@ -558,6 +636,7 @@ public partial class LevelSelectDesignerWindow
                 NearestPipeLeg(pipe, e.mousePosition, out int leg, out float along, out _);
                 pipe.supports[_selectedPipeSupport].leg   = leg;
                 pipe.supports[_selectedPipeSupport].along = along;
+                _pipeNodeMoved = true;
                 MarkDirty();
             }
             Repaint();
@@ -568,7 +647,7 @@ public partial class LevelSelectDesignerWindow
         if (e.type == EventType.MouseUp && _isDraggingPipe)
         {
             _isDraggingPipe = false;
-            RebuildPipe(SelectedPipe);
+            if (_pipeNodeMoved) RebuildPipe(SelectedPipe);
             e.Use();
         }
     }
@@ -694,6 +773,13 @@ public partial class LevelSelectDesignerWindow
                 fresh.height         = (pipe.HeightAt(prev) + pipe.HeightAt(at)) * 0.5f;
             }
 
+            // And between two with their own thicknesses, between those thicknesses.
+            if (nodes[prev].overrideThickness || nodes[at].overrideThickness)
+            {
+                fresh.overrideThickness = true;
+                fresh.thickness         = (pipe.ThicknessAt(prev) + pipe.ThicknessAt(at)) * 0.5f;
+            }
+
             foreach (var s in pipe.supports)
             {
                 if (s.leg > prev) s.leg++;
@@ -712,8 +798,10 @@ public partial class LevelSelectDesignerWindow
             fresh = new LevelSelectDesignerData.PipeNode
             {
                 positionXZ     = endNode.positionXZ + (endNode.positionXZ - inner) * 0.5f,
-                overrideHeight = endNode.overrideHeight,
-                height         = endNode.height,
+                overrideHeight    = endNode.overrideHeight,
+                height            = endNode.height,
+                overrideThickness = endNode.overrideThickness,
+                thickness         = endNode.thickness,
             };
             if (atStart) foreach (var s in pipe.supports) s.leg++;
             at = atStart ? 0 : count;
@@ -777,6 +865,8 @@ public partial class LevelSelectDesignerWindow
         // The selected node's own height.
         bool  nodeOverride = false;
         float nodeHeight   = 0f;
+        bool  thickOverride = false;
+        float nodeThickness = 0f;
         bool  hasNode      = _selectedPipeNode >= 0 && _selectedPipeNode < pipe.nodes.Count;
         bool  hub = false, hubLeadIns = false, hubFlip = false;
         float hubLeadInDistance = 0f, sleeveRadius = 0f, sleeveThickness = 0f, ringRadius = 0f, ringThickness = 0f;
@@ -795,7 +885,11 @@ public partial class LevelSelectDesignerWindow
         {
             var node = pipe.nodes[_selectedPipeNode];
             EditorGUILayout.Space(2);
-            EditorGUILayout.LabelField($"Node {_selectedPipeNode + 1}", EditorStyles.miniBoldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField($"Node {_selectedPipeNode + 1}", EditorStyles.miniBoldLabel);
+                DrawNodePingButton(PipeNodeWorld(pipe, _selectedPipeNode));
+            }
             nodeOverride = EditorGUILayout.Toggle(
                 new GUIContent("Override Height", "Give this node its own height. Left off, it takes the pipe's."),
                 node.overrideHeight);
@@ -803,6 +897,15 @@ public partial class LevelSelectDesignerWindow
                 nodeHeight = EditorGUILayout.FloatField(
                     new GUIContent("Height", "How far the pipe's centre line stands above the water at this node."),
                     nodeOverride ? node.height : pipe.height);
+
+            thickOverride = EditorGUILayout.Toggle(
+                new GUIContent("Override Thickness", "Give this node its own pipe thickness. Left off, it takes " +
+                                                     "the pipe's. The pipe eases from one node's thickness to the next."),
+                node.overrideThickness);
+            using (new EditorGUI.DisabledScope(!thickOverride))
+                nodeThickness = EditorGUILayout.FloatField(
+                    new GUIContent("Thickness", "The pipe's thickness across the outside at this node."),
+                    thickOverride ? node.thickness : pipe.pipeThickness);
 
             hub = EditorGUILayout.Toggle(
                 new GUIContent("Hub", "Make this node a hub: a sleeve round the pipe with a ring standing out of it " +
@@ -859,6 +962,10 @@ public partial class LevelSelectDesignerWindow
                 if (nodeOverride && !node.overrideHeight) nodeHeight = pipe.height;
                 node.overrideHeight = nodeOverride;
                 if (nodeOverride) node.height = Mathf.Max(0f, nodeHeight);
+
+                if (thickOverride && !node.overrideThickness) nodeThickness = pipe.pipeThickness;
+                node.overrideThickness = thickOverride;
+                if (thickOverride) node.thickness = Mathf.Max(0.01f, nodeThickness);
 
                 node.hub = hub;
                 if (hub && string.IsNullOrEmpty(node.hubId)) node.hubId = Guid.NewGuid().ToString();
@@ -945,6 +1052,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildPipe(LevelSelectDesignerData.DesignerPipe pipe)
     {
+        if (HeldByGenerateLock("RebuildPipe", pipe?.pipeId)) return;
         if (pipe == null || pipe.nodes.Count < 2) return;
 
         var record = FindObjectsOfType<PipeMesh>().FirstOrDefault(r => r.pipeId == pipe.pipeId);
@@ -998,7 +1106,7 @@ public partial class LevelSelectDesignerWindow
         var mesh = SaveGeneratedMesh(name, PipeMesh.Build(
             PipeNodePoints(pipe), pipe.supports.Select(ToMeshSupport).ToList(),
             pipe.pipeThickness, pipe.wallThickness, pipe.supportThickness, pipe.ringOverhang,
-            -_data.RunDepth, StoneShadingForBuild, PipeLinePoints(pipe), hubs));
+            -_data.RunDepth, StoneShadingForBuild, PipeLinePoints(pipe), hubs, PipeLineThicknesses(pipe)));
         if (mesh == null) return;
 
         var filter = go.GetComponent<MeshFilter>();
@@ -1045,7 +1153,8 @@ public partial class LevelSelectDesignerWindow
 
         var rods = PipeMesh.CollisionRods(
             PipeNodePoints(pipe), pipe.supports.Select(ToMeshSupport).ToList(),
-            pipe.pipeThickness, pipe.supportThickness, -_data.RunDepth);
+            pipe.pipeThickness, pipe.supportThickness, -_data.RunDepth,
+            pipe.HasThicknessOverride ? PipeNodeThicknesses(pipe) : null);
 
         for (int i = 0; i < rods.Count; i++)
         {

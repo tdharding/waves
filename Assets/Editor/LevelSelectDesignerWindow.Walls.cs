@@ -33,6 +33,8 @@ public partial class LevelSelectDesignerWindow
     private int     _selectedWallNode = -1;
     private bool    _isDrawingWall;
     private bool    _isDraggingWall;
+    // Set once a held wall node really moves, so a click that only selects it doesn't rebuild.
+    private bool    _wallNodeMoved;
     private Vector2 _wallDragOffset;
 
     private static float WallNodeRadius => LevelSelectDesignerSettings.WallNodeSize;
@@ -79,7 +81,11 @@ public partial class LevelSelectDesignerWindow
                 holeEdgeUnevenness = n.holeEdgeUnevenness,
                 holeEdgeRoundness  = n.holeEdgeRoundness,
                 holeCornerCurve      = n.holeCornerCurve,
-                holeCornerComplexity = n.holeCornerComplexity,
+                holeGrid                = n.holeGrid,
+                holeGridSpacing         = n.holeGridSpacing,
+                holeGridThickness       = n.holeGridThickness,
+                holeGridReach           = n.holeGridReach,
+                holeGridReachUnevenness = n.holeGridReachUnevenness,
                 column       = n.hasColumn,
                 columnRadius = n.columnRadius,
                 columnHeight = n.columnHeight,
@@ -306,7 +312,9 @@ public partial class LevelSelectDesignerWindow
             {
                 SelectWall(nodeWall, node);
                 _wallDragOffset = e.mousePosition - WorldToCanvas(WallNodeWorldFlat(SelectedWall.nodes[node]));
+                BeginWallNodeSlide(e, SelectedWall, node);   // Alt+drag slides it along the wall
                 _isDraggingWall = true;
+                _wallNodeMoved  = false;
                 e.Use();
                 return;
             }
@@ -346,7 +354,8 @@ public partial class LevelSelectDesignerWindow
             if (wall != null && _selectedWallNode >= 0 && _selectedWallNode < wall.nodes.Count)
             {
                 Undo.RecordObject(_data, "Move Wall Node");
-                wall.nodes[_selectedWallNode].positionXZ = CanvasToWorld2D(e.mousePosition - _wallDragOffset);
+                wall.nodes[_selectedWallNode].positionXZ = WallNodeDragTo(e.mousePosition - _wallDragOffset);
+                _wallNodeMoved = true;
                 MarkDirty();
             }
             Repaint();
@@ -357,7 +366,8 @@ public partial class LevelSelectDesignerWindow
         if (e.type == EventType.MouseUp && _isDraggingWall)
         {
             _isDraggingWall = false;
-            RebuildWall(SelectedWall);
+            _wallSlideLine  = null;
+            if (_wallNodeMoved) RebuildWall(SelectedWall);
             e.Use();
         }
     }
@@ -591,17 +601,19 @@ public partial class LevelSelectDesignerWindow
         }
 
         // One box per node, as the river nodes have: open a node and everything on it shows inside
-        // its box. Only one is open at a time — the selected node, drawn first under "Selected:".
+        // its box. Only one is open at a time — the selected node, drawn first under "Selected:",
+        // and again in its own place in the list, highlighted but closed.
         int insertAt = -1;
-        foreach (int i in SelectedFirst(count, _selectedWallNode))
+        foreach (var (i, atTop) in SelectedFirst(count, _selectedWallNode))
         {
             var node = wall.nodes[i];
-            bool isOpen = i == _selectedWallNode;
+            bool isSelected = i == _selectedWallNode;
+            bool isOpen     = atTop;
 
-            if (isOpen) EditorGUILayout.LabelField("Selected:", EditorStyles.miniBoldLabel);
+            if (atTop) EditorGUILayout.LabelField("Selected:", EditorStyles.miniBoldLabel);
 
             var prevBg = GUI.backgroundColor;
-            if (isOpen) GUI.backgroundColor = new Color(0.3f, 0.7f, 1f);
+            if (isSelected) GUI.backgroundColor = new Color(0.3f, 0.7f, 1f);
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
             GUI.backgroundColor = prevBg;
 
@@ -614,7 +626,7 @@ public partial class LevelSelectDesignerWindow
                                (node.HasDestruction ? "  ◡ destruction" : "") +
                                (node.overrideHeight ? $"  h {node.height:0.##}" : "");
                 if (GUILayout.Button(label, EditorStyles.label))
-                    SelectWall(wall.wallId, isOpen ? -1 : i);
+                    SelectWall(wall.wallId, isSelected ? -1 : i);
 
                 // Before/After only on the open node, to keep the list readable.
                 if (isOpen)
@@ -794,6 +806,16 @@ public partial class LevelSelectDesignerWindow
                 DrawLollipopPresetRow(node.towerPreset, node.tower,
                                       p => node.towerPreset = p, t => node.tower = t);
                 tower      = node.tower;   // read back: picking a preset just loaded it
+                bool  texOn    = node.towerTextureScaleOverride;
+                float texScale = node.towerTextureScale;
+                if (DrawTextureScaleOverrideField(ref texOn, ref texScale))
+                {
+                    Undo.RecordObject(_data, "Edit Texture Scale Override");
+                    node.towerTextureScaleOverride = texOn;
+                    node.towerTextureScale         = texScale;
+                    MarkDirty();
+                    ApplyTextureScaleOverrideLive(WallTowerName(wall, index), texOn, texScale);
+                }
                 towerScale = DrawLollipopScaleField(node.towerScale);
             }
             perch = DrawPerchBlock(node.towerPerch);
@@ -839,7 +861,9 @@ public partial class LevelSelectDesignerWindow
         int   holeEdgeComplexity = node.holeEdgeComplexity;
         float holeEdgeDepth = node.holeEdgeDepth, holeEdgeUnevenness = node.holeEdgeUnevenness,
               holeEdgeRoundness = node.holeEdgeRoundness, holeCornerCurve = node.holeCornerCurve;
-        int   holeCornerComplexity = node.holeCornerComplexity;
+        bool  holeGrid = node.holeGrid;
+        float holeGridSpacing = node.holeGridSpacing, holeGridThickness = node.holeGridThickness,
+              holeGridReach = node.holeGridReach, holeGridReachUnevenness = node.holeGridReachUnevenness;
         if (!hasColumn && !hasTower && !hasPorthole)
         {
             destruction = EditorGUILayout.Toggle(
@@ -860,31 +884,51 @@ public partial class LevelSelectDesignerWindow
                                                   "top, when the wall has a lip — before the edge's rounded shapes."),
                     node.holeHeight);
                 holeEdgeComplexity = EditorGUILayout.IntSlider(
-                    new GUIContent("Hole Edge Complexity", "How many rounded shapes run along the hole's edge. " +
-                                                           "0 = a plain round hole."),
+                    new GUIContent("Hole Edge Complexity", "How many spikes of wall run evenly along the hole's whole " +
+                                                           "edge, curved corners included, each pointing out from " +
+                                                           "the edge into the hole. 0 = a plain round hole."),
                     node.holeEdgeComplexity, 0, 16);
                 holeEdgeDepth = EditorGUILayout.Slider(
-                    new GUIContent("Hole Edge Depth", "How far the edge's rounded shapes reach out past the hole, " +
-                                                      "as a share of its size."),
+                    new GUIContent("Hole Edge Depth", "How far the spikes reach into the hole: at 1 each is as " +
+                                                      "long as it is wide."),
                     node.holeEdgeDepth, 0f, 1f);
                 holeEdgeUnevenness = EditorGUILayout.Slider(
-                    new GUIContent("Hole Edge Unevenness", "How much the edge's rounded shapes differ from each other " +
-                                                           "in length, width and spacing. 0 = all alike."),
+                    new GUIContent("Hole Edge Unevenness", "How much the spikes differ from each other in length, " +
+                                                           "width, spacing and where their tips sit. 0 = all alike."),
                     node.holeEdgeUnevenness, 0f, 1f);
                 holeEdgeRoundness = EditorGUILayout.Slider(
-                    new GUIContent("Hole Edge Roundness", "The shape of each rounded shape on the edge: low = broad " +
-                                                          "gentle waves, high = full rounded tips."),
+                    new GUIContent("Hole Edge Roundness", "How smooth the spikes are: 0 = sharp points with sharp " +
+                                                          "dips between, 1 = smooth waves."),
                     node.holeEdgeRoundness, 0f, 1f);
                 holeCornerCurve = EditorGUILayout.Slider(
                     new GUIContent("Hole Corner Curve", "How far each top corner of the hole curves away: out along " +
                                                         "the wall's top by up to Hole Width, down the hole's side by " +
                                                         "up to Hole Height. 0 = sharp corners."),
                     node.holeCornerCurve, 0f, 1f);
-                holeCornerComplexity = EditorGUILayout.IntSlider(
-                    new GUIContent("Hole Corner Complexity", "How many rounded shapes are broken into each curved " +
-                                                             "corner — sized by Hole Edge Depth, Unevenness and " +
-                                                             "Roundness. 0 = a smooth curve."),
-                    node.holeCornerComplexity, 0, 16);
+                holeGrid = EditorGUILayout.Toggle(
+                    new GUIContent("Hole Grid", "A grid of square bars inside the wall, left showing where the " +
+                                                "hole broke it: each bar comes out of the hole's edge and reaches " +
+                                                "into the hole."),
+                    node.holeGrid);
+                if (holeGrid)
+                {
+                    EditorGUI.indentLevel++;
+                    holeGridSpacing = EditorGUILayout.FloatField(
+                        new GUIContent("Grid Spacing", "How far apart the grid's bars are, along the wall and up it."),
+                        node.holeGridSpacing);
+                    holeGridThickness = EditorGUILayout.FloatField(
+                        new GUIContent("Grid Thickness", "How thick each of the grid's square bars is."),
+                        node.holeGridThickness);
+                    holeGridReach = EditorGUILayout.FloatField(
+                        new GUIContent("Grid Reach", "How far the grid's bars reach out of the hole's edge into the " +
+                                                     "hole. Big enough, they meet across it and the grid fills the hole."),
+                        node.holeGridReach);
+                    holeGridReachUnevenness = EditorGUILayout.Slider(
+                        new GUIContent("Grid Reach Unevenness", "How much the bars' reach differs from bar to bar. " +
+                                                                "0 = all reach the same."),
+                        node.holeGridReachUnevenness, 0f, 1f);
+                    EditorGUI.indentLevel--;
+                }
                 EditorGUI.indentLevel--;
             }
         }
@@ -921,7 +965,23 @@ public partial class LevelSelectDesignerWindow
             node.holeEdgeUnevenness = holeEdgeUnevenness;
             node.holeEdgeRoundness  = holeEdgeRoundness;
             node.holeCornerCurve      = holeCornerCurve;
-            node.holeCornerComplexity = holeCornerComplexity;
+            // Ticking Hole Grid with its numbers still the defaults (made for the default hole)
+            // starts them sized to this hole, in the same proportion to its width.
+            var fresh = new LevelSelectDesignerData.WallNode();
+            if (holeGrid && !node.holeGrid &&
+                holeGridSpacing == fresh.holeGridSpacing && holeGridThickness == fresh.holeGridThickness &&
+                holeGridReach == fresh.holeGridReach && fresh.holeWidth > 0f)
+            {
+                float scale = node.holeWidth / fresh.holeWidth;
+                holeGridSpacing   *= scale;
+                holeGridThickness *= scale;
+                holeGridReach     *= scale;
+            }
+            node.holeGrid                = holeGrid;
+            node.holeGridSpacing         = Mathf.Max(0.001f, holeGridSpacing);
+            node.holeGridThickness       = Mathf.Max(0.0005f, holeGridThickness);
+            node.holeGridReach           = Mathf.Max(0f, holeGridReach);
+            node.holeGridReachUnevenness = holeGridReachUnevenness;
             MarkDirty();
             RebuildAfterTowerEdit(wall, () => RebuildWall(wall));
         }
@@ -961,8 +1021,10 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildWall(LevelSelectDesignerData.DesignerWall wall)
     {
+        if (HeldByGenerateLock("RebuildWall", wall?.wallId)) return;
         if (wall == null || wall.nodes.Count < 2) return;
 
+        var stallWatch = System.Diagnostics.Stopwatch.StartNew();   // [PressStallDebug] temporary
         var record = FindObjectsOfType<WallMesh>().FirstOrDefault(r => r.wallId == wall.wallId);
         if (record != null)
         {
@@ -978,7 +1040,10 @@ public partial class LevelSelectDesignerWindow
             go.AddComponent<WallMesh>();
             BuildWall(wall, go);
         }
+        long stallBuilt = stallWatch.ElapsedMilliseconds;   // [PressStallDebug] temporary
         AssetDatabase.SaveAssets();
+        Debug.Log($"[PressStallDebug] RebuildWall {wall.wallId} ({wall.nodes.Count} nodes): build {stallBuilt} ms, " +
+                  $"SaveAssets {stallWatch.ElapsedMilliseconds - stallBuilt} ms");
     }
 
     private void BuildWall(LevelSelectDesignerData.DesignerWall wall, GameObject go)
@@ -1071,7 +1136,7 @@ public partial class LevelSelectDesignerWindow
             var node = wall.nodes[i];
             if (!Builds(node)) continue;
 
-            string towerName = $"{WallMeshName(wall)}_Tower{i + 1}";
+            string towerName = WallTowerName(wall, i);
 
             if (node.towerKind == LevelSelectDesignerData.TowerKind.Turret)
             {
@@ -1084,6 +1149,7 @@ public partial class LevelSelectDesignerWindow
                 built.transform.localScale    = Vector3.one;
 
                 ApplyPerch(built, node.towerPerch, Vector3.up * turret.TopY);
+                MarkLollipopHoles(built, null, 0f);
                 continue;
             }
 
@@ -1100,8 +1166,14 @@ public partial class LevelSelectDesignerWindow
 
             // Her feet go on the top of the orb.
             ApplyPerch(tower, node.towerPerch, Vector3.up * placed.TopY);
+            MarkLollipopHoles(tower, node.towerPreset, node.towerScale);
+            MarkTextureScaleOverride(tower, towerName, node.towerTextureScaleOverride, node.towerTextureScale);
         }
     }
+
+    /// <summary>The name of the tower standing on a wall's node <paramref name="index"/>, as it is built.</summary>
+    private static string WallTowerName(LevelSelectDesignerData.DesignerWall wall, int index)
+        => $"{WallMeshName(wall)}_Tower{index + 1}";
 
     // Named off the wall's id, which survives every regenerate — so the mesh asset is reused.
     private static string WallMeshName(LevelSelectDesignerData.DesignerWall wall)

@@ -355,6 +355,7 @@ public partial class LevelSelectDesignerWindow
                 {
                     screenSize   = topping.HasScreen ? topping.screenSize : 0f,
                     screenHeight = topping.HasScreen ? topping.ScreenHeight : 0f,
+                    screenDepth  = topping.HasScreenDepth ? topping.screenDepth : float.NaN,
                     waterDrop    = _data.WaterSurfaceDrop,
                     at           = node.position,
                     side         = side,
@@ -459,6 +460,10 @@ public partial class LevelSelectDesignerWindow
         (int)LevelSelectDesignerData.RimNodeTopper.TurretTower,
     };
 
+    /// <summary>The name of a rim node's tower on one platform (+1 right, -1 left), as it is built.</summary>
+    private static string RimNodeTowerName(string nodeId, int side)
+        => $"RimNodeTower_{SanitiseAssetName(nodeId)}_{(side > 0 ? "R" : "L")}";
+
     /// <summary>
     /// The On Top dropdown for one platform (+1 right, -1 left) and the fields for what it picks,
     /// then the Screen toggle and its fields — the two apart, so a platform can have both. Hands
@@ -487,6 +492,23 @@ public partial class LevelSelectDesignerWindow
             var fresh = rim.ToppingOn(side);
             edited.towerPreset = fresh.towerPreset;
             edited.tower       = fresh.tower;
+
+            // Live, so it goes onto the rim node now — and onto the copy, which the caller writes back.
+            bool  texOn    = edited.towerTextureScaleOverride;
+            float texScale = edited.towerTextureScale;
+            if (DrawTextureScaleOverrideField(ref texOn, ref texScale))
+            {
+                Undo.RecordObject(_data, "Edit Texture Scale Override");
+                var t = rim.ToppingOn(side);
+                t.towerTextureScaleOverride = texOn;
+                t.towerTextureScale         = texScale;
+                rim.SetToppingOn(side, t);
+                MarkDirty();
+                ApplyTextureScaleOverrideLive(RimNodeTowerName(rim.nodeId, side), texOn, texScale);
+            }
+            edited.towerTextureScaleOverride = texOn;
+            edited.towerTextureScale         = texScale;
+
             edited.towerScale  = DrawLollipopScaleField(edited.towerScale);
             edited.perch       = DrawPerchBlock(edited.perch);
         }
@@ -518,6 +540,18 @@ public partial class LevelSelectDesignerWindow
             edited.screenHeight = Mathf.Max(0f, EditorGUILayout.FloatField(
                 new GUIContent("Screen Height", "How tall the screen is. Held to what fits between " +
                                                 "the waterline and the top."), edited.ScreenHeight));
+            EditorGUI.BeginChangeCheck();
+            float depth = EditorGUILayout.FloatField(
+                new GUIContent("Screen Depth", "How far the screen is set in from the wall's face — on a " +
+                                               "slanted face, from the slanted surface. Below zero it stands " +
+                                               "out of the face instead, on a box. A screen never given one is " +
+                                               "set in a quarter of its size, which is the number shown."),
+                edited.ScreenDepth);
+            if (EditorGUI.EndChangeCheck())
+            {
+                edited.screenDepth    = depth;
+                edited.screenDepthSet = true;
+            }
             edited.interact = DrawInteractBlock(edited.interact);
             DrawScreenInteractExtras(edited, rim.nodeId, side);
         }
@@ -602,7 +636,17 @@ public partial class LevelSelectDesignerWindow
             go.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             go.AddComponent<MeshRenderer>().sharedMaterial = RimNodeScreenMaterial();
 
-            ApplyScreenInteract(go, rim.ToppingOn(side), rim.nodeId, side, screen.width, screen.height);
+            // The rim top beside the screen: the run's centre line, which runs along it, at its nearest point.
+            Vector3 rimTop = centres[0];
+            float   best   = float.MaxValue;
+            foreach (var c in centres)
+            {
+                float d = new Vector2(c.x - screen.centre.x, c.z - screen.centre.z).sqrMagnitude;
+                if (d < best) { best = d; rimTop = c; }
+            }
+
+            ApplyScreenInteract(go, rim.ToppingOn(side), rim.nodeId, side, screen.width, screen.height,
+                                piece.transform.TransformPoint(rimTop).y);
         }
 
         foreach (var top in tops)
@@ -630,6 +674,9 @@ public partial class LevelSelectDesignerWindow
                     // Her feet go on the top of the orb, which the tower works out from the sizes
                     // this mesh was just built to — resize it and she moves with it.
                     ApplyPerch(go, topping.perch, Vector3.up * tower.TopY);
+                    MarkLollipopHoles(go, topping.towerPreset, topping.towerScale);
+                    MarkTextureScaleOverride(go, $"RimNodeTower_{label}",
+                                             topping.towerTextureScaleOverride, topping.towerTextureScale);
                     ApplyOcclusion(go, rim.occlusion, rim.occlusionStyle);
                     break;
                 }
@@ -711,6 +758,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildRimNodesAt(string nodeId)
     {
+        if (HeldByGenerateLock("RebuildRimNodesAt", nodeId)) return;
         int found = 0;
         foreach (var record in FindObjectsOfType<RiverRunMesh>())
         {

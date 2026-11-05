@@ -112,6 +112,15 @@ public class LevelSelectRunShadingTuner : EditorWindow
 
     private void OnGUI()
     {
+        // An edit, Load or Save brings the "unsaved changes?" check forward, so closing straight
+        // after asks right. In a finally, so a button that ends in ExitGUI still counts.
+        EditorGUI.BeginChangeCheck();
+        try     { DrawTuner(); }
+        finally { if (EditorGUI.EndChangeCheck()) _saveReminder.Edited(); }
+    }
+
+    private void DrawTuner()
+    {
         if (_window == null) _window = new SerializedObject(this);
         runShading.EnsureStoneTypes();
         RiverRunDecalLibrary.AdoptOldSheet(runShading);
@@ -197,9 +206,6 @@ public class LevelSelectRunShadingTuner : EditorWindow
             "water it is meant to be sitting on.",
             MessageType.None);
 
-        EditorGUILayout.Space();
-        WhiteFadeTunerSection.Draw();
-
         EditorGUILayout.EndScrollView();
         _window.ApplyModifiedProperties();
         ApplyStoneListChange();
@@ -233,6 +239,8 @@ public class LevelSelectRunShadingTuner : EditorWindow
         ("Arena",           nameof(RiverRunShadingSettings.arenaInnerFace),      StoneDesignation.Arena),
         ("Arena Archways",  nameof(RiverRunShadingSettings.archwayInside),       StoneDesignation.ArenaArchways),
         ("Arena Doors",     nameof(RiverRunShadingSettings.doorSheet),           StoneDesignation.ArenaDoors),
+        ("Gate Puzzles",    nameof(RiverRunShadingSettings.gatePuzzleBackdrop),  StoneDesignation.GatePuzzles),
+        ("Structure Spheres", nameof(RiverRunShadingSettings.sphereOrb),         StoneDesignation.StructureSpheres),
     };
 
     /// <summary>
@@ -684,6 +692,8 @@ public class LevelSelectRunShadingTuner : EditorWindow
             case nameof(RiverRunShadingSettings.wallTop):
             case nameof(RiverRunShadingSettings.wallColumnTop):
                 return (int)StoneFaceKind.B;
+            case nameof(RiverRunShadingSettings.wallDamageGrid):
+                return (int)StoneFaceKind.D;
             case nameof(RiverRunShadingSettings.wallLipTop):
                 return SameAs(nameof(RiverRunShadingSettings.wallTop));
             case nameof(RiverRunShadingSettings.wallLipSides):
@@ -1578,11 +1588,11 @@ public class LevelSelectRunShadingTuner : EditorWindow
         Repaint();
     }
 
-    private void SaveToPreset(string reminder = null)
+    private void SaveToPreset(string reminder = null, bool ask = true)
     {
         if (!TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)) return;
 
-        if (!EditorUtility.DisplayDialog(
+        if (ask && !EditorUtility.DisplayDialog(
                 "Save Level Select Run Shading",
                 reminder +
                 $"Overwrite the run shading on '{activePreset.name}' with the current tuner " +
@@ -1600,11 +1610,20 @@ public class LevelSelectRunShadingTuner : EditorWindow
         Debug.Log($"[LevelSelectRunShadingTuner] Saved to {activePreset.name}");
     }
 
-    // Ten minutes of changes the preset hasn't got, and Save asks for itself.
-    private void RemindToSave() => _saveReminder.Tick(
-        () => TunerLoadedPreset.IsLoaded(activePreset, loadedPreset) &&
-              TunerSaveChanges.List(activePreset, p => p.runShading.CopyFrom(runShading)).Count > 0,
-        SaveToPreset);
+    // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
+    private void RemindToSave() => _saveReminder.Tick(this, activePreset,
+        () => TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)
+            ? TunerSaveChanges.List(activePreset, p => p.runShading.CopyFrom(runShading))
+            : null,
+        (unsaved, message) => (hasUnsavedChanges, saveChangesMessage) = (unsaved, message),
+        reminder => SaveToPreset(reminder));
+
+    // Save on the "unsaved changes" prompt when closing — that prompt has listed them already.
+    public override void SaveChanges()
+    {
+        SaveToPreset(ask: false);
+        base.SaveChanges();
+    }
 
     private void SaveAsNewPreset()
     {

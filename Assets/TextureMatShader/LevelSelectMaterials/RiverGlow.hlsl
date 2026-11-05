@@ -11,7 +11,7 @@
 //
 // Drop the RiverGlow subgraph between a graph's colour and its output (after Level Select Shadow,
 // so the glow still lights what the light leaves in shadow): Colour in, the same colour out,
-// brightened towards white where the river lights it. The water itself is not drawn with it.
+// brightened towards white (or, by Keep Bank Colour, its own colour) where the river lights it. The water itself is not drawn with it.
 //
 // The soul path glow is added here too, so every graph with this node gets it with no rewiring:
 // baked round each soul route's band, it comes up behind the band's front as the band draws out.
@@ -46,6 +46,10 @@ float4 _RiverGlowFarGrid;
 // xyz the atlas's size in texels.
 float4 _RiverGlowAtlasSize;
 
+// x Keep Bank Colour (0 brightens towards white, 1 towards the surface's own colour at full
+// brightness), y Glow Facing (how much more faces turned to the water get).
+float4 _RiverGlowLook;
+
 // The soul path glow (Bake Soul Path Glow, Level Select River Tuner): the light each soul route's
 // band throws around it, in one set of points laid out like the near points above. The atlas is
 // the same as the river's (xyz the way it comes from, w how much); beside it, point by point, which
@@ -58,7 +62,8 @@ TEXTURE3D(_SoulGlowBricks);
 
 // xyz the grid's corner, w the point spacing — 0 when nothing is baked.
 float4 _SoulGlowOrigin;
-// xyz the brick grid's size in cells.
+// xyz the brick grid's size in cells; w the Pool Glow Strength (Lighting window) — the soul juice
+// tanks' pool fills, apart from the routes.
 float4 _SoulGlowGrid;
 // xyz the atlas's size in texels.
 float4 _SoulGlowAtlasSize;
@@ -71,6 +76,8 @@ float _SoulGlowSoftness;
 // (SoulPathGlow.cs — MaxRoutes there must match).
 #define SOULGLOW_MAX_ROUTES 32
 float _SoulGlowFronts[SOULGLOW_MAX_ROUTES];
+// 1 where the slot is a tank's pool fill (Pool Glow Strength), 0 where it is a route (Glow Strength).
+float _SoulGlowIsPool[SOULGLOW_MAX_ROUTES];
 
 #define RIVERGLOW_BRICK 8.0
 #define RIVERGLOW_SPAN  7.0
@@ -126,19 +133,20 @@ float RiverGlow_River(float3 WorldPos, float3 n)
     float4 glow = SAMPLE_TEXTURE3D_LOD(_RiverGlowAtlas, sampler_RiverGlowAtlas,
                                        texel / _RiverGlowAtlasSize.xyz, 0);
 
-    // How much reaches a face with this normal: all-round glow plus what comes from its side,
-    // never below nothing.
-    float lit = max(0.0, 0.25 * glow.w + 0.5 * dot(n, glow.xyz));
+    // How much reaches a face with this normal: all-round glow plus, by Glow Facing, what comes
+    // from its side, never below nothing.
+    float lit = max(0.0, 0.25 * glow.w + _RiverGlowLook.y * dot(n, glow.xyz));
     return lit * strength;
 }
 
-// The soul path glow on a face with normal n, times its Glow Strength, and only as much of it as
-// has come up behind its route's band front.
+// The soul path glow on a face with normal n, times its Glow Strength (Pool Glow Strength for a
+// tank's pool fill), and only as much of it as has come up behind its route's band front.
 float RiverGlow_Soul(float3 WorldPos, float3 n)
 {
-    float spacing  = _SoulGlowOrigin.w;
-    float strength = _SoulGlowStrength;
-    if (spacing <= 0.0 || strength <= 0.0) return 0.0;
+    float spacing       = _SoulGlowOrigin.w;
+    float routeStrength = _SoulGlowStrength;
+    float poolStrength  = _SoulGlowGrid.w;
+    if (spacing <= 0.0 || max(routeStrength, poolStrength) <= 0.0) return 0.0;
 
     float3 p = WorldPos + n * spacing * RIVERGLOW_LIFT;
 
@@ -175,12 +183,13 @@ float RiverGlow_Soul(float3 WorldPos, float3 n)
 
         int   slot  = clamp((int)round(route.x), 0, SOULGLOW_MAX_ROUTES - 1);
         float front = _SoulGlowFronts[slot];
-        revealed += w * smoothstep(route.y - route.z, route.y + route.z + softness, front);
+        float slotStrength = lerp(routeStrength, poolStrength, _SoulGlowIsPool[slot]);
+        revealed += w * slotStrength * smoothstep(route.y - route.z, route.y + route.z + softness, front);
         weight   += w;
     }
     revealed = weight > 0.0 ? revealed / weight : 0.0;
 
-    return lit * strength * revealed;
+    return lit * revealed;
 }
 
 void RiverGlow_float(float3 Colour, float3 Normal, float3 WorldPos, out float3 Out)
@@ -188,10 +197,19 @@ void RiverGlow_float(float3 Colour, float3 Normal, float3 WorldPos, out float3 O
     Out = Colour;
 
     float3 n      = normalize(Normal);
-    float  amount = saturate(RiverGlow_River(WorldPos, n) + RiverGlow_Soul(WorldPos, n));
+    float  river  = RiverGlow_River(WorldPos, n);
+    float  soul   = RiverGlow_Soul(WorldPos, n);
+    float  amount = saturate(river + soul);
     if (amount <= 0.0) return;
 
-    Out = 1.0 - (1.0 - Colour) * (1.0 - amount);
+    // What it brightens towards: white, or by Keep Bank Colour the colour's own hue at full
+    // brightness — only for the river's share; the soul glow stays white.
+    float  peak   = max(Colour.r, max(Colour.g, Colour.b));
+    float3 own    = Colour / clamp(peak, 1e-4, 1.0);
+    float  keep   = _RiverGlowLook.x * river / max(river + soul, 1e-4);
+    float3 target = lerp(float3(1.0, 1.0, 1.0), own, keep);
+
+    Out = lerp(Colour, target, amount);
 }
 
 void RiverGlow_half(half3 Colour, half3 Normal, half3 WorldPos, out half3 Out)

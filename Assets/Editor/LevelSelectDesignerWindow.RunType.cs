@@ -47,6 +47,7 @@ public partial class LevelSelectDesignerWindow
         profile.rimRounding = IsNaturalRun(path) ? Mathf.Clamp01(path.rimRounding) : 0f;
         profile.wallsOff    = RunWallsOff(path);
         profile.outerFlare  = RunOuterFlare(path);
+        profile.angularWidths = path != null ? Mathf.Clamp01(path.angularWidths) : 0f;
         return profile;
     }
 
@@ -170,6 +171,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void ApplyRunType(LevelSelectDesignerData.DesignerPath path)
     {
+        if (HeldByGenerateLock("ApplyRunType", path?.pathId)) return;
         if (path == null) return;
 
         bool atJoin = path.nodeIds.Count > 0 &&
@@ -235,6 +237,166 @@ public partial class LevelSelectDesignerWindow
     ///
     /// Read when the run is built, so a hill moved afterwards reaches the run on its next rebuild.
     /// </summary>
+    /// <summary>
+    /// What a natural run, pool or pool rim wall needs to wear the landscape material: the
+    /// rocky noise on UV1, and UV2 saying "a natural run" — in place of the stone face kinds the
+    /// builder left there, which the landscape shader would otherwise read as a tree.
+    ///
+    /// <paramref name="basin"/> (a run or a pool, never a rim wall) also sorts its faces for the
+    /// Natural Runs designation's Outer Faces and Basin. An outer face (OuterFaceCorners) gets
+    /// UV2.z = NaturalOuterFace. Every other face gets its height above the water, in world
+    /// metres, in UV2.y with UV2.z = BasinHeightKnown. A run passes the <paramref name="rimLine"/>
+    /// it was swept along — the rim top, which the water hangs Water Level under all the way, so a
+    /// run that climbs keeps its basin. A pool passes none: its rim top is its own y = 0. With no
+    /// water filled there is no basin, but the outer faces are still marked.
+    /// </summary>
+    private void ShadeAsNaturalRun(Mesh mesh, Matrix4x4 toWorld, bool basin = false,
+                                   IList<Vector3> rimLine = null)
+    {
+        if (mesh == null) return;
+        ApplyLandscapeNoise(mesh, toWorld);
+
+        bool  water = basin && _data != null && _data.waterFilled;
+        float drop  = water ? _data.waterLevel : 0f;
+        var   verts = basin ? mesh.vertices : null;
+        int byLabel = 0, byRim = 0, faces = 0;
+        var outer = basin ? OuterFaceCorners(mesh, verts, rimLine, out byLabel, out byRim, out faces) : null;
+
+        int outerVerts = 0, basinBelow = 0;
+        var mark = new List<Vector4>(mesh.vertexCount);
+        for (int i = 0; i < mesh.vertexCount; i++)
+        {
+            // The faces the run turns to the world wear the Outer Faces variant, never the basin,
+            // however far below the water they reach.
+            if (outer != null && outer[i])
+            {
+                outerVerts++;
+                mark.Add(new Vector4(LandscapeShadingSettings.NaturalRunMark, 0f,
+                                     LandscapeShadingSettings.NaturalOuterFace, 0f));
+                continue;
+            }
+            if (!water)
+            {
+                mark.Add(new Vector4(LandscapeShadingSettings.NaturalRunMark, 0f, 0f, 0f));
+                continue;
+            }
+
+            Vector3 v     = verts[i];
+            NearestOnRimLine(rimLine, v, out _, out float rimY);
+            Vector3 level = new Vector3(v.x, rimY - drop, v.z);
+            float   above = toWorld.MultiplyPoint3x4(v).y - toWorld.MultiplyPoint3x4(level).y;
+            if (above < 0f) basinBelow++;
+            mark.Add(new Vector4(LandscapeShadingSettings.NaturalRunMark, above,
+                                 LandscapeShadingSettings.BasinHeightKnown, 0f));
+        }
+        mesh.SetUVs(2, mark);
+
+        // DEBUG (Natural Runs Outer Faces / Basin): what the bake sorted — remove once confirmed.
+        if (basin)
+            Debug.Log($"[NaturalRunBasin] {mesh.name} ({(rimLine != null ? "run" : "pool")}): " +
+                      $"labelled faces {(outer != null ? faces.ToString() : "NONE")}, outer by label " +
+                      $"{(outer != null ? byLabel : 0)}, outer rim half {(outer != null ? byRim : 0)}, " +
+                      $"outer verts {outerVerts}/{mesh.vertexCount}, basin verts under water {basinBelow}, " +
+                      $"water filled {water} level {drop:F3}");
+    }
+
+    // The Designer Overlay names of the faces a run or pool turns to the world rather than to the
+    // water — the builder's own labels (PartLabels).
+    private static readonly HashSet<string> OuterFaceLabels = new HashSet<string>
+        { "Outer Wall", "Outer Flare", "Underside", "End", "Porthole" };
+
+    /// <summary>
+    /// Per vertex: whether it is a corner of an outer face — one the builder labels as an outer
+    /// face (OuterFaceLabels), or a Rim face turned away from the water: the outer half of a
+    /// rounded rim, which falls away to the outer wall. Away is measured across the run from its
+    /// <paramref name="rimLine"/>, or out from a pool's middle. Every face the builder adds has
+    /// corners of its own, so a vertex belongs to exactly one face. Null when the mesh carries no
+    /// face names.
+    /// </summary>
+    private static bool[] OuterFaceCorners(Mesh mesh, Vector3[] verts, IList<Vector3> rimLine,
+                                           out int byLabel, out int byRim, out int faces)
+    {
+        byLabel = byRim = faces = 0;
+        var labels = PartLabels.FacesOf(mesh);
+        if (labels == null) return null;
+
+        var tris  = mesh.triangles;
+        var outer = new bool[mesh.vertexCount];
+        for (int f = 0; f < labels.Length && f * 3 + 2 < tris.Length; f++)
+        {
+            string label = labels[f];
+            if (label == null) continue;
+            faces++;
+
+            int     i0 = tris[f * 3], i1 = tris[f * 3 + 1], i2 = tris[f * 3 + 2];
+            bool    isOuter = OuterFaceLabels.Contains(label);
+            if (isOuter) byLabel++;
+            else if (label == "Rim")
+            {
+                // The builder's own winding (MeshBuild.Tri), so this is the way the face looks.
+                Vector3 a = verts[i0], b = verts[i1], c = verts[i2];
+                Vector3 n = Vector3.Cross(b - a, c - b);
+                Vector3 mid = (a + b + c) / 3f;
+
+                Vector2 across;
+                if (rimLine != null)
+                {
+                    NearestOnRimLine(rimLine, mid, out Vector2 on, out _);
+                    across = new Vector2(mid.x, mid.z) - on;
+                }
+                else across = new Vector2(mid.x, mid.z);
+
+                Vector2 flat = new Vector2(n.x, n.z);
+                if (across.sqrMagnitude > 1e-8f && flat.sqrMagnitude > 1e-10f &&
+                    Vector2.Dot(flat.normalized, across.normalized) * flat.magnitude / n.magnitude > OuterRimLean)
+                {
+                    isOuter = true;
+                    byRim++;
+                }
+            }
+
+            if (isOuter) outer[i0] = outer[i1] = outer[i2] = true;
+        }
+        return outer;
+    }
+
+    // How far a Rim face must lean away from the water to count as an outer face: the sine of the
+    // angle off level, ~3°. A flat rim top leans nowhere and stays where it is.
+    private const float OuterRimLean = 0.05f;
+
+    /// <summary>
+    /// The nearest point across the ground (XZ) on the line a run was swept along, and the rim
+    /// top's height there, between its two ends. No line (a pool) is its middle at height 0.
+    /// </summary>
+    private static void NearestOnRimLine(IList<Vector3> rimLine, Vector3 p, out Vector2 at, out float y)
+    {
+        at = Vector2.zero;
+        y  = 0f;
+        if (rimLine == null || rimLine.Count == 0) return;
+
+        at = new Vector2(rimLine[0].x, rimLine[0].z);
+        y  = rimLine[0].y;
+        if (rimLine.Count == 1) return;
+
+        float best = float.MaxValue;
+        var   q    = new Vector2(p.x, p.z);
+        for (int i = 0; i + 1 < rimLine.Count; i++)
+        {
+            Vector2 a   = new Vector2(rimLine[i].x, rimLine[i].z);
+            Vector2 ab  = new Vector2(rimLine[i + 1].x, rimLine[i + 1].z) - a;
+            float   len = ab.sqrMagnitude;
+            float   t   = len > 1e-8f ? Mathf.Clamp01(Vector2.Dot(q - a, ab) / len) : 0f;
+            Vector2 on  = a + ab * t;
+            float   d   = (on - q).sqrMagnitude;
+            if (d < best)
+            {
+                best = d;
+                at   = on;
+                y    = Mathf.Lerp(rimLine[i].y, rimLine[i + 1].y, t);
+            }
+        }
+    }
+
     private void ApplyLandscapeNoise(Mesh mesh, Matrix4x4 toWorld)
     {
         if (mesh == null) return;

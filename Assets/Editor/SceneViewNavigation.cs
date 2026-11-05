@@ -292,10 +292,11 @@ public static class SceneViewNavigation
         {
             case EventType.MouseDown:
                 state.mouseHeld = true;
-                // Panning (middle drag, or left drag with the Hand tool) and flying (right drag
-                // without Alt) move the view off the focused object, so the hold ends. Alt + left
-                // orbits and Alt + right drag-zooms; both keep the focused pivot.
-                bool pan = e.button == 2 || (e.button == 0 && !e.alt && Tools.current == Tool.View);
+                // Panning (middle drag, Alt + Ctrl + left drag, or left drag with the Hand tool) and
+                // flying (right drag without Alt) move the view off the focused object, so the hold
+                // ends. Alt + left orbits and Alt + right drag-zooms; both keep the focused pivot.
+                bool pan = e.button == 2 || (e.button == 0 && e.alt && e.control) ||
+                           (e.button == 0 && !e.alt && Tools.current == Tool.View);
                 bool fly = e.button == 1 && !e.alt;
                 if (pan || fly)
                     state.focusHold = false;

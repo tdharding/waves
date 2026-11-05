@@ -638,6 +638,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildWalkwaysOnPath(string pathId, bool outposts)
     {
+        if (HeldByGenerateLock("RebuildWalkwaysOnPath", pathId, outposts.ToString())) return;
         int found = 0;
         foreach (var record in FindObjectsOfType<RiverRunMesh>())
         {

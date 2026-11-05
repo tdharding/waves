@@ -89,60 +89,116 @@ public partial class LevelSelectDesignerWindow
                 continue;
             }
 
+            string pathId = path.pathId;
+            DrawArchwayPresetRow(archway, pathId);
+
             EditorGUI.BeginChangeCheck();
-            float archHeight = Mathf.Max(0.01f, EditorGUILayout.FloatField(
-                new GUIContent("Arch Height", "How high the top of the opening is above the rim."),
-                archway.archHeight));
-            float thickness = Mathf.Max(0.005f, EditorGUILayout.FloatField(
-                new GUIContent("Thickness", "How deep the archway is, along the river."),
-                archway.thickness));
-            float pillarWidth = Mathf.Max(0.005f, EditorGUILayout.FloatField(
-                new GUIContent("Pillar Width", "How far each pillar reaches out from the " +
-                                               "channel's edge, over the rim."),
-                archway.pillarWidth));
-            float archDepth = Mathf.Max(0.005f, EditorGUILayout.FloatField(
-                new GUIContent("Arch Depth", "How much stone stands above the top of the opening."),
-                archway.archDepth));
+            ArchwaySettings shape;
+            if (archway.archwayPreset != null)
+            {
+                using (new EditorGUI.DisabledScope(true))
+                    DrawArchwaySettingsFields(ArchwaySettings.Of(archway));
+                EditorGUILayout.LabelField("Set in the preset — Edit changes every archway using it.",
+                                           EditorStyles.wordWrappedMiniLabel);
+                shape = null;
+            }
+            else
+                shape = DrawArchwaySettingsFields(ArchwaySettings.Of(archway));
+
             float offsetAlong = EditorGUILayout.FloatField(
                 new GUIContent("Offset Along", "Moves the archway along the river from its node — " +
                                                "the way the path was drawn when positive, back when " +
                                                "negative. It stays on the river."),
                 archway.offsetAlong);
-            bool curvedCorners = EditorGUILayout.Toggle(
-                new GUIContent("Curved Corners", "Rounds off the archway's two top outer corners."),
-                archway.curvedCorners);
-            float cornerRadius = archway.cornerRadius;
-            if (curvedCorners)
-            {
-                EditorGUI.indentLevel++;
-                cornerRadius = Mathf.Max(0f, EditorGUILayout.FloatField(
-                    new GUIContent("Corner Radius", "How far round each curved corner reaches — " +
-                                                    "kept within the stone beside and above the " +
-                                                    "opening."),
-                    archway.cornerRadius));
-                EditorGUI.indentLevel--;
-            }
             bool occlusion = archway.occlusion;
             var  occlusionStyle = archway.occlusionStyle;
             OcclusionField(ref occlusion, ref occlusionStyle);
             if (!EditorGUI.EndChangeCheck()) continue;
 
             Undo.RecordObject(_data, "Edit Archway");
-            archway.archHeight  = archHeight;
-            archway.thickness   = thickness;
-            archway.pillarWidth = pillarWidth;
-            archway.archDepth   = archDepth;
-            archway.offsetAlong   = offsetAlong;
-            archway.curvedCorners = curvedCorners;
-            archway.cornerRadius  = cornerRadius;
-            archway.occlusion     = occlusion;
+            shape?.ApplyTo(archway);
+            archway.offsetAlong    = offsetAlong;
+            archway.occlusion      = occlusion;
             archway.occlusionStyle = occlusionStyle;
 
             MarkDirty();
-            string pathId = path.pathId;
             RebuildAfterTowerEdit("Archway:" + pathId, () => RebuildWalkwaysOnPath(pathId, false));
             Repaint();
         }
+    }
+
+    internal const string ArchwayPresetFolder = "Assets/ScriptsData/DataScripts/ArchwayPresets";
+
+    /// <summary>
+    /// The archway's preset — pick one to put its shape on this archway, Edit to open it in the
+    /// preset editor (every archway using it changes with it), or New to save this archway's shape
+    /// as one. Offset Along and Occlusion stay with the archway.
+    /// </summary>
+    private void DrawArchwayPresetRow(LevelSelectDesignerData.DesignerArchway archway, string pathId)
+    {
+        var picked = LevelSelectPresetEditorWindow.DrawPresetLink(
+            new GUIContent("Archway Preset", "The archway presets kept in " + ArchwayPresetFolder +
+                                             ". Picking one puts its shape on this archway; Edit changes it."),
+            archway.archwayPreset, ArchwayPresetFolder, "Archway",
+            () =>
+            {
+                var made = CreateInstance<ArchwayPreset>();
+                made.CopyFrom(ArchwaySettings.Of(archway));
+                return made;
+            },
+            made =>
+            {
+                if (_data == null) return;
+                Undo.RecordObject(_data, "New Archway Preset");
+                archway.archwayPreset = made;
+                MarkDirty();
+                Repaint();
+            });
+
+        if (picked == archway.archwayPreset) return;
+
+        Undo.RecordObject(_data, "Load Archway Preset");
+        archway.archwayPreset = picked;
+        if (picked != null) picked.Build().ApplyTo(archway);
+        MarkDirty();
+        GUI.FocusControl(null);
+        RebuildAfterTowerEdit("Archway:" + pathId, () => RebuildWalkwaysOnPath(pathId, false));
+    }
+
+    /// <summary>
+    /// An archway's shape fields. Hands back an edited copy, so the caller writes it only inside
+    /// its own change check.
+    /// </summary>
+    internal static ArchwaySettings DrawArchwaySettingsFields(ArchwaySettings settings)
+    {
+        var edited = (settings ?? new ArchwaySettings()).Clone();
+        edited.archHeight = Mathf.Max(0.01f, EditorGUILayout.FloatField(
+            new GUIContent("Arch Height", "How high the top of the opening is above the rim."),
+            edited.archHeight));
+        edited.thickness = Mathf.Max(0.005f, EditorGUILayout.FloatField(
+            new GUIContent("Thickness", "How deep the archway is, along the river."),
+            edited.thickness));
+        edited.pillarWidth = Mathf.Max(0.005f, EditorGUILayout.FloatField(
+            new GUIContent("Pillar Width", "How far each pillar reaches out from the " +
+                                           "channel's edge, over the rim."),
+            edited.pillarWidth));
+        edited.archDepth = Mathf.Max(0.005f, EditorGUILayout.FloatField(
+            new GUIContent("Arch Depth", "How much stone stands above the top of the opening."),
+            edited.archDepth));
+        edited.curvedCorners = EditorGUILayout.Toggle(
+            new GUIContent("Curved Corners", "Rounds off the archway's two top outer corners."),
+            edited.curvedCorners);
+        if (edited.curvedCorners)
+        {
+            EditorGUI.indentLevel++;
+            edited.cornerRadius = Mathf.Max(0f, EditorGUILayout.FloatField(
+                new GUIContent("Corner Radius", "How far round each curved corner reaches — " +
+                                                "kept within the stone beside and above the " +
+                                                "opening."),
+                edited.cornerRadius));
+            EditorGUI.indentLevel--;
+        }
+        return edited;
     }
 
     // ─────────────────────────────────────────────

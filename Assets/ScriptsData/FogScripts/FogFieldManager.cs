@@ -240,6 +240,41 @@ public class FogFieldManager : MonoBehaviour
              "water can hold and the count quietly falls short.")]
     [Range(0.05f, 8f)] [SerializeField] float spacing = 1f;
 
+    // The fog zone whose sheet is the plane this frame, and the sheet it was found for, so the
+    // parent lookup only runs when the plane changes.
+    FogSheetMesh _countPlane;
+    FogZone      _countZone;
+
+    /// <summary>
+    /// The Blob Count the fog is keeping right now: the zone's own while the boat is under a fog
+    /// zone sheet that sets one, otherwise the Fog Map's.
+    /// </summary>
+    int ActiveBlobCount
+    {
+        get
+        {
+            int zone = ZoneCount();
+            return zone > 0 ? zone : blobCount;
+        }
+    }
+
+    int ZoneCount()
+    {
+        if (!_hasPlane || _plane == null) return 0;
+        if (_countPlane != _plane)
+        {
+            _countPlane = _plane;
+            _countZone  = _plane.GetComponentInParent<FogZone>();
+        }
+        return _countZone != null ? _countZone.BlobCount : 0;
+    }
+
+    /// <summary>
+    /// The fog zone's Blob Count in charge of the fog this frame, or 0 when the Fog Map's is — for
+    /// the Fog Map window to say its own count is being overridden.
+    /// </summary>
+    public static int ZoneBlobCount => _instance != null ? _instance.ZoneCount() : 0;
+
 
     // No melt controls. A mass is born beyond the mask, where it paints nothing, and the mask
     // FEATHER is the whole of its appearance and disappearance. Nothing needs to fade itself in
@@ -876,7 +911,8 @@ public class FogFieldManager : MonoBehaviour
         var sb = new System.Text.StringBuilder();
 
         sb.AppendLine("FOG DISTRIBUTION");
-        sb.AppendLine($"masses {_blobs.Count} of {blobCount} asked for");
+        sb.AppendLine($"masses {_blobs.Count} of {ActiveBlobCount} asked for" +
+                      (ZoneCount() > 0 ? " (fog zone's)" : ""));
         sb.AppendLine($"spawn {spawnRadius:0.##}   cull {cullRadius:0.##}   mask {MaskRadius:0.##}");
         sb.AppendLine($"spacing {spacing:0.##} world units");
 
@@ -1022,7 +1058,7 @@ public class FogFieldManager : MonoBehaviour
         _snap.AppendLine();
 
         _snap.AppendLine("-- population -------------------------------------------------");
-        _snap.AppendLine($"blobCount {blobCount}   (masses kept alive around the boat)");
+        _snap.AppendLine($"blobCount {blobCount}   zone {ZoneCount()}   (masses kept alive around the boat)");
         _snap.AppendLine($"spacing   {spacing:0.###} world units between masses");
         _snap.AppendLine($"blobScale {WorldBlobScale.x:0.###} to {WorldBlobScale.y:0.###} world units (spine length)");
         _snap.AppendLine($"wind      {windAngle:0}deg at {windSpeed:0.###} u/s");
@@ -1292,10 +1328,63 @@ public class FogFieldManager : MonoBehaviour
         Consider(_boatRepel, limitSq);
 
         _hasPlane = TryFogPlane(out _plane);
+        _forced.Clear();
         for (int i = 0; i < _repellers.Count; i++) Consider(_repellers[i], limitSq);
         for (int i = 0; i < _rocks.Count; i++)     Consider(_rocks[i], limitSq);
 
         SortNearestFirst();
+    }
+
+    // ── Fixed camera view ────────────────────────────────────────────────────
+    // While the view is on a Camera Influence Cut camera, every repeller inside that camera's view
+    // is forced on: Obstacle Range, the height window and a run's rim test are all skipped for it,
+    // and it goes to the front of the list so Repel Limit and Mask Limit never drop it. Switched-off
+    // repellers (a lamp put out) stay off. Written by LevelSelectCameraController each frame.
+    // A camera sequence's view counts the same way, in its own slot so the two never clear each other.
+    static readonly Plane[] s_fixedViewPlanes    = new Plane[6];
+    static readonly Plane[] s_sequenceViewPlanes = new Plane[6];
+    static bool s_fixedViewActive;
+    static bool s_sequenceViewActive;
+    readonly HashSet<IFogRepeller> _forced = new HashSet<IFogRepeller>();
+
+    /// <summary>A camera sequence has the view through this camera; repellers it sees are forced on.</summary>
+    public static void SetSequenceView(Camera camera)
+    {
+        if (camera == null) { s_sequenceViewActive = false; return; }
+        GeometryUtility.CalculateFrustumPlanes(camera, s_sequenceViewPlanes);
+        s_sequenceViewActive = true;
+    }
+
+    /// <summary>The camera sequence has handed the view back.</summary>
+    public static void ClearSequenceView() => s_sequenceViewActive = false;
+
+    /// <summary>The view is on a fixed camera at this pose and lens; repellers it sees are forced on.</summary>
+    public static void SetFixedView(Vector3 position, Quaternion rotation, float fieldOfView,
+                                    float aspect, float near, float far)
+    {
+        Matrix4x4 view = Matrix4x4.TRS(position, rotation, new Vector3(1f, 1f, -1f)).inverse;
+        Matrix4x4 proj = Matrix4x4.Perspective(fieldOfView, Mathf.Max(aspect, 0.01f),
+                                               Mathf.Max(near, 0.01f), Mathf.Max(far, near + 0.1f));
+        GeometryUtility.CalculateFrustumPlanes(proj * view, s_fixedViewPlanes);
+        s_fixedViewActive = true;
+    }
+
+    /// <summary>The view is off any fixed camera; repellers go back to the ordinary tests.</summary>
+    public static void ClearFixedView() => s_fixedViewActive = false;
+
+    static bool InFixedView(IFogRepeller r)
+    {
+        Vector3 c = r.RepelCentre;
+        float reach = r.RepelRadius + Mathf.Max(r.RepelClearRadius, r.MaskClearRadius);
+        return (s_fixedViewActive    && InPlanes(s_fixedViewPlanes,    c, reach)) ||
+               (s_sequenceViewActive && InPlanes(s_sequenceViewPlanes, c, reach));
+    }
+
+    static bool InPlanes(Plane[] planes, Vector3 c, float reach)
+    {
+        for (int i = 0; i < 6; i++)
+            if (planes[i].GetDistanceToPoint(c) < -reach) return false;
+        return true;
     }
 
     bool         _hasPlane;
@@ -1363,6 +1452,8 @@ public class FogFieldManager : MonoBehaviour
             float reach = Mathf.Max(r.RepelRadius + r.RepelClearRadius, r.RepelRadius + r.MaskClearRadius);
             _nearSorted[i] = r;
             _nearKey[i]    = Mathf.Sqrt(dx * dx + dz * dz) - reach;
+            // Seen by a fixed camera: ahead of everything else, so the limits never drop it.
+            if (_forced.Contains(r)) _nearKey[i] -= 1e7f;
         }
 
         System.Array.Sort(_nearKey, _nearSorted, 0, n);
@@ -1382,6 +1473,14 @@ public class FogFieldManager : MonoBehaviour
         if (boat != null && r is FogRepellerSource src && src != null &&
             (src.transform == boat || src.transform.IsChildOf(boat))) return;
 
+        // In a fixed camera's view: on, whatever the range and height tests below would say.
+        if ((s_fixedViewActive || s_sequenceViewActive) && r != _boatRepel && InFixedView(r))
+        {
+            _forced.Add(r);
+            _near.Add(r);
+            return;
+        }
+
         Vector3 c = r.RepelCentre;
         float dx = c.x - _boatCentre.x, dz = c.z - _boatCentre.y;
         if (dx * dx + dz * dz > limitSq) return;
@@ -1393,7 +1492,13 @@ public class FogFieldManager : MonoBehaviour
         if (_hasPlane)
         {
             float surface = _plane.SurfaceY(new Vector2(c.x, c.z));
-            if (r is IFogRepellerSpan span)
+            if (r is IFogRepellerRim rim)
+            {
+                // A river run: held back only while the fog is below its rim. The height window
+                // does not apply to it — the rim is the whole test.
+                if (surface >= rim.RimTopY) return;
+            }
+            else if (r is IFogRepellerSpan span)
             {
                 if (span.RepelTopY - surface < -heightWindowBelow ||
                     span.RepelBottomY - surface > heightWindowAbove) return;
@@ -1431,7 +1536,10 @@ public class FogFieldManager : MonoBehaviour
         if (fogMap == null) return;
         // One number. There used to be a budget alongside this, which only ever meant that the
         // count you typed was not the count you got.
-        if (_blobs.Count >= blobCount) return;
+        // A lower count — sailing into a zone with fewer masses — kills nothing: the extra masses
+        // drift off and are culled like any other, so none vanish in view.
+        int count = ActiveBlobCount;
+        if (_blobs.Count >= count) return;
 
         // The first fill: masses thrown across the WHOLE disc rather than only the birth ring, so
         // a level opens at the state the system holds rather than filling in from the edge over
@@ -1439,7 +1547,7 @@ public class FogFieldManager : MonoBehaviour
         if (_primePending)
         {
             _primePending = false;
-            int want = blobCount;
+            int want = count;
             for (int i = _blobs.Count; i < want; i++)
             {
                 int before = _blobs.Count;
@@ -1452,7 +1560,7 @@ public class FogFieldManager : MonoBehaviour
         // Fill in one go rather than one a frame. Births are invisible — they happen beyond the
         // mask — so there is nothing to stagger, and a single birth per frame cannot keep up with
         // a population being emptied by drift and cull at speed.
-        int target = blobCount;
+        int target = count;
         for (int i = _blobs.Count; i < target; i++)
         {
             int before = _blobs.Count;
@@ -1685,17 +1793,24 @@ public class FogFieldManager : MonoBehaviour
         DotTotal = total;
         FadedCount = faded;
 
-        int capacity = Mathf.Max(blobCount * FogBlob.MAX_DOTS, 1);
+        // Room for every mass alive, not just the count: after a zone lowers it, the extra masses
+        // are still drifting off and would otherwise lose their dots — vanish — before being culled.
+        // It grows at once and shrinks only once they have gone, rather than reallocating for each
+        // one that leaves.
+        int active   = ActiveBlobCount;
+        int capacity = Mathf.Max(Mathf.Max(active, _blobs.Count) * FogBlob.MAX_DOTS, 1);
         // _dotGpu is tested too, not just the CPU array. ReleaseTextures drops the GPU buffer
         // and leaves _dotCpu alone, so after a release the length still matched, this branch was
         // skipped, and SetData below ran on a null buffer. Latent until resolution started
         // deriving from the mask — then every frame of a mask drag released and threw.
-        if (_dotCpu == null || _dotCpu.Length != capacity || _dotGpu == null)
+        if (_dotCpu == null || _dotGpu == null || _dotCpu.Length < capacity ||
+            (_dotCpu.Length != capacity && _blobs.Count <= active))
         {
             _dotCpu = new FogDotGPU[capacity];
             _dotGpu?.Release();
             _dotGpu = new GraphicsBuffer(GraphicsBuffer.Target.Structured, capacity, DOT_STRIDE);
         }
+        capacity = _dotCpu.Length;
 
         using (s_MarkerUpload.Auto())
         {

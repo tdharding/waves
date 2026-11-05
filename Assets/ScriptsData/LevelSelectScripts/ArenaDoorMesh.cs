@@ -711,11 +711,13 @@ public static class ArenaDoorMesh
         if (shoulderSteps > 0 && shoulderHalf > waistHalf + 0.0001f)
         {
             // Shoulders: the side runs straight up from the foot to the shoulder, then curves
-            // round and in to the neck, arriving across. How far down the side the curve starts
-            // is the roundness's share of how far the shoulder stands out from the neck — 0 a
-            // flat shoulder with a corner, 1 a full quarter round.
+            // round and in to the neck, arriving running up — the way the neck leaves — so the
+            // shoulder eases into the neck instead of meeting it at a notch. How far down the
+            // side the curve starts is the roundness times how far the shoulder stands out from
+            // the neck — 0 a flat shoulder with a corner, 1 a sweep as tall as it is wide, more
+            // a longer, gentler one — never further down than the foot.
             float run  = shoulderHalf - waistHalf;
-            float drop = Mathf.Clamp01(shoulderRoundness) * Mathf.Min(run, waistHeight);
+            float drop = ShoulderDrop(shoulderRoundness, run, waistHeight);
             var   atShoulder = new Vector2(shoulderHalf, waistHeight - drop);
 
             for (int i = 0; i <= flareSteps; i++)
@@ -724,7 +726,7 @@ public static class ArenaDoorMesh
             var side = atShoulder - atFoot;
             side = side.sqrMagnitude > 1e-10f ? side.normalized : Vector2.up;
             var s1 = atShoulder + side * (drop * 0.55f);
-            var s2 = atWaist + Vector2.right * (run * 0.55f);
+            var s2 = atWaist - Vector2.up * (drop * 0.55f);
             for (int i = 1; i <= shoulderSteps; i++)
                 rh.Add(Bezier(atShoulder, s1, s2, atWaist, (float)i / shoulderSteps));
         }
@@ -773,7 +775,8 @@ public static class ArenaDoorMesh
     ///
     /// <paramref name="shoulderHalf"/> wider than the waist gives the body shoulders: the side
     /// runs up from the foot to that width and curves round and in to the neck, as round as
-    /// <paramref name="shoulderRoundness"/> (0 to 1) says. At 0 width it is the plain flare.
+    /// <paramref name="shoulderRoundness"/> (0 to <see cref="MaxSmoothness"/>) says. At 0 width it
+    /// is the plain flare.
     /// </summary>
     public static List<Vector2> KeyholeOutline(float baseHalf, float waistHalf, float waistHeight,
                                                float bulbRadius, float height, float edge,
@@ -782,19 +785,47 @@ public static class ArenaDoorMesh
         edge = Mathf.Max(edge, 0.005f);
         bool  shoulders  = shoulderHalf > waistHalf + 0.0001f;
         float run        = shoulders ? shoulderHalf - waistHalf : 0f;
-        float drop       = shoulders ? Mathf.Clamp01(shoulderRoundness) * Mathf.Min(run, waistHeight) : 0f;
+        float drop       = shoulders ? ShoulderDrop(shoulderRoundness, run, waistHeight) : 0f;
         var   sideTop    = shoulders ? new Vector2(shoulderHalf, waistHeight - drop)
                                      : new Vector2(waistHalf, waistHeight);
 
         int flare = Mathf.Max(1, Mathf.CeilToInt(
             Vector2.Distance(new Vector2(baseHalf, 0f), sideTop) / edge));
-        int neck  = Mathf.Max(3, Mathf.CeilToInt(bulbRadius * 1.5f / edge));
+        float neckRise = height - bulbRadius * (1f + Mathf.Cos(BulbAttachDegrees * Mathf.Deg2Rad)) - waistHeight;
+        int neck  = Mathf.Max(3, Mathf.CeilToInt(Mathf.Max(bulbRadius, neckRise) * 1.5f / edge));
         int bulb  = Mathf.Max(4, Mathf.CeilToInt(
             bulbRadius * (Mathf.PI - BulbAttachDegrees * Mathf.Deg2Rad) / edge));
         int shoulder = shoulders ? Mathf.Max(4, Mathf.CeilToInt((run + drop) * 0.8f / edge)) : 0;
 
         return Keyhole(baseHalf, waistHalf, waistHeight, bulbRadius, height, 0f, flare, neck, bulb, 0,
                        shoulderHalf, shoulderRoundness, shoulder);
+    }
+
+    /// <summary>
+    /// The most a pool doorway's Smoothness does: a shoulder sweep this many times as tall as the
+    /// shoulder is wide, and a neck this many times as long.
+    /// </summary>
+    public const float MaxSmoothness = 4f;
+
+    // How far below the waist the shoulder's curve starts.
+    private static float ShoulderDrop(float roundness, float run, float waistHeight) =>
+        Mathf.Min(Mathf.Clamp(roundness, 0f, MaxSmoothness) * run, waistHeight);
+
+    // How far the neck rises from the waist to where it meets the bulb, as a share of the bulb's
+    // radius — so a bigger head has a longer neck, and the pool doorway needs no body height.
+    private const float NeckRiseShare = 1f / 3f;
+
+    /// <summary>
+    /// Where the waist sits for a head of <paramref name="bulbRadius"/> centred
+    /// <paramref name="headCentre"/> up from the foot: a neck's rise under where the neck meets the
+    /// bulb, never below the foot. A pool doorway places its head and lets this place its body.
+    /// <paramref name="smoothness"/> above 1 makes the neck that many times longer, so it bends
+    /// out into the head more gently; at 1 or under it is the plain neck.
+    /// </summary>
+    public static float KeyholeWaistUnderHead(float headCentre, float bulbRadius, float smoothness = 1f)
+    {
+        float neck = NeckRiseShare * Mathf.Clamp(smoothness, 1f, MaxSmoothness);
+        return Mathf.Max(0f, headCentre - bulbRadius * (Mathf.Cos(BulbAttachDegrees * Mathf.Deg2Rad) + neck));
     }
 
     private static Vector2 Bezier(Vector2 a, Vector2 b, Vector2 c, Vector2 d, float t)

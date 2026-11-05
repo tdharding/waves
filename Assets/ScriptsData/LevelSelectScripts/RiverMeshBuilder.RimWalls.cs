@@ -366,11 +366,25 @@ public static partial class RiverMeshBuilder
     public struct PoolDoorway
     {
         public float headRadius;
-        public float bodyHeight;
+        public float headHeight;          // the head's centre, up from the rim top; the body follows it
         public float neckWidth;
-        public float height;
         public float shoulderWidth;       // 0, or no wider than the neck: no shoulders
-        public float shoulderRoundness;   // 0 to 1
+        public float smoothness;          // 0 to ArenaDoorMesh.MaxSmoothness: shoulder sweep, and neck length above 1
+    }
+
+    // The keyhole a doorway is cut to, its foot <paramref name="half"/> either side of the middle:
+    // the head where the doorway puts it, the waist a neck's rise under it (longer the smoother),
+    // the top a radius above.
+    private static List<Vector2> DoorwayKeyhole(float half, PoolDoorway door, float edge)
+    {
+        float radius = Mathf.Max(0.001f, door.headRadius);
+        float centre = Mathf.Max(0f, door.headHeight);
+        return ArenaDoorMesh.KeyholeOutline(half,
+                                            Mathf.Max(0.001f, door.neckWidth * 0.5f),
+                                            ArenaDoorMesh.KeyholeWaistUnderHead(centre, radius, door.smoothness),
+                                            radius, centre + radius, edge,
+                                            Mathf.Max(0f, door.shoulderWidth * 0.5f),
+                                            door.smoothness);
     }
 
     // The inside of the keyhole — its own part, so it meets the wall's faces at a seam.
@@ -415,13 +429,7 @@ public static partial class RiverMeshBuilder
         if (Mathf.Abs(offset) + reach >= rIn || half <= 0.0001f) return;
 
         // The keyhole, closed along the rim top under it.
-        var hole = ArenaDoorMesh.KeyholeOutline(half,
-                                                Mathf.Max(0.001f, door.neckWidth * 0.5f),
-                                                Mathf.Max(0f,     door.bodyHeight),
-                                                Mathf.Max(0.001f, door.headRadius),
-                                                Mathf.Max(0.001f, door.height), edge,
-                                                Mathf.Max(0f, door.shoulderWidth * 0.5f),
-                                                door.shoulderRoundness);
+        var hole = DoorwayKeyhole(half, door, edge);
         if (hole.Count < 3) return;
 
         // Corners and crossings closer than a millimetre are one: anything finer builds faces
@@ -720,6 +728,162 @@ public static partial class RiverMeshBuilder
             if (stepLeft) { Tri(left[i], left[i + 1], right[j]);  i++; }
             else          { Tri(left[i], right[j + 1], right[j]); j++; }
         }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // SOUL FISH GATES
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// The gate filling each doorway of a Soul Fish Area pool: the keyhole the doorway cuts,
+    /// filled in, standing in the middle of the wall's thickness and held to the wall's top. One
+    /// mesh for all of a pool's doorways, in the pool's own local space as the wall is. UVs are
+    /// in world units — across the mouth and up from the rim top — so a grid drawn on it keeps
+    /// its size whatever the doorway's.
+    ///
+    /// <paramref name="drop"/> is how far under the rim top the gate's foot goes — down past the
+    /// water, so nothing swims under it. The keyhole's sides carry on straight down to it.
+    /// </summary>
+    public static Mesh BuildPoolDoorwayGates(RiverProfile profile, float poolRadius, IList<PoolMouth> mouths,
+                                             float height, float thickness, float edge,
+                                             IList<bool> doorways, PoolDoorway door, float drop = 0f)
+    {
+        var mesh = new Mesh { name = "PoolDoorwayGates" };
+        if (profile == null || profile.rimWidth <= 0.0001f || mouths == null || doorways == null) return mesh;
+
+        edge       = Mathf.Max(edge, 0.005f);
+        poolRadius = Mathf.Max(poolRadius, 0.01f);
+        thickness  = Mathf.Clamp(thickness, RimWallMinThickness, 1f);
+        height     = Mathf.Max(height, RimWallMinHeight);
+
+        float rim   = profile.rimWidth;
+        float inset = rim * (1f - thickness) * 0.5f;
+        float rMid  = poolRadius + rim * 0.5f;
+        float fall  = RimFall(profile, rim * 0.5f);
+        float rIn   = poolRadius + inset;
+        float foot  = Mathf.Max(fall, drop);
+
+        var verts = new List<Vector3>();
+        var uvs   = new List<Vector2>();
+        var norms = new List<Vector3>();
+        var tris  = new List<int>();
+
+        for (int m = 0; m < mouths.Count && m < doorways.Count; m++)
+        {
+            if (!doorways[m]) continue;
+            var mouth = mouths[m];
+
+            Vector3 dir = mouth.direction;
+            dir.y = 0f;
+            if (mouth.profile == null || dir.sqrMagnitude < 1e-8f) continue;
+            dir.Normalize();
+
+            var   p      = mouth.profile;
+            float reach  = p.innerWidth * 0.5f + p.rimWidth - p.rimWidth * (1f - thickness) * 0.5f;
+            float half   = p.innerWidth * 0.5f;
+            Vector3 right  = Vector3.Cross(Vector3.up, dir);
+            float   offset = mouth.centre.x * right.x + mouth.centre.z * right.z;
+            if (Mathf.Abs(offset) + reach >= rIn || half <= 0.0001f) continue;   // as the doorway itself
+
+            var hole = DoorwayKeyhole(half, door, edge);
+            hole = ClipBelow(hole, height);
+            if (hole.Count < 3) continue;
+
+            int first = verts.Count;
+            foreach (var a in hole)
+            {
+                float   k  = a.x + offset;
+                Vector3 at = right * k + dir * Mathf.Sqrt(Mathf.Max(0f, rMid * rMid - k * k));
+                Vector3 radial = new Vector3(at.x, 0f, at.z).normalized;
+                at.y = a.y <= 1e-6f ? -foot : a.y;
+                verts.Add(at);
+                uvs.Add(new Vector2(a.x, at.y));
+                norms.Add(radial);
+            }
+            foreach (int i in EarClip(hole)) tris.Add(first + i);
+        }
+
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
+        mesh.SetNormals(norms);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    // The part of a closed outline at or under y = top — the keyhole's head cut off where it
+    // rises past the wall, as the doorway leaves it open there.
+    private static List<Vector2> ClipBelow(List<Vector2> outline, float top)
+    {
+        var kept = new List<Vector2>(outline.Count + 2);
+        for (int i = 0; i < outline.Count; i++)
+        {
+            Vector2 a = outline[i], c = outline[(i + 1) % outline.Count];
+            bool aIn = a.y <= top, cIn = c.y <= top;
+            if (aIn) kept.Add(a);
+            if (aIn != cIn) kept.Add(new Vector2(Mathf.Lerp(a.x, c.x, (top - a.y) / (c.y - a.y)), top));
+        }
+
+        // Corners closer than a tenth of a millimetre are one, or the clipping below finds no ear.
+        var clean = new List<Vector2>(kept.Count);
+        foreach (var q in kept)
+            if (clean.Count == 0 || (clean[clean.Count - 1] - q).sqrMagnitude > 1e-8f) clean.Add(q);
+        if (clean.Count > 1 && (clean[0] - clean[clean.Count - 1]).sqrMagnitude <= 1e-8f) clean.RemoveAt(clean.Count - 1);
+        return clean;
+    }
+
+    // Triangles filling a plain closed outline, either way round, by cutting off one ear at a time.
+    private static List<int> EarClip(List<Vector2> poly)
+    {
+        var tris = new List<int>();
+        int n = poly.Count;
+        if (n < 3) return tris;
+
+        float area = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 a = poly[i], c = poly[(i + 1) % n];
+            area += a.x * c.y - c.x * a.y;
+        }
+        float turn = area >= 0f ? 1f : -1f;
+
+        float Cross(Vector2 o, Vector2 a, Vector2 c) => (a.x - o.x) * (c.y - o.y) - (a.y - o.y) * (c.x - o.x);
+
+        var left = new List<int>(n);
+        for (int i = 0; i < n; i++) left.Add(i);
+
+        int guard = n * n;
+        while (left.Count > 3 && guard-- > 0)
+        {
+            bool cut = false;
+            for (int i = 0; i < left.Count; i++)
+            {
+                int ia = left[(i + left.Count - 1) % left.Count], ib = left[i], ic = left[(i + 1) % left.Count];
+                Vector2 a = poly[ia], b = poly[ib], c = poly[ic];
+
+                float corner = Cross(a, b, c) * turn;
+                if (corner < 0f) continue;                 // a dent, not an ear
+                if (corner < 1e-12f) { left.RemoveAt(i); cut = true; break; }   // a straight run: drop the corner
+
+                bool inside = false;
+                foreach (int j in left)
+                {
+                    if (j == ia || j == ib || j == ic) continue;
+                    Vector2 q = poly[j];
+                    if (Cross(a, b, q) * turn >= 0f && Cross(b, c, q) * turn >= 0f && Cross(c, a, q) * turn >= 0f)
+                    { inside = true; break; }
+                }
+                if (inside) continue;
+
+                tris.Add(ia); tris.Add(ib); tris.Add(ic);
+                left.RemoveAt(i);
+                cut = true;
+                break;
+            }
+            if (!cut) break;
+        }
+        if (left.Count == 3) { tris.Add(left[0]); tris.Add(left[1]); tris.Add(left[2]); }
+        return tris;
     }
 
     // ══════════════════════════════════════════════════════════════

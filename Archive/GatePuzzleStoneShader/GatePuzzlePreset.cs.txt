@@ -1,0 +1,223 @@
+using UnityEngine;
+
+/// <summary>
+/// How a gate puzzle looks, plays and sounds — tuned in Tools > Level Design > Gate Puzzle Tuner
+/// and picked per screen in the Level Select Designer (Screen > Interact > Shows: Gate Puzzle).
+///
+/// Every part of the puzzle — the backdrop, the pathways, the nodes, the sphere and its rod — takes one of
+/// the River Run Shading Tuner's stone types, with its own stone scale and brightness. The backdrop
+/// is on the screen all the time; the rest only while the puzzle is up.
+///
+/// Sizes are shares of the screen's shorter side, so a preset fits any screen.
+/// </summary>
+[CreateAssetMenu(menuName = "Waves/Level Select/Gate Puzzle Preset", fileName = "GatePuzzlePreset")]
+public class GatePuzzlePreset : ScriptableObject
+{
+    /// <summary>One part of the puzzle's stone: which stone type, how big its grain and marks, how bright.</summary>
+    [System.Serializable]
+    public class Part
+    {
+        [Tooltip("Which of the Run Shading Tuner's stone types this part is drawn in.")]
+        [StoneTypeOnly] public StoneFaceKind stone = StoneFaceKind.D;
+
+        [Tooltip("Scales the stone's grain, decals and normal maps on this part, as a Designation's " +
+                 "Scale does in the Run Shading Tuner. 1 is the stone as it is.")]
+        [Min(0.01f)] public float stoneScale = 1f;
+
+        [Tooltip("Multiplies the finished stone. 0 is black, 1 the stone as it is, above 1 brighter.")]
+        [Min(0f)] public float brightness = 1f;
+
+        public Part Clone() => (Part)MemberwiseClone();
+    }
+
+    [Header("Backdrop — on the screen all the time")]
+    public Part backdrop = new Part();
+
+    [Tooltip("Slides the stone's grain and decals across the backdrop — X right, Y up — as a share of " +
+             "the screen's shorter side. The backdrop itself, and its gradient, stay where they are.")]
+    public Vector2 backdropOffset = Vector2.zero;
+
+    [Header("Pathways — while the puzzle is up")]
+    public Part pathways = new Part { brightness = 0f };
+
+    [Tooltip("How wide the two pathways are, as a share of the screen's shorter side.")]
+    [Min(0.001f)] public float pathwayWidth = 0.035f;
+
+    [Tooltip("The radius of the dot where the pathways cross, as a share of the screen's shorter side.")]
+    [Min(0f)] public float centreSize = 0.035f;
+
+    [Tooltip("How far W and E are from the middle — the horizontal pathway's half length — as a " +
+             "share of the screen's shorter side.")]
+    [Min(0.01f)] public float armLength = 0.34f;
+
+    [Tooltip("How far N and S are from the middle — the vertical pathway's half length — as a share " +
+             "of the screen's shorter side. Below zero: the same as the horizontal, as presets were " +
+             "before the two were apart.")]
+    public float verticalLength = -1f;
+
+    /// <summary>The vertical pathway's half length — the horizontal's, for a preset never given one.</summary>
+    public float VerticalLength => verticalLength < 0f ? armLength : Mathf.Max(verticalLength, 0.01f);
+
+    [Tooltip("How soft the pathways' edges are — the width they fade out over, half inside the edge and " +
+             "half out, as a share of the screen's shorter side. 0 is a crisp edge.")]
+    [Min(0f)] public float pathwaySoftness = 0f;
+
+    [Header("Nodes — while the puzzle is up")]
+    public Part nodes = new Part { brightness = 0f };
+
+    [Tooltip("The radius of each of the four nodes, as a share of the screen's shorter side. Also how " +
+             "near the sphere has to come to one to reach it.")]
+    [Min(0.001f)] public float nodeSize = 0.085f;
+
+    [Tooltip("How soft the nodes' edges are — the width they fade out over, half inside the edge and " +
+             "half out, as a share of the screen's shorter side. 0 is a crisp edge.")]
+    [Min(0f)] public float nodeSoftness = 0f;
+
+    [Header("Sphere — while the puzzle is up")]
+    public Part sphere = new Part();
+
+    [Tooltip("The sphere's radius, as a share of the screen's shorter side.")]
+    [Min(0.001f)] public float sphereSize = 0.06f;
+
+    [Tooltip("How many flat sides the sphere has round its middle.")]
+    [Range(3, 32)] public int sphereSides = 8;
+
+    [Tooltip("How many bands of faces the sphere has from top to bottom.")]
+    [Range(2, 16)] public int sphereRows = 6;
+
+    [Header("Rod — while the puzzle is up")]
+    [Tooltip("The rod the sphere is fixed on, standing out of the pathways and moving with it.")]
+    public Part rod = new Part();
+
+    [Tooltip("How far the sphere's middle stands out from the pathways on its rod, as a share of the " +
+             "screen's shorter side.")]
+    [Min(0f)] public float rodLength = 0.12f;
+
+    [Tooltip("How thick the rod is across, as a share of the screen's shorter side.")]
+    [Min(0.001f)] public float rodWidth = 0.025f;
+
+    [Header("Play")]
+    [Tooltip("How long the sphere takes to glide back to N along the pathways, in seconds.")]
+    [Min(0f)] public float returnTime = 0.45f;
+
+    [Tooltip("How long the sphere is held on E once solved, before the screen closes, in seconds.")]
+    [Min(0f)] public float solvedPause = 0.6f;
+
+    [Header("Sound")]
+    [Tooltip("Loops while the sphere is dragged, louder the faster it moves.")]
+    public AudioClip scrapeSound;
+
+    [Tooltip("How loud the scrape is at full speed.")]
+    [Range(0f, 1f)] public float scrapeVolume = 1f;
+
+    [Tooltip("How fast the sphere has to move for the scrape to be at full volume, in arm lengths " +
+             "per second. Slower is quieter, and still is silent.")]
+    [Min(0.01f)] public float fullVolumeSpeed = 2f;
+
+    [Tooltip("How quickly the volume follows the sphere's speed, in seconds. Higher is smoother.")]
+    [Min(0f)] public float volumeSmoothing = 0.08f;
+
+    [Header("Cinematic")]
+    [Tooltip("Once solved, the view cuts to the gate's Gate Camera while the gate fades, holds, then " +
+             "comes back. Needs Gate Camera ticked on the pool (Soul Fish Area).")]
+    public bool cinematic;
+
+    [Tooltip("How long the view stays on the gate once it has faded, in seconds.")]
+    [Min(0f)] public float cinematicHold = 1.5f;
+
+    public void CopySettingsFrom(GatePuzzlePreset other)
+    {
+        if (other == null) return;
+
+        backdrop        = other.backdrop?.Clone() ?? new Part();
+        backdropOffset  = other.backdropOffset;
+        pathways        = other.pathways?.Clone() ?? new Part();
+        pathwayWidth    = other.pathwayWidth;
+        centreSize      = other.centreSize;
+        armLength       = other.armLength;
+        verticalLength  = other.verticalLength;
+        pathwaySoftness = other.pathwaySoftness;
+        nodeSoftness    = other.nodeSoftness;
+        nodes           = other.nodes?.Clone() ?? new Part();
+        nodeSize        = other.nodeSize;
+        sphere          = other.sphere?.Clone() ?? new Part();
+        sphereSize      = other.sphereSize;
+        sphereSides     = other.sphereSides;
+        sphereRows      = other.sphereRows;
+        rod             = other.rod?.Clone() ?? new Part();
+        rodLength       = other.rodLength;
+        rodWidth        = other.rodWidth;
+        returnTime      = other.returnTime;
+        solvedPause     = other.solvedPause;
+        scrapeSound     = other.scrapeSound;
+        scrapeVolume    = other.scrapeVolume;
+        fullVolumeSpeed = other.fullVolumeSpeed;
+        volumeSmoothing = other.volumeSmoothing;
+        cinematic       = other.cinematic;
+        cinematicHold   = other.cinematicHold;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // LIVE
+    //
+    // While the Gate Puzzle Tuner has Apply Live on, its working copy stands in for the preset it
+    // has loaded, so every puzzle wearing that preset follows the fields as they move.
+    // ─────────────────────────────────────────────────────────────
+
+    private static GatePuzzlePreset _liveFor, _liveValues;
+    private static GatePuzzlePreset _default;
+
+    /// <summary>Goes up every time the tuner changes what puzzles should show, so they know to rebuild.</summary>
+    public static int Version { get; private set; }
+
+    /// <summary>The tuner's working copy stands in for <paramref name="preset"/> until <see cref="EndLive"/>.</summary>
+    public static void SetLive(GatePuzzlePreset preset, GatePuzzlePreset values)
+    {
+        _liveFor    = preset;
+        _liveValues = values;
+        Version++;
+    }
+
+    public static void EndLive()
+    {
+        if (_liveFor == null && _liveValues == null) return;
+        _liveFor    = null;
+        _liveValues = null;
+        Version++;
+    }
+
+    /// <summary>Says the puzzles should rebuild — the live values, or a saved preset, changed.</summary>
+    public static void Changed() => Version++;
+
+    // The tuner's Show Puzzle: the pathways, nodes and sphere up on every screen wearing this
+    // preset, without the puzzle being opened — so they can be tuned where they can be seen.
+    private static bool             _shown;
+    private static GatePuzzlePreset _shownFor;
+
+    /// <summary>Shows or hides the puzzle on every screen wearing <paramref name="preset"/>.</summary>
+    public static void ShowPuzzle(GatePuzzlePreset preset, bool show)
+    {
+        _shown    = show;
+        _shownFor = preset;
+    }
+
+    /// <summary>Whether the tuner is showing the puzzle on screens wearing <paramref name="preset"/>.</summary>
+    public static bool IsShown(GatePuzzlePreset preset) => _shown && preset == _shownFor;
+
+    /// <summary>
+    /// The settings a puzzle wearing <paramref name="preset"/> should show: the tuner's while it is
+    /// live on that preset, the preset's own otherwise, and the defaults when it has none.
+    /// </summary>
+    public static GatePuzzlePreset Resolve(GatePuzzlePreset preset)
+    {
+        if (preset != null && preset == _liveFor && _liveValues != null) return _liveValues;
+        if (preset != null) return preset;
+
+        if (_default == null)
+        {
+            _default = CreateInstance<GatePuzzlePreset>();
+            _default.hideFlags = HideFlags.HideAndDontSave;
+        }
+        return _default;
+    }
+}

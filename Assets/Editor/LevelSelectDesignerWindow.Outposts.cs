@@ -392,6 +392,21 @@ public partial class LevelSelectDesignerWindow
     {
         DrawOutpostPresetRow(s, () => RebuildOutpost(outpost));
 
+        // Only with a lollipop on it: a turret's stone is its own.
+        if (s.towerKind != LevelSelectDesignerData.TowerKind.Turret)
+        {
+            bool  texOn    = s.towerTextureScaleOverride;
+            float texScale = s.towerTextureScale;
+            if (DrawTextureScaleOverrideField(ref texOn, ref texScale))
+            {
+                Undo.RecordObject(_data, "Edit Texture Scale Override");
+                s.towerTextureScaleOverride = texOn;
+                s.towerTextureScale         = texScale;
+                MarkDirty();
+                ApplyTextureScaleOverrideLive(OutpostMeshName(outpost, bank), texOn, texScale);
+            }
+        }
+
         EditorGUI.BeginChangeCheck();
         float towerScale = DrawLollipopScaleField(s.towerScale);
         var   perch      = DrawPerchBlock(s.towerPerch);
@@ -567,6 +582,7 @@ public partial class LevelSelectDesignerWindow
     /// <summary>Rebuilds one outpost already standing in the scene, if it is there.</summary>
     private void RebuildOutpost(LevelSelectDesignerData.DesignerOutpost outpost)
     {
+        if (HeldByGenerateLock("RebuildOutpost", outpost?.outpostId)) return;
         var record = FindObjectsOfType<InstallationOutpostMesh>()
             .FirstOrDefault(r => r.outpostId == outpost.outpostId);
         if (record == null) return;
@@ -694,6 +710,9 @@ public partial class LevelSelectDesignerWindow
                    TowerTopY(s.towerKind, s.tower, s.turret, s.towerScale));
 
         RefreshOutpostTurrets(s, go, isTurret ? towerBases : null, name);
+        MarkLollipopHoles(go, isTurret || s.tower == null ? null : s.towerPreset, s.towerScale, towerBases);
+        MarkTextureScaleOverride(go, name, !isTurret && s.tower != null && s.towerTextureScaleOverride,
+                                 s.towerTextureScale);
 
         ApplyOcclusion(go, outpost.occlusion, outpost.occlusionStyle);
     }

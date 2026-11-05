@@ -240,12 +240,35 @@ public static class SoulRouteCurve
                 stretch.Add(line.points[i]);
                 if (i == ib) break;
             }
+
+            // A branch's run stops a collar clear of the river it joins, so its end is short of the
+            // junction. Carry the stretch on to the junction itself, out on the other river's middle.
+            JunctionEnd(data, a, stretch, atStart: true);
+            JunctionEnd(data, b, stretch, atStart: false);
             return stretch;
         }
 
         problems?.Add($"no generated run holds the river from '{a}' to '{b}' — that stretch is drawn " +
                       "straight node to node. Generate in the Level Select Designer.");
         return new List<Vector3> { data.NodeWorldPosition(a), data.NodeWorldPosition(b) };
+    }
+
+    /// <summary>
+    /// When <paramref name="nodeId"/> is a junction the run stops short of, puts the junction on
+    /// that end of the stretch — at the stretch's own height, so it stays on the water.
+    /// </summary>
+    private static void JunctionEnd(LevelSelectDesignerData data, string nodeId, List<Vector3> stretch,
+                                    bool atStart)
+    {
+        if (stretch.Count == 0 || !data.junctions.Exists(j => j != null && j.nodeId == nodeId)) return;
+
+        int     end      = atStart ? 0 : stretch.Count - 1;
+        Vector3 junction = data.NodeWorldPosition(nodeId);
+        if (FlatDistance(stretch[end], junction) <= Step) return;
+
+        junction.y = stretch[end].y;
+        if (atStart) stretch.Insert(0, junction);
+        else         stretch.Add(junction);
     }
 
     private static void Append(List<Vector3> curve, List<Vector3> points)

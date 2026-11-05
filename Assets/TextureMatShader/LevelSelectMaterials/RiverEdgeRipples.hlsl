@@ -44,6 +44,9 @@
 // nothing a river's lines do can reach a ring. See the gate below.
 #include "PoolRings.hlsl"
 
+// The boat's pool of light brightens the bands and ripples inside it (Water Lines Boost).
+#include "LevelSelectBoatLight.hlsl"
+
 // ── Globals ──────────────────────────────────────────────────────────────────
 // Bare $Globals, not blackboard properties, exactly as the interior water's effects are. Nothing
 // on disk remembers them: there is no entry in any material's property block, so a shader reimport
@@ -135,9 +138,6 @@ float _RiverEdgeRippleBlockSize;           // metres (or screen pixels) across o
 float _RiverEdgeRippleBlockScreen;         // 1 = blocks are screen pixels; 0 = metres pinned to the world
 float _RiverEdgeRippleLowResStyle;         // 0 = square blocks; 1 = scatter (Block Size is then the radius)
 float _RiverEdgeRippleScatterGrain;        // scatter: size of one grain that reads from its own random point
-
-// Contrast on the water's finished colour — see RiverWaterContrast at the bottom.
-float _RiverEdgeRippleContrast;            // 1 = as it is; higher pulls lights and darks apart
 
 // 0 off. 1 bands, 2 along, 3 fade, 4 both — see the Debug output below.
 float _RiverEdgeRippleDebug;
@@ -796,23 +796,19 @@ void RiverEdgeRipples_float(
     out float  Mask,
     out float  Fade,
     out float3 Debug,
-    out float  DebugMix,
-    out float  Grain)
+    out float  DebugMix)
 {
-    Grain = 0.0;
-
     // First, so everything after — grain, fades, bands, lines and rings — reads the block's numbers.
     RiverEdgeBlocks(EdgeData, FlowData, WorldPos);
 
     // ── The grain ────────────────────────────────────────────────────────────
-    // Before anything else, so pools and rivers take the same grain. The noise runs about ±0.5,
-    // doubled so Strength is roughly the most it moves the colour.
+    // Here only for the wave bands to wear against. The grain on the water's colour and alpha goes
+    // on at the very end instead — see RiverWaterGrain at the bottom — so it can see how dark the
+    // finished water is.
     float grainNoise = 0.0;
-    if (abs(_RiverEdgeRippleGrainStrength) > 0.0001 || _RiverEdgeRippleGrainAlpha > 0.0001
-        || (_RiverWaveBandStrength > 0.0 && _RiverWaveBandGrainStrength > 0.0001))
+    if (_RiverWaveBandStrength > 0.0 && _RiverWaveBandGrainStrength > 0.0001)
     {
         grainNoise = RiverEdgeGradientNoise(WorldPos.xz / max(_RiverEdgeRippleGrainSize, 0.0001));
-        Grain = grainNoise * 2.0 * _RiverEdgeRippleGrainStrength;
     }
 
     RiverEdgeLines(EdgeData, FlowData, WorldPos, MouthData, Ripples, Edge, Mask, Fade, Debug, DebugMix);
@@ -821,12 +817,6 @@ void RiverEdgeRipples_float(
     // river with edge data — a pool's water, or water with no frame, has nothing to hand over.
     bool river = FlowData.w > 0.5 && FlowData.w < 1.5;
     if (river && Fade > 0.0) RiverJoinOverlap(WorldPos.xz, Edge, MouthData, Ripples, Mask);
-
-    // ── Grain into the alpha ─────────────────────────────────────────────────
-    // The same grain field, thinning the water where it runs dark: 0 leaves the alpha alone, 1
-    // takes the darkest of the grain fully clear while its lightest stays solid. Its own amount,
-    // separate from Grain Strength, so the alpha can take the grain with or without the colour.
-    Fade *= 1.0 - saturate(_RiverEdgeRippleGrainAlpha) * saturate(0.5 - grainNoise);
 
     // ── The edges over the bands ─────────────────────────────────────────────
     // The edge lines and pool rings sit ON TOP: the bands are taken out wherever a line is lit, by
@@ -837,6 +827,15 @@ void RiverEdgeRipples_float(
     {
         float cover = saturate(Ripples / max(_RiverEdgeRippleStrength, 0.0001));
         Ripples += bands * (1.0 - cover);
+    }
+
+    // ── The boat's light on the lines ────────────────────────────────────────
+    // Inside the boat light's pool the bands and ripples together come out brighter, by the pool's
+    // own shape, so they fade back to normal over the light's Softness. Last, so the bands' cover
+    // above still reads the unboosted lines. 0 leaves the water as it was.
+    if (_LevelSelectBoatLightWaterLines > 0.0)
+    {
+        Ripples *= 1.0 + _LevelSelectBoatLightWaterLines * LevelSelectBoatLightPool(WorldPos);
     }
 }
 
@@ -853,36 +852,51 @@ void RiverEdgeRipples_half(
     out half  Mask,
     out half  Fade,
     out half3 Debug,
-    out half  DebugMix,
-    out half  Grain)
+    out half  DebugMix)
 {
-    float  r, e, m, f, dm, g;
+    float  r, e, m, f, dm;
     float3 d;
-    RiverEdgeRipples_float(EdgeData, FlowData, WorldPos, MouthData, r, e, m, f, d, dm, g);
+    RiverEdgeRipples_float(EdgeData, FlowData, WorldPos, MouthData, r, e, m, f, d, dm);
     Ripples  = (half)r;
     Edge     = (half)e;
     Mask     = (half)m;
     Fade     = (half)f;
     Debug    = (half3)d;
     DebugMix = (half)dm;
-    Grain    = (half)g;
 }
 
-// ── Final colour ─────────────────────────────────────────────────────────────
-// Contrast on the water's FINISHED colour, so it goes last in the water graph, just before Base
-// Color, and takes everything — the water, the lines, the fish, the wake — together. Pushed out
-// from mid-grey; 1 hands the colour back untouched. Floored at 0 so it cannot go negative into
-// whatever follows. Its own subgraph, River Water Contrast.
-void RiverWaterContrast_float(float3 In, out float3 Out)
+// ── The grain, last ──────────────────────────────────────────────────────────
+// The grain on the water's FINISHED colour, lit and shadowed, so it goes near the end of the water
+// graph — after the boat light, before the White Fade — and can see how dark the water has come
+// out. It weighs by that darkness: full Strength and Alpha on black, none on white, so the grain
+// lives in the darks and leaves the lit water and the white lines clean. (Laid on before the
+// lighting, as it used to be, the lighting multiplied it — strongest in the lights.)
+//
+// One still gradient noise field over every water, river and pool alike. The noise runs about
+// ±0.5, doubled so Strength is roughly the most it moves the colour. The alpha thins where the
+// grain runs dark: 0 leaves the alpha alone, 1 takes the darkest of the grain fully clear while
+// its lightest stays solid. Its own subgraph, River Water Grain.
+void RiverWaterGrain_float(float3 In, float InAlpha, float3 WorldPos, out float3 Out, out float OutAlpha)
 {
-    Out = max((In - 0.5) * _RiverEdgeRippleContrast + 0.5, 0.0);
+    Out      = In;
+    OutAlpha = InAlpha;
+
+    if (abs(_RiverEdgeRippleGrainStrength) <= 0.0001 && _RiverEdgeRippleGrainAlpha <= 0.0001) return;
+
+    float noise = RiverEdgeGradientNoise(WorldPos.xz / max(_RiverEdgeRippleGrainSize, 0.0001));
+    float dark  = 1.0 - saturate(dot(In, float3(0.299, 0.587, 0.114)));
+
+    Out      = max(In + noise * 2.0 * _RiverEdgeRippleGrainStrength * dark, 0.0);
+    OutAlpha = InAlpha * (1.0 - saturate(_RiverEdgeRippleGrainAlpha) * saturate(0.5 - noise) * dark);
 }
 
-void RiverWaterContrast_half(half3 In, out half3 Out)
+void RiverWaterGrain_half(half3 In, half InAlpha, float3 WorldPos, out half3 Out, out half OutAlpha)
 {
     float3 o;
-    RiverWaterContrast_float(In, o);
-    Out = (half3)o;
+    float  a;
+    RiverWaterGrain_float(In, InAlpha, WorldPos, o, a);
+    Out      = (half3)o;
+    OutAlpha = (half)a;
 }
 
 #endif

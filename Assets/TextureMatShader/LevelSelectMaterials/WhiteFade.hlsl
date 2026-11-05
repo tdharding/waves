@@ -41,6 +41,10 @@ float  _WhiteFadeSharpness;
 float  _WhiteFadeGradientBottom;
 #define WHITE_FADE_GRADIENT_TOP 1.0
 
+// Saturation out by Radius, stored as Saturation - 1 so an unset global (0) changes nothing:
+// -1 = grey, 0 = as it is, above 0 = richer. Eased in over the same distance as the fade.
+float  _WhiteFadeSaturationShift;
+
 // The Screen Picture's ramp, bottom of the screen at u = 0 and top at u = 1. Colour in rgb, how
 // strongly the fade goes to it in a.
 TEXTURE2D(_WhiteFadeRamp);
@@ -98,6 +102,13 @@ float4 WhiteFadeScreenPicture(float3 worldPos)
     return picture;
 }
 
+// Colour pushed towards (or away from) its own grey, by Saturation at `amount` 1, untouched at 0.
+float3 WhiteFadeSaturate(float3 c, float amount)
+{
+    float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
+    return max(grey + (c - grey) * (1.0 + _WhiteFadeSaturationShift * amount), 0.0);
+}
+
 void WhiteFade_float(float3 In, float3 WorldPos, out float3 Out)
 {
     float d = length(WorldPos - _WhiteFadeCentre.xyz);
@@ -108,13 +119,17 @@ void WhiteFade_float(float3 In, float3 WorldPos, out float3 Out)
     // at full sharpness, where smoothstep's two edges would otherwise meet.
     float radius = max(_WhiteFadeRadius, 1e-4);
     float start  = min(radius * saturate(_WhiteFadeSharpness), radius - 1e-4);
-    float fade   = smoothstep(start, radius, d) * _WhiteFadeOpacity;
+    float reach  = smoothstep(start, radius, d);
+    float fade   = reach * _WhiteFadeOpacity;
 
     // Blends to the picture, as far as the picture's alpha lets it at this height.
     float3 c = lerp(In, lerp(In, picture.rgb, picture.a), fade);
 
     float rise = 1.0 - smoothstep(_WhiteFadeGradientBottom, WHITE_FADE_GRADIENT_TOP, WorldPos.y);
-    Out = c + rise * picture.rgb * picture.a;
+    c += rise * picture.rgb * picture.a;
+
+    // Saturation over the same distance — its own slider, not scaled by Opacity.
+    Out = WhiteFadeSaturate(c, reach);
 }
 
 #endif

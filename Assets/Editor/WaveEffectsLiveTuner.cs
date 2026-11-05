@@ -378,6 +378,15 @@ public class WaveEffectsLiveTuner : EditorWindow
 
     void OnGUI()
     {
+        // An edit, Load or Save brings the "unsaved changes?" check forward, so closing straight
+        // after asks right. In a finally, so a button that ends in ExitGUI still counts.
+        EditorGUI.BeginChangeCheck();
+        try     { DrawTuner(); }
+        finally { if (EditorGUI.EndChangeCheck()) saveReminder.Edited(); }
+    }
+
+    void DrawTuner()
+    {
         serializedWindow.Update();
 
         DrawToolbar();
@@ -1319,7 +1328,7 @@ public class WaveEffectsLiveTuner : EditorWindow
         sv.FrameSelected();
     }
 
-    void SaveToActivePreset(string reminder = null)
+    void SaveToActivePreset(string reminder = null, bool ask = true)
     {
         if (activePreset == null)
         {
@@ -1332,7 +1341,7 @@ public class WaveEffectsLiveTuner : EditorWindow
             return;
         }
 
-        if (!EditorUtility.DisplayDialog(
+        if (ask && !EditorUtility.DisplayDialog(
                 "Save Wave Preset",
                 reminder +
                 $"Overwrite '{activePreset.name}' with the current tuner values?\n\nThis cannot be undone from disk.\n\n" +
@@ -1347,11 +1356,20 @@ public class WaveEffectsLiveTuner : EditorWindow
         Debug.Log($"[WaveEffectsLiveTuner] Saved to {activePreset.name}");
     }
 
-    // Ten minutes of changes the preset hasn't got, and Save asks for itself.
-    void RemindToSave() => saveReminder.Tick(
-        () => TunerLoadedPreset.IsLoaded(activePreset, loadedPreset) &&
-              TunerSaveChanges.List(activePreset, WriteTo).Count > 0,
-        SaveToActivePreset);
+    // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
+    void RemindToSave() => saveReminder.Tick(this, activePreset,
+        () => TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)
+            ? TunerSaveChanges.List(activePreset, WriteTo)
+            : null,
+        (unsaved, message) => (hasUnsavedChanges, saveChangesMessage) = (unsaved, message),
+        reminder => SaveToActivePreset(reminder));
+
+    // Save on the "unsaved changes" prompt when closing — that prompt has listed them already.
+    public override void SaveChanges()
+    {
+        SaveToActivePreset(ask: false);
+        base.SaveChanges();
+    }
 
     void WriteTo(WavePreset preset)
     {

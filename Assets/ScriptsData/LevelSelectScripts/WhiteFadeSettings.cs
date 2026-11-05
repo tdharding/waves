@@ -33,10 +33,21 @@ public class WhiteFadeSettings
              "Radius; 1 = a hard edge at Radius, with the colour true inside it.")]
     [Range(0f, 1f)] public float fadeSharpness = 0f;
 
+    [Tooltip("Saturation out by Radius, eased in over the same distance as the fade (and its " +
+             "grain). 0 = grey, 1 = as it is, 2 = twice as rich. Not scaled by Opacity. The sky " +
+             "takes it in full when Fade Sky is ticked.")]
+    [Range(0f, 2f)] public float saturation = 1f;
+
     [Header("Rising From The Bottom")]
     [Tooltip("World Y the white gradient is full at. It eases to nothing by world Y = 1, so " +
              "the further below 1 this sits, the taller and softer the gradient.")]
     public float gradientBottom = -43.13f;
+
+    [Header("Sky")]
+    [Tooltip("Fade the skybox too. The sky is endlessly far from the boat, so it always takes " +
+             "the full fade at Opacity, the same as the far landscape. The gradient rising from " +
+             "the bottom is not applied to it.")]
+    public bool fadeSky = false;
 
     // ─────────────────────────────────────────────────────────────
     // PUSHING
@@ -49,6 +60,8 @@ public class WhiteFadeSettings
     private static readonly int OpacityId        = Shader.PropertyToID("_WhiteFadeOpacity");
     private static readonly int SharpnessId      = Shader.PropertyToID("_WhiteFadeSharpness");
     private static readonly int GradientBottomId = Shader.PropertyToID("_WhiteFadeGradientBottom");
+    private static readonly int SkyId            = Shader.PropertyToID("_WhiteFadeSky");
+    private static readonly int SaturationId     = Shader.PropertyToID("_WhiteFadeSaturationShift");
 
     /// <summary>
     /// Numbers that win over the world's while set — a Camera Sequence's fog, for as long as it
@@ -94,5 +107,7 @@ public class WhiteFadeSettings
         Shader.SetGlobalFloat(OpacityId,        opacity);
         Shader.SetGlobalFloat(SharpnessId,      fadeSharpness);
         Shader.SetGlobalFloat(GradientBottomId, gradientBottom);
+        Shader.SetGlobalFloat(SkyId,            fadeSky ? 1f : 0f);
+        Shader.SetGlobalFloat(SaturationId,     saturation - 1f);
     }
 }

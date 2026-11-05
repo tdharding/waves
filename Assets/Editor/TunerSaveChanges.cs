@@ -19,10 +19,12 @@ public static class TunerSaveChanges
     /// The text for the save warning: each setting <paramref name="write"/> would change on
     /// <paramref name="preset"/>, as "Setting: on disk → tuner".
     /// </summary>
-    public static string Describe<T>(T preset, System.Action<T> write) where T : ScriptableObject
-    {
-        var changes = List(preset, write);
+    public static string Describe<T>(T preset, System.Action<T> write) where T : ScriptableObject =>
+        Describe(List(preset, write));
 
+    /// <summary>The same text, for changes already listed by <see cref="List{T}"/>.</summary>
+    public static string Describe(List<string> changes)
+    {
         if (changes.Count == 0)
             return "No changes — the preset already holds these values.";
 
@@ -83,7 +85,9 @@ public static class TunerSaveChanges
                 {
                     if (fromIsSaved && it.arraySize != other.arraySize)
                         changes.Add($"{Label(from, path)}: {it.arraySize} → {other.arraySize} entries");
-                    enter = true;
+                    else if (fromIsSaved && IsLongValueList(it, other) && !SerializedProperty.DataEquals(it, other))
+                        changes.Add($"{Label(from, path)}: edited");
+                    enter = !IsLongValueList(it, other);
                 }
                 else if (!IsValue(it))
                 {
@@ -102,6 +106,14 @@ public static class TunerSaveChanges
 
     private static bool IsList(SerializedProperty p) =>
         p.isArray && p.propertyType == SerializedPropertyType.Generic;
+
+    // A long list of plain numbers (a painted map's cells) reads as one line, not an entry each —
+    // stepping through hundreds of thousands of entries froze the editor for minutes.
+    private static bool IsLongValueList(SerializedProperty a, SerializedProperty b)
+    {
+        var p = a.arraySize > 0 ? a : b;
+        return p.arraySize > MaxListed && IsValue(p.GetArrayElementAtIndex(0));
+    }
 
     private static bool IsValue(SerializedProperty p) =>
         p.propertyType != SerializedPropertyType.Generic &&

@@ -28,11 +28,6 @@ public class LandscapeTool : MonoBehaviour
              "Select Designer.")]
     public float noiseScale = 0.25f;
 
-    [Header("Gizmo")]
-    [Tooltip("The Hole Depth plane: everything below it is shaded as Holes. Alpha sets how see-" +
-             "through it is. Toggle it with LandscapeTool in the Gizmos menu.")]
-    public Color holeDepthGizmoColour = new Color(1f, 0.3f, 0.1f, 0.25f);
-
     /// <summary>Most river edge points traced into the landscape.</summary>
     public const int MaxRiverEdgePoints = 256;
 
@@ -67,16 +62,13 @@ public class LandscapeTool : MonoBehaviour
     /// <summary>The only thing the landscape shader still reads: the grain of the noise lean.</summary>
     static readonly int NoiseScaleId = Shader.PropertyToID("_HillNoiseScale");
 
-    // Read back for the Hole Depth gizmo — the very values the landscape shading uses.
-    static readonly int HoleDepthId = Shader.PropertyToID("_LandscapeHoleDepth");
-    static readonly int BaseYId     = Shader.PropertyToID("_LandscapeBaseY");
-
     // The painted Texture map, as the landscape shader reads it: one texel per cell, r Red, g Blue,
     // b Yellow (each 0 or 1), laid over the grid's own world area. Not baked into the tiles — the
     // shader blends between the cells itself, so painting shows without a re-bake.
     static readonly int PaintMapId  = Shader.PropertyToID("_LandscapePaintMap");
     static readonly int PaintAreaId = Shader.PropertyToID("_LandscapePaintArea");
     static readonly int PaintSizeId = Shader.PropertyToID("_LandscapePaintSize");
+    static readonly int PaintSoftenId = Shader.PropertyToID("_LandscapePaintSoften");
 
     private Texture2D _paintMap;
     private Color32[] _paintPixels;
@@ -205,6 +197,8 @@ public class LandscapeTool : MonoBehaviour
         Shader.SetGlobalVector(PaintAreaId, new Vector4(area.xMin, area.yMin, 1f / area.width, 1f / area.height));
         // xy the cell count, z 1 = painted.
         Shader.SetGlobalVector(PaintSizeId, new Vector4(w, h, 1f, 0f));
+        // The painting's Soften Edges, set on the designer's Texture tab: x Red, y Blue, z Yellow.
+        Shader.SetGlobalVector(PaintSoftenId, new Vector4(maps.softenRed, maps.softenBlue, maps.softenYellow, 0f));
     }
 
     // The landscape used to be raised in its shader from a property block on every tile. The
@@ -490,46 +484,4 @@ public class LandscapeTool : MonoBehaviour
         return false;
 #endif
     }
-
-#if UNITY_EDITOR
-    /// <summary>
-    /// A plane across the whole landscape at Hole Depth below the tile surface — everything under
-    /// it is shaded as Holes. Read from the globals the shading reads, so it follows the tuner
-    /// while it drives and the world's preset otherwise.
-    /// </summary>
-    void OnDrawGizmos()
-    {
-        var tiles = GetComponentsInChildren<LandscapeTileMesh>();
-        if (tiles.Length == 0) return;
-
-        bool   any    = false;
-        Bounds extent = default;
-        foreach (var tile in tiles)
-        {
-            var r = tile.GetComponent<Renderer>();
-            if (r == null) continue;
-            if (!any) { extent = r.bounds; any = true; }
-            else        extent.Encapsulate(r.bounds);
-        }
-        if (!any) return;
-
-        float holeDepth = Shader.GetGlobalFloat(HoleDepthId);
-        float y         = Shader.GetGlobalFloat(BaseYId) - holeDepth;
-
-        var centre = new Vector3(extent.center.x, y, extent.center.z);
-        var size   = new Vector3(extent.size.x, 0f, extent.size.z);
-
-        Gizmos.color = holeDepthGizmoColour;
-        Gizmos.DrawCube(centre, size);
-
-        var outline = holeDepthGizmoColour;
-        outline.a = 1f;
-        Gizmos.color = outline;
-        Gizmos.DrawWireCube(centre, size);
-
-        Handles.color = outline;
-        Handles.Label(new Vector3(extent.min.x, y, extent.min.z),
-                      $"Hole Depth {holeDepth:0.##}  (Y {y:0.##})");
-    }
-#endif
 }

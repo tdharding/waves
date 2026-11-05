@@ -13,12 +13,13 @@ MonoBehaviour:
   m_Name: LevelSelectWaterPreset
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelectRiverWaterPreset
   edgeRipples:
-    strength: 0.54
+    overallSoftness: 1.27
+    strength: 0.83
     width: 0.904
-    softness: 1
+    softness: 7.41
     spacing: 0.14
     speed: 0
-    reachPercent: 40.5
+    reachPercent: 27.4
     bevel: 0.247
     distortStrength: 0.48
     distortScale: 5.4
@@ -39,11 +40,11 @@ MonoBehaviour:
     poolSecondDistortionSpeed: 0
     joinOverlap: 1
     grainStrength: 0.03
-    grainSize: 0.02
-    grainAlpha: 0.829
+    grainSize: 0.025
+    grainAlpha: 0.504
     waveBandStrength: 0.21
     waveBandAngle: 48.3
-    waveBandFrequency: 3.42
+    waveBandFrequency: 2.03
     waveBandSpeed: 1.174
     waveBandWidth: 0.89
     waveBandSoftness: 1
@@ -56,13 +57,14 @@ MonoBehaviour:
     blockSize: 0.01
     scatterGrain: 0.01
     blocksOnScreen: 0
-    contrast: 1.69
   soulZone:
-    strength: 1
+    strength: 0.502
     baseColour: {r: 0.41509432, g: 0.41509432, b: 0.41509432, a: 1}
-    brightness: 6.57
+    brightness: 1.61
     width: 0.43
     fadeStart: 0.114
+    outerPathWidth: 0.71
+    outerPathStrength: 0.175
     meanderWidth: 0.09
     meanderLength: 3.66
     cornerSmoothing: 1.26
@@ -70,11 +72,12 @@ MonoBehaviour:
     grainStrength: 0.996
     scrollSpeed: 1.32
     drainSpeed: 0.05
-    poolFillRadius: 0.808
     fillSpeed: 1
     glowStrength: 10
     glowReach: 3.46
     glowRevealSoftness: 4.68
+    fishGlowRadius: 0.61
+    fishGlowIntensity: 0.856
   depth:
     waterColour: {r: 0.11725702, g: 0.20769753, b: 0.2924528, a: 1}
     depth: 0.22

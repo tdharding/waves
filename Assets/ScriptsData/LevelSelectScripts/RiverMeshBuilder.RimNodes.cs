@@ -57,6 +57,8 @@ public static partial class RiverMeshBuilder
         public float   lean;           // how far that face leans out for each unit it drops
         public float   screenSize;     // the width of the screen set into the river-side wall; 0 for none
         public float   screenHeight;   // and its height
+        public float   screenDepth;    // how far it is set back from the wall, below zero standing out
+                                       // of it; NaN for none given — a quarter of its size
         public float   waterDrop;      // how far the water stands below the rim — the screen stays above it
     }
 
@@ -137,6 +139,7 @@ public static partial class RiverMeshBuilder
                                    // which trace a slanted face where the water meets it
         public float   screenSize;     // width
         public float   screenHeight;
+        public float   screenDepth;
         public float   waterDrop;
         public bool    levelTop;       // a slanted one with a screen: its top level at topY, not
         public float   topY;           // tipping with the river, so it runs with the screen's top
@@ -378,6 +381,7 @@ public static partial class RiverMeshBuilder
                 lean         = Mathf.Max(rim.lean, 0f),
                 screenSize   = Mathf.Max(rim.screenSize, 0f),
                 screenHeight = Mathf.Max(rim.screenHeight, 0f),
+                screenDepth  = rim.screenDepth,
                 waterDrop    = Mathf.Max(rim.waterDrop, 0f),
                 profile      = local,
             };
@@ -913,11 +917,14 @@ public static partial class RiverMeshBuilder
     //            |    |___|          screen itself is a separate object (the designer places
     //            |    |   sill       it), so the platform leaves the back of the opening open.
     //                                In a slanted face the screen leans with the face instead.
+    //                                Given a Screen Depth below zero it stands out of the wall
+    //                                instead, on a box whose sides run out from the opening.
 
     // Widest a screen may be either side of its middle, as a share of the radius.
     private const float RimScreenMaxShare = 0.8f;
 
-    // How far it stands back from the wall, as a share of its size.
+    // How far it stands back from the wall, as a share of its size — for a screen not given its own
+    // Screen Depth.
     private const float RimScreenRecess = 0.25f;
 
     // How much of the wall between the waterline and the top it may take, keeping a margin
@@ -931,6 +938,7 @@ public static partial class RiverMeshBuilder
         public float   yBot, yTop;
         public Vector3 centre;        // the middle of the screen's top edge, flat — y left at zero
         public float   lean;          // how far it leans out for each unit it drops, with a slanted face
+        public bool    proud;         // standing out of the wall rather than set into it
     }
 
     /// <summary>
@@ -978,7 +986,11 @@ public static partial class RiverMeshBuilder
 
         // Set back from where the wall is at the opening's edges — on a slanted face, from its
         // top edge, and leaning with the face from there, so it is set back as far all the way down.
-        float recess = Mathf.Min(2f * half, tall) * RimScreenRecess;
+        // As far as its Screen Depth says, or a quarter of its size when it was given none. Below
+        // zero it stands out of the wall instead, its sides running out to it.
+        float recess = !float.IsNaN(shape.screenDepth) ? shape.screenDepth
+                                                       : Mathf.Min(2f * half, tall) * RimScreenRecess;
+        cut.proud    = recess < 0f;
         cut.lean     = shape.slanted ? shape.lean : 0f;
         Vector3 c = shape.slanted
             ? shape.centre + shape.axis * (shape.NearU(r) - shape.lean * (middleTop - cut.yTop) + recess)
@@ -1024,11 +1036,12 @@ public static partial class RiverMeshBuilder
 
     /// <summary>
     /// One face of an opening's sides: the edge from <paramref name="a"/> to <paramref name="c"/>
-    /// on the wall, run straight back to the screen.
+    /// on the wall, run straight back to the screen — or, with the screen standing out of the
+    /// wall, straight out to it, facing the other way: the outside of the box it stands on.
     /// </summary>
     private static void ScreenReveal(MeshBuild b, RimScreenCut s, Vector3 axis, Vector3 a,
                                      Vector3 c, Vector3 facing)
-        => FacingQuad(b, a, c, OntoScreen(s, axis, c), OntoScreen(s, axis, a), facing);
+        => FacingQuad(b, a, c, OntoScreen(s, axis, c), OntoScreen(s, axis, a), s.proud ? -facing : facing);
 
     // A point straight back (or out) onto the screen's plane, at the same height — which on a
     // leaning screen stands further out the lower it is.

@@ -42,6 +42,16 @@ public class BrightnessGlowController : MonoBehaviour
         [Range(0f, 1f)] public float opacity = 0.6f;
     }
 
+    /// <summary>How an outer glow meets the picture. Order must match the modes in GlowFXMask.hlsl.</summary>
+    public enum OuterGlowBlend
+    {
+        Lift,
+        Add,
+        Screen,
+        Overlay,
+        [InspectorName("Soft Light")] SoftLight
+    }
+
     [Header("Brightness")]
     [SerializeField] Material glowMaterial;
     [SerializeField, Range(1f, 5f)] float brightnessIntensity = 1.5f;
@@ -131,6 +141,16 @@ public class BrightnessGlowController : MonoBehaviour
     [Tooltip("How bright and full the glow is. Higher keeps it solid further out before it fades.")]
     [SerializeField, Range(0f, 4f)] float angelGlowStrength = 1.5f;
 
+    [Tooltip("How the glow meets the picture. Lift rides the brightness lift with the glow points " +
+             "(Brightness Intensity scales it). The others lay it on as a white layer: Add brightens " +
+             "everything evenly, Screen brightens darks most and never clips, Overlay doubles darks " +
+             "and whites out lights, Soft Light is a gentle lift strongest in the mid-tones.")]
+    [SerializeField] OuterGlowBlend angelGlowBlend = OuterGlowBlend.Lift;
+
+    [Tooltip("Scales the picture's saturation under the glow, as far as the glow reaches. 1 = " +
+             "unchanged, 0 = grey, above 1 = richer colour. Works with every Blend.")]
+    [SerializeField, Range(0f, 3f)] float angelGlowSaturation = 1f;
+
     [Header("Boat Glow")]
     [Tooltip("Master fade for the outer glow around everything on the Boat Glow rendering layer. 0 = " +
              "off (and nothing extra is drawn). Settable from code as BoatGlowOpacity for cinematics.")]
@@ -159,6 +179,16 @@ public class BrightnessGlowController : MonoBehaviour
 
     [Tooltip("How bright and full the glow is. Higher keeps it solid further out before it fades.")]
     [SerializeField, Range(0f, 4f)] float boatGlowStrength = 1.5f;
+
+    [Tooltip("How the glow meets the picture. Lift rides the brightness lift with the glow points " +
+             "(Brightness Intensity scales it). The others lay it on as a white layer: Add brightens " +
+             "everything evenly, Screen brightens darks most and never clips, Overlay doubles darks " +
+             "and whites out lights, Soft Light is a gentle lift strongest in the mid-tones.")]
+    [SerializeField] OuterGlowBlend boatGlowBlend = OuterGlowBlend.Lift;
+
+    [Tooltip("Scales the picture's saturation under the glow, as far as the glow reaches. 1 = " +
+             "unchanged, 0 = grey, above 1 = richer colour. Works with every Blend.")]
+    [SerializeField, Range(0f, 3f)] float boatGlowSaturation = 1f;
 
     // Triggered glow (fish catch, events etc.)
     class TriggerEntry
@@ -193,6 +223,10 @@ public class BrightnessGlowController : MonoBehaviour
     static readonly int BoatGlowOpacityPID     = Shader.PropertyToID("_BoatGlowOpacity");
     static readonly int BoatGlowSizePID        = Shader.PropertyToID("_BoatGlowSize");
     static readonly int BoatGlowStrengthPID    = Shader.PropertyToID("_BoatGlowStrength");
+    static readonly int AngelGlowBlendPID      = Shader.PropertyToID("_AngelGlowBlend");
+    static readonly int BoatGlowBlendPID       = Shader.PropertyToID("_BoatGlowBlend");
+    static readonly int AngelGlowSaturationPID = Shader.PropertyToID("_AngelGlowSaturation");
+    static readonly int BoatGlowSaturationPID  = Shader.PropertyToID("_BoatGlowSaturation");
 
     readonly Vector4[] pointBuffer = new Vector4[MAX_POINTS];   // xy = uv, z = radius, w = softness
     readonly Vector4[] paramBuffer = new Vector4[MAX_POINTS];   // x  = per-point opacity
@@ -457,13 +491,17 @@ public class BrightnessGlowController : MonoBehaviour
         Shader.SetGlobalFloat(AngelGlowOpacityPID, glowOpacity);
         Shader.SetGlobalFloat(AngelGlowSizePID, glowSize);
         Shader.SetGlobalFloat(AngelGlowStrengthPID, angelGlowStrength);
+        Shader.SetGlobalFloat(AngelGlowBlendPID, (float)angelGlowBlend);
+        Shader.SetGlobalFloat(AngelGlowSaturationPID, angelGlowSaturation);
 
-        float boatSize    = OuterGlowScreenSize(cam, boatGlowTarget, boatGlowWorldSize, boatGlowSize);
+        float boatSize   = OuterGlowScreenSize(cam, boatGlowTarget, boatGlowWorldSize, boatGlowSize);
         float boatOpacity = boatGlowOpacity *
                             OuterGlowDistanceFade(cam, boatGlowTarget, boatGlowFadeStart, boatGlowFadeEnd);
         Shader.SetGlobalFloat(BoatGlowOpacityPID, boatOpacity);
         Shader.SetGlobalFloat(BoatGlowSizePID, boatSize);
         Shader.SetGlobalFloat(BoatGlowStrengthPID, boatGlowStrength);
+        Shader.SetGlobalFloat(BoatGlowBlendPID, (float)boatGlowBlend);
+        Shader.SetGlobalFloat(BoatGlowSaturationPID, boatGlowSaturation);
 
         if (logThisFrame)
             Debug.Log($"[Glow] pushed _GlowPointCount {count}, _GlowOpacity {opacity:0.00}, " +
@@ -483,6 +521,10 @@ public class BrightnessGlowController : MonoBehaviour
             glowMaterial.SetFloat(BoatGlowOpacityPID, boatOpacity);
             glowMaterial.SetFloat(BoatGlowSizePID, boatSize);
             glowMaterial.SetFloat(BoatGlowStrengthPID, boatGlowStrength);
+            glowMaterial.SetFloat(AngelGlowBlendPID, (float)angelGlowBlend);
+            glowMaterial.SetFloat(BoatGlowBlendPID, (float)boatGlowBlend);
+            glowMaterial.SetFloat(AngelGlowSaturationPID, angelGlowSaturation);
+            glowMaterial.SetFloat(BoatGlowSaturationPID, boatGlowSaturation);
         }
     }
 

@@ -637,6 +637,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildNomKabarTrees()
     {
+        if (HeldByGenerateLock("RebuildNomKabarTrees")) return;
         var parent = FindOrCreateParent(NomKabarTreesParent);
 
         var wanted = new HashSet<string>(
@@ -657,6 +658,7 @@ public partial class LevelSelectDesignerWindow
     /// <summary>Rebuilds one tree — its mesh and its place.</summary>
     private void RebuildNomKabarTree(LevelSelectDesignerData.DesignerNomKabarTree tree)
     {
+        if (HeldByGenerateLock("RebuildNomKabarTree", tree?.treeId)) return;
         if (tree == null) return;
         BuildNomKabarTree(tree, FindOrCreateParent(NomKabarTreesParent));
         AssetDatabase.SaveAssets();

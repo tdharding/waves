@@ -1,0 +1,654 @@
+diff --git a/Assets/Editor/LevelSelectRiverTuner.cs b/Assets/Editor/LevelSelectRiverTuner.cs
+index 99266a4..ea72ede 100644
+--- a/Assets/Editor/LevelSelectRiverTuner.cs
++++ b/Assets/Editor/LevelSelectRiverTuner.cs
+@@ -217,7 +217,7 @@ public class LevelSelectRiverTuner : EditorWindow
+             EditorStyles.wordWrappedMiniLabel);
+ 
+         EditorGUI.BeginChangeCheck();
+-        DrawChildren(_window.FindProperty("soulZone"));
++        DrawChildren(_window.FindProperty("soulZone"), labels: SoulZoneLabels);
+         if (EditorGUI.EndChangeCheck())
+         {
+             _window.ApplyModifiedProperties();
+@@ -229,14 +229,29 @@ public class LevelSelectRiverTuner : EditorWindow
+         _window.ApplyModifiedProperties();
+     }
+ 
+-    private static void DrawChildren(SerializedProperty parent, string skip = null)
++    // The soul path glow's first two fields keep their names but read as the inner glow, beside the outer.
++    private static readonly System.Collections.Generic.Dictionary<string, string> SoulZoneLabels =
++        new System.Collections.Generic.Dictionary<string, string>
++        {
++            { "glowStrength", "Inner Glow Strength" },
++            { "glowReach",    "Inner Glow Reach" },
++        };
++
++    private static void DrawChildren(SerializedProperty parent, string skip = null,
++                                     System.Collections.Generic.Dictionary<string, string> labels = null)
+     {
+         var end   = parent.GetEndProperty();
+         var field = parent.Copy();
+         field.NextVisible(true);
+         while (!SerializedProperty.EqualContents(field, end))
+         {
+-            if (field.name != skip) EditorGUILayout.PropertyField(field, true);
++            if (field.name != skip)
++            {
++                if (labels != null && labels.TryGetValue(field.name, out string label))
++                    EditorGUILayout.PropertyField(field, new GUIContent(label, field.tooltip), true);
++                else
++                    EditorGUILayout.PropertyField(field, true);
++            }
+             if (!field.NextVisible(false)) break;
+         }
+     }
+diff --git a/Assets/Editor/RiverGlowBaker.cs b/Assets/Editor/RiverGlowBaker.cs
+index 6376795..8fcac5e 100644
+--- a/Assets/Editor/RiverGlowBaker.cs
++++ b/Assets/Editor/RiverGlowBaker.cs
+@@ -164,18 +164,20 @@ public static class RiverGlowBaker
+         private readonly int[]     _tags   = new int[RaysPerBatch];
+         private readonly Vector4[] _carry  = new Vector4[RaysPerBatch];
+         private readonly Vector4[] _carry2 = new Vector4[RaysPerBatch];
++        private readonly Vector4[] _carry3 = new Vector4[RaysPerBatch];
+         private int _count;
+ 
+-        public System.Action<int, Vector4, Vector4, RaycastHit> onResult;
++        public System.Action<int, Vector4, Vector4, Vector4, RaycastHit> onResult;
+ 
+-        public void Add(RaycastCommand command, int tag, Vector4 carry) => Add(command, tag, carry, Vector4.zero);
++        public void Add(RaycastCommand command, int tag, Vector4 carry) => Add(command, tag, carry, Vector4.zero, Vector4.zero);
+ 
+-        public void Add(RaycastCommand command, int tag, Vector4 carry, Vector4 carry2)
++        public void Add(RaycastCommand command, int tag, Vector4 carry, Vector4 carry2, Vector4 carry3)
+         {
+             _commands[_count] = command;
+             _tags[_count]     = tag;
+             _carry[_count]    = carry;
+             _carry2[_count]   = carry2;
++            _carry3[_count]   = carry3;
+             if (++_count == RaysPerBatch) Flush();
+         }
+ 
+@@ -184,7 +186,7 @@ public static class RiverGlowBaker
+             if (_count == 0) return;
+             RaycastCommand.ScheduleBatch(_commands.GetSubArray(0, _count), _hits.GetSubArray(0, _count), 256, 1)
+                           .Complete();
+-            for (int r = 0; r < _count; r++) onResult(_tags[r], _carry[r], _carry2[r], _hits[r]);
++            for (int r = 0; r < _count; r++) onResult(_tags[r], _carry[r], _carry2[r], _carry3[r], _hits[r]);
+             _count = 0;
+         }
+ 
+@@ -646,7 +648,7 @@ public static class RiverGlowBaker
+ 
+         using (var batch = new RayBatch())
+         {
+-            batch.onResult = (point, carry, carry2, hit) =>
++            batch.onResult = (point, carry, carry2, carry3, hit) =>
+             {
+                 if (hit.normal.sqrMagnitude == 0f) return;   // met nothing
+                 if (carry.x == 0f) bothDistance[point]  = hit.distance;
+@@ -674,25 +676,39 @@ public static class RiverGlowBaker
+     /// <paramref name="inside"/>) to each patch in reach, adding into <paramref name="glow"/> what
+     /// it sees: xyz the way the glow mostly comes from (weighted by how much comes), w how much.
+     /// When <paramref name="arcs"/> is given, the same amounts weight the patches' arc (x) and arc
+-    /// squared (y) into it too. False if cancelled.
++    /// squared (y) into it too, and w holds the weights. False if cancelled.
++    ///
++    /// When <paramref name="outer"/> is given, the soul path's outer glow is gathered beside it, out
++    /// to <paramref name="outerReach"/>: full at the band and fading softly to nothing at the outer
++    /// reach. Every patch in outer reach adds how much of the point's view it fills to
++    /// <paramref name="outerSeen"/>, hidden or not; only the ones it can see add that, times the
++    /// fade, to <paramref name="outer"/> (xyz the way it comes from, w how much). Divided one by the
++    /// other, a point that sees the whole band nearby gets 1, and a wall hiding half of it halves it.
++    /// The arcs are then weighted by the inner and outer glow together, so a point lit by the outer
++    /// glow alone still knows where along its route the light comes from.
+     /// </summary>
+     internal static bool CastToPatches(PhysicsScene physics, Level level, bool[] compute, bool[] inside,
+                                        PatchLevels patches, float reach, float soften, string label,
+-                                       string title, string tag, ref long rays, Vector4[] glow, Vector4[] arcs)
++                                       string title, string tag, ref long rays, Vector4[] glow, Vector4[] arcs,
++                                       float outerReach = 0f, Vector4[] outer = null, float[] outerSeen = null)
+     {
+         int count = level.points.Count;
+         var both  = new QueryParameters(~0, false, QueryTriggerInteraction.Ignore, true);
+         var stack = new Stack<(int level, int patch)>();
+-        float reach2 = reach * reach;
+-        int   top    = patches.Top;
+-        string what  = arcs != null ? "bands" : "water";
++        float reach2   = reach * reach;
++        bool  hasOuter = outer != null && outerSeen != null && outerReach > 0f;
++        float farthest = hasOuter ? Mathf.Max(reach, outerReach) : reach;
++        int   top      = patches.Top;
++        string what    = arcs != null ? "bands" : "water";
+         using (var batch = new RayBatch())
+         {
+-            batch.onResult = (point, carry, carry2, hit) =>
++            batch.onResult = (point, carry, carry2, carry3, hit) =>
+             {
++                if (hasOuter) outerSeen[point] += carry2.z;
+                 if (hit.normal.sqrMagnitude != 0f) return;   // met something: the patch is hidden
+                 glow[point] += carry;
+-                if (arcs != null) arcs[point] += carry2;
++                if (arcs != null) arcs[point] += new Vector4(carry2.x, carry2.y, 0f, carry2.w);
++                if (hasOuter) outer[point] += carry3;
+             };
+ 
+             for (int i = 0; i < count; i++)
+@@ -721,9 +737,10 @@ public static class RiverGlowBaker
+                     float   d  = Mathf.Sqrt(d2);
+ 
+                     // Too close to take as one, or straddling the reach (any of the reaches its
+-                    // smaller patches have, when their light is stretched): take its smaller patches.
+-                    if (k > 0 && (d < OpenAt * size ||
+-                                  (d >= reach * patch.StretchMin && d < reach * patch.StretchMax + size)))
++                    // smaller patches have, when their light is stretched) or the outer reach:
++                    // take its smaller patches.
++                    if (k > 0 && (d < OpenAt * size || Straddles(d, reach, patch, size) ||
++                                  (hasOuter && Straddles(d, outerReach, patch, size))))
+                     {
+                         foreach (int c in patches.children[k][p]) stack.Push((k - 1, c));
+                         continue;
+@@ -732,7 +749,7 @@ public static class RiverGlowBaker
+                     // A stretched patch's light carries that much farther: its distance is
+                     // measured in stretched metres, and it fades out at its own reach.
+                     float stretch = patch.Stretch;
+-                    if (d >= reach * stretch || d2 < 1e-8f) continue;
++                    if (d >= farthest * stretch || d2 < 1e-8f) continue;
+                     float sd2 = d2 / (stretch * stretch);
+ 
+                     Vector3 dir = v / d;
+@@ -740,15 +757,31 @@ public static class RiverGlowBaker
+                     // How much of the patch faces the point (either side — the water glows from
+                     // both, so the waterline is not dark), as a share of everything the point can
+                     // see, faded to nothing at the reach.
+-                    float facing = Mathf.Abs(Vector3.Dot(patch.normal, dir));
+-                    float fade   = 1f - sd2 / reach2;
+-                    float amount = patch.area * facing / (Mathf.PI * (sd2 + soften)) * fade * fade;
+-                    if (amount <= 0f) continue;
++                    float amount = 0f;
++                    if (d < reach * stretch)
++                    {
++                        float facing = Mathf.Abs(Vector3.Dot(patch.normal, dir));
++                        float fade   = 1f - sd2 / reach2;
++                        amount = patch.area * facing / (Mathf.PI * (sd2 + soften)) * fade * fade;
++                    }
++
++                    // The outer glow: how much of the point's view the patch fills, and that
++                    // times a soft fade from 1 at the patch to 0 at the outer reach.
++                    float seen = 0f, outerAmount = 0f;
++                    if (hasOuter && d < outerReach * stretch)
++                    {
++                        seen = patch.area / (sd2 + soften);
++                        float x = Mathf.Sqrt(sd2) / outerReach;
++                        outerAmount = seen * (1f - x * x * (3f - 2f * x));
++                    }
++                    if (amount <= 0f && seen <= 0f) continue;
+ 
+                     // Stop just short of the water, so the ray does not meet what it is aimed at.
++                    float weight = amount + outerAmount;
+                     batch.Add(new RaycastCommand(physics, at, dir, both, d - Mathf.Min(0.02f, d * 0.5f)), i,
+                               new Vector4(dir.x * amount, dir.y * amount, dir.z * amount, amount),
+-                              new Vector4(patch.arc * amount, patch.arcSq * amount, 0f, 0f));
++                              new Vector4(patch.arc * weight, patch.arcSq * weight, seen, weight),
++                              new Vector4(dir.x * outerAmount, dir.y * outerAmount, dir.z * outerAmount, outerAmount));
+                     rays++;
+                 }
+             }
+@@ -757,15 +790,20 @@ public static class RiverGlowBaker
+         return true;
+     }
+ 
++    /// <summary>True when a patch straddles a reach — any of the reaches its smaller patches have, when their light is stretched.</summary>
++    private static bool Straddles(float d, float reach, Patch patch, float size)
++        => d >= reach * patch.StretchMin && d < reach * patch.StretchMax + size;
++
+     /// <summary>
+     /// Points inside walls or the ground take the average of their neighbours in the open, ring by
+     /// ring, so a surface blended from the points either side of it is never darkened. When
+     /// <paramref name="tags"/> is given, a filled point takes the tag of its strongest neighbour —
+-    /// for what cannot be averaged, like which soul route lights a point.
++    /// the one with the most w — for what cannot be averaged, like which soul route lights a
++    /// point. <paramref name="alsoAverage"/>, when given, is averaged the same way as the glow.
+     /// </summary>
+-    internal static void FillInside(Level level, bool[] inside, Vector4[] tags = null)
++    internal static void FillInside(Level level, bool[] inside, Vector4[] tags = null, Vector4[] alsoAverage = null)
+     {
+-        var fills = new List<(int point, Vector4 glow, Vector4 tag)>();
++        var fills = new List<(int point, Vector4 glow, Vector4 tag, Vector4 also)>();
+         for (int pass = 0; pass < FillPasses; pass++)
+         {
+             fills.Clear();
+@@ -773,7 +811,7 @@ public static class RiverGlowBaker
+             {
+                 if (!inside[i]) continue;
+                 var l = level.points[i];
+-                Vector4 sum = Vector4.zero, strongest = Vector4.zero;
++                Vector4 sum = Vector4.zero, strongest = Vector4.zero, alsoSum = Vector4.zero;
+                 float most = -1f;
+                 int n = 0;
+                 for (int side = 0; side < 6; side++)
+@@ -783,19 +821,21 @@ public static class RiverGlowBaker
+                     o[axis] += step;
+                     if (o[axis] < 0 || !level.index.TryGetValue(Key(o.x, o.y, o.z), out int j) || inside[j]) continue;
+                     sum += level.glow[j];
++                    if (alsoAverage != null) alsoSum += alsoAverage[j];
+                     n++;
+-                    if (tags != null && level.glow[j].w > most)
++                    if (tags != null && tags[j].w > most)
+                     {
+-                        most      = level.glow[j].w;
++                        most      = tags[j].w;
+                         strongest = tags[j];
+                     }
+                 }
+-                if (n > 0) fills.Add((i, sum / n, strongest));
++                if (n > 0) fills.Add((i, sum / n, strongest, alsoSum / n));
+             }
+-            foreach (var (point, glow, tag) in fills)
++            foreach (var (point, glow, tag, also) in fills)
+             {
+                 level.glow[point] = glow;
+                 if (tags != null) tags[point] = tag;
++                if (alsoAverage != null) alsoAverage[point] = also;
+                 inside[point]     = false;
+             }
+         }
+diff --git a/Assets/Editor/SoulPathGlowBaker.cs b/Assets/Editor/SoulPathGlowBaker.cs
+index 950f292..7f68f21 100644
+--- a/Assets/Editor/SoulPathGlowBaker.cs
++++ b/Assets/Editor/SoulPathGlowBaker.cs
+@@ -25,11 +25,17 @@ using UnityEngine.Experimental.Rendering;
+ /// The River Glow shader shows a point's glow only once that route's band front has passed there,
+ /// so the glow comes up behind the front as the band draws out (<see cref="SoulPathGlow"/>).
+ ///
+-/// One set of points, as close together as the river glow's near points, out to the whole reach.
+-/// Saved beside the river glow: <c>SoulGlowAtlas_&lt;scene&gt;</c> (xyz the way the glow comes from,
+-/// w how much — blended), <c>SoulGlowRoutes_&lt;scene&gt;</c> (route slot, middle, spread, how much
+-/// — read point by point, routes cannot be blended) and <c>SoulGlowBricks_&lt;scene&gt;</c>, written
+-/// onto the <see cref="LevelSelectLight"/>.
++/// Two glows come out of the one bake. The inner glow is the band's light falling off the way the
++/// river's does, bright close in and soon gone. The outer glow is wider and softer: full at the
++/// band and fading evenly to nothing at the Outer Glow Reach. The walls block both, and each has
++/// its own strength. A point's route is the one whose inner and outer glow together light it most.
++///
++/// One set of points, as close together as the river glow's near points, out to the farther of the
++/// two reaches. Saved beside the river glow: <c>SoulGlowAtlas_&lt;scene&gt;</c> and
++/// <c>SoulGlowOuter_&lt;scene&gt;</c> (the inner and outer glow: xyz the way it comes from, w how
++/// much — blended), <c>SoulGlowRoutes_&lt;scene&gt;</c> (route slot, middle, spread, how much — read
++/// point by point, routes cannot be blended) and <c>SoulGlowBricks_&lt;scene&gt;</c>, written onto
++/// the <see cref="LevelSelectLight"/>.
+ /// </summary>
+ public static class SoulPathGlowBaker
+ {
+@@ -42,8 +48,8 @@ public static class SoulPathGlowBaker
+     private const float FinestSpacing = 0.1f;
+     private const float FinestPatch   = 0.2f;
+ 
+-    // Two atlases of the same size, so half the river glow's limit keeps them both within 64 MB.
+-    private const int MostPoints = RiverGlowBaker.MostPoints / 2;
++    // Three atlases of the same size, so a third of the river glow's limit keeps them all within it.
++    private const int MostPoints = RiverGlowBaker.MostPoints / 3;
+ 
+     // How far above the route's line the drop onto the water starts, and how far it looks.
+     private const float DropFrom   = 5f;
+@@ -82,7 +88,10 @@ public static class SoulPathGlowBaker
+         var scene = light.gameObject.scene;
+ 
+         float reach     = Mathf.Max(0.01f, look.glowReach);
+-        // Resolution packs the points closer; the band's patches stay as they are.
++        float outerReach = Mathf.Max(0.01f, look.outerGlowReach);
++        float farthest  = Mathf.Max(reach, outerReach);
++        // Resolution packs the points closer; the band's patches stay as they are. Both follow
++        // the inner reach, so a long outer reach does not coarsen the inner glow.
+         float resolution = Mathf.Max(1f, light.soulGlowResolution);
+         float spacing   = Mathf.Clamp(reach / 8f, FinestSpacing, MostSpacing) / resolution;
+         float patchSize = Mathf.Clamp(reach / 4f, FinestPatch, MostPatch);
+@@ -158,17 +167,18 @@ public static class SoulPathGlowBaker
+             var bounds = new Bounds(union[0].position, Vector3.zero);
+             foreach (var p in union) bounds.Encapsulate(p.position);
+ 
+-            // The points reach a patch-width past the reach, so the glow is whole even where a
+-            // patch's middle sits back from the band's edge.
+-            // In a pool, (stretch − 1) × the reach farther.
+-            var level = RiverGlowBaker.MakeLevel(union.ToArray(), bounds, spacing, reach + patchSize, reach);
++            // The points reach a patch-width past the farther reach, so the glow is whole even
++            // where a patch's middle sits back from the band's edge.
++            // In a pool, (stretch − 1) × that reach farther.
++            var level = RiverGlowBaker.MakeLevel(union.ToArray(), bounds, spacing, farthest + patchSize, farthest);
+             long points = (long)level.bricks.Count * Brick * Brick * Brick;
+             if (points > MostPoints)
+             {
+-                Debug.LogError($"[{Tag}] A Glow Reach of {reach:0.##} m at a Resolution of " +
+-                               $"{resolution:0.##} needs {level.bricks.Count} bricks " +
+-                               $"({points / 1000000f:0.#} million points) — too many to save. Lower the " +
+-                               "Glow Reach or the Resolution. No glow baked.");
++                Debug.LogError($"[{Tag}] An Inner Glow Reach of {reach:0.##} m and an Outer Glow Reach of " +
++                               $"{outerReach:0.##} m at a Resolution of {resolution:0.##} need " +
++                               $"{level.bricks.Count} bricks ({points / 1000000f:0.#} million points) — too " +
++                               "many to save. Lower the Outer Glow Reach, the Inner Glow Reach or the " +
++                               "Resolution. No glow baked.");
+                 return;
+             }
+ 
+@@ -182,12 +192,17 @@ public static class SoulPathGlowBaker
+             if (!RiverGlowBaker.FindInside(physics, level, all, "soul path", Title, Tag, ref rays, out var inside))
+                 return;
+ 
+-            // Route by route, each point keeping the one that lights it most: xyz the route's slot,
+-            // the middle of where along it the light comes from, and the spread; w how much.
+-            var tags    = new Vector4[count];
+-            var glow    = new Vector4[count];
+-            var arcs    = new Vector4[count];
+-            var compute = new bool[count];
++            // Route by route, each point keeping the one that lights it most, inner and outer glow
++            // together: xyz the route's slot, the middle of where along it the light comes from,
++            // and the spread; w how much.
++            var tags      = new Vector4[count];
++            var glow      = new Vector4[count];
++            var arcs      = new Vector4[count];
++            var outerSum  = new Vector4[count];
++            var outerSeen = new float[count];
++            var outer     = new Vector4[count];
++            var best      = new float[count];
++            var compute   = new bool[count];
+             float soften = patchSize * patchSize;
+             for (int r = 0; r < routes.Count; r++)
+             {
+@@ -195,40 +210,50 @@ public static class SoulPathGlowBaker
+ 
+                 System.Array.Clear(glow, 0, count);
+                 System.Array.Clear(arcs, 0, count);
+-                MarkNear(level, bands[r], reach + patchSize, reach, compute);
++                System.Array.Clear(outerSum, 0, count);
++                System.Array.Clear(outerSeen, 0, count);
++                MarkNear(level, bands[r], farthest + patchSize, farthest, compute);
+ 
+                 // Grouped, and looked up, out to the farthest any of its patches' light carries.
+                 float most = 1f;
+                 foreach (var p in bands[r]) most = Mathf.Max(most, p.Stretch);
+-                var patches = RiverGlowBaker.GroupPatches(bands[r], patchSize, reach * most);
++                var patches = RiverGlowBaker.GroupPatches(bands[r], patchSize, farthest * most);
+                 if (!RiverGlowBaker.CastToPatches(physics, level, compute, inside, patches, reach, soften,
+                                                   $"route {r + 1} of {routes.Count}", Title, Tag, ref rays,
+-                                                  glow, arcs))
++                                                  glow, arcs, outerReach, outerSum, outerSeen))
+                     return;
+ 
+                 for (int i = 0; i < count; i++)
+                 {
+-                    float w = glow[i].w;
+-                    if (!compute[i] || w <= level.glow[i].w) continue;
++                    if (!compute[i]) continue;
++                    Vector4 o     = outerSeen[i] > 0f ? outerSum[i] / outerSeen[i] : Vector4.zero;
++                    float   score = glow[i].w + o.w;
++                    float   w     = arcs[i].w;
++                    if (score <= best[i] || w <= 0f) continue;
+ 
+                     float middle = arcs[i].x / w;
+                     float spread = Mathf.Sqrt(Mathf.Max(0f, arcs[i].y / w - middle * middle));
++                    best[i]       = score;
+                     level.glow[i] = glow[i];
+-                    tags[i]       = new Vector4(r, middle, spread, w);
++                    outer[i]      = o;
++                    tags[i]       = new Vector4(r, middle, spread, score);
+                 }
+             }
+ 
+-            RiverGlowBaker.FillInside(level, inside, tags);
+-            for (int i = 0; i < count; i++) tags[i].w = level.glow[i].w;
++            RiverGlowBaker.FillInside(level, inside, tags, outer);
++            for (int i = 0; i < count; i++) tags[i].w = level.glow[i].w + outer[i].w;
+ 
+-            SaveTextures(scene, level, tags, out var atlas, out var routeMap, out var brickMap);
++            SaveTextures(scene, level, tags, outer, out var atlas, out var outerAtlas, out var routeMap,
++                         out var brickMap);
+ 
+             Undo.RecordObject(light, Title);
+             light.soulGlowAtlas      = atlas;
++            light.soulGlowOuter      = outerAtlas;
+             light.soulGlowRoutes     = routeMap;
+             light.soulGlowBricks     = brickMap;
+             light.soulGlowOrigin     = new Vector4(level.origin.x, level.origin.y, level.origin.z, level.spacing);
+             light.soulGlowBakedReach      = look.glowReach;
++            light.soulGlowBakedOuterReach = look.outerGlowReach;
+             light.soulGlowBakedResolution = light.soulGlowResolution;
+             light.soulGlowRouteIds   = routes.ConvertAll(route => route.routeId);
+             EditorUtility.SetDirty(light);
+@@ -237,7 +262,8 @@ public static class SoulPathGlowBaker
+             LevelSelectLight.Push();
+             SceneView.RepaintAll();
+ 
+-            Debug.Log($"[{Tag}] Baked {routes.Count} route(s) with a reach of {reach:0.##} m in " +
++            Debug.Log($"[{Tag}] Baked {routes.Count} route(s) with an inner reach of {reach:0.##} m and an " +
++                      $"outer reach of {outerReach:0.##} m in " +
+                       $"{timer.Elapsed.TotalSeconds:0.#} s — {union.Count} band patches {patchSize:0.##} m " +
+                       $"across, dropped onto {water.Count} water surfaces ({waterSummary})" +
+                       (notOnWater > 0 ? $", {notOnWater} with no water under them left on the route's line" : "") +
+@@ -390,12 +416,13 @@ public static class SoulPathGlowBaker
+     }
+ 
+     /// <summary>
+-    /// The bricks packed into two atlases laid out the same — the glow, and which route lights each
+-    /// point and from where along it — and the grid saying where each brick is.
++    /// The bricks packed into three atlases laid out the same — the inner glow, the outer glow, and
++    /// which route lights each point and from where along it — and the grid saying where each
++    /// brick is.
+     /// </summary>
+     private static void SaveTextures(UnityEngine.SceneManagement.Scene scene, RiverGlowBaker.Level level,
+-                                     Vector4[] tags, out Texture3D atlas, out Texture3D routeMap,
+-                                     out Texture3D brickMap)
++                                     Vector4[] tags, Vector4[] outer, out Texture3D atlas,
++                                     out Texture3D outerAtlas, out Texture3D routeMap, out Texture3D brickMap)
+     {
+         int total = level.bricks.Count;
+ 
+@@ -406,6 +433,7 @@ public static class SoulPathGlowBaker
+         int bz = Mathf.Max(1, Mathf.CeilToInt(total / (float)(bx * by)));
+         int ax = bx * Brick, ay = by * Brick, az = bz * Brick;
+         var glowTexels  = new ushort[ax * ay * az * 4];
++        var outerTexels = new ushort[ax * ay * az * 4];
+         var routeTexels = new ushort[ax * ay * az * 4];
+ 
+         var grid  = level.grid;
+@@ -425,11 +453,16 @@ public static class SoulPathGlowBaker
+                 int i = level.index[RiverGlowBaker.Key(b.x * Span + x, b.y * Span + y, b.z * Span + z)];
+                 int t = ((u * Brick + x) + ax * ((v * Brick + y) + ay * (w * Brick + z))) * 4;
+                 var g = level.glow[i];
++                var o = outer[i];
+                 var r = tags[i];
+                 glowTexels[t]      = Mathf.FloatToHalf(g.x);
+                 glowTexels[t + 1]  = Mathf.FloatToHalf(g.y);
+                 glowTexels[t + 2]  = Mathf.FloatToHalf(g.z);
+                 glowTexels[t + 3]  = Mathf.FloatToHalf(g.w);
++                outerTexels[t]     = Mathf.FloatToHalf(o.x);
++                outerTexels[t + 1] = Mathf.FloatToHalf(o.y);
++                outerTexels[t + 2] = Mathf.FloatToHalf(o.z);
++                outerTexels[t + 3] = Mathf.FloatToHalf(o.w);
+                 routeTexels[t]     = Mathf.FloatToHalf(r.x);
+                 routeTexels[t + 1] = Mathf.FloatToHalf(r.y);
+                 routeTexels[t + 2] = Mathf.FloatToHalf(r.z);
+@@ -444,6 +477,8 @@ public static class SoulPathGlowBaker
+         // Blended between points — the glow is meant to be soft.
+         atlas = RiverGlowBaker.Refill($"{folder}/SoulGlowAtlas_{sceneName}.asset", ax, ay, az,
+                                       GraphicsFormat.R16G16B16A16_SFloat, FilterMode.Bilinear, glowTexels);
++        outerAtlas = RiverGlowBaker.Refill($"{folder}/SoulGlowOuter_{sceneName}.asset", ax, ay, az,
++                                           GraphicsFormat.R16G16B16A16_SFloat, FilterMode.Bilinear, outerTexels);
+         // Read point by point: a route's slot cannot be blended with its neighbour's.
+         routeMap = RiverGlowBaker.Refill($"{folder}/SoulGlowRoutes_{sceneName}.asset", ax, ay, az,
+                                          GraphicsFormat.R16G16B16A16_SFloat, FilterMode.Point, routeTexels);
+diff --git a/Assets/ScriptsData/LevelSelectScripts/LevelSelectLight.cs b/Assets/ScriptsData/LevelSelectScripts/LevelSelectLight.cs
+index 01b03f6..b6c4f58 100644
+--- a/Assets/ScriptsData/LevelSelectScripts/LevelSelectLight.cs
++++ b/Assets/ScriptsData/LevelSelectScripts/LevelSelectLight.cs
+@@ -101,13 +101,16 @@ public class LevelSelectLight : MonoBehaviour
+     // bricks around their bands (xyz the way it comes from, w how much), beside it which route
+     // lights each point and how far along that route the light comes from, the brick grid, its
+     // corner (xyz) and point spacing (w), the reach and Resolution it was baked with, and the
+-    // routes by slot: the shader finds each route's band front at its slot. Strength and Reveal
+-    // Softness are live, on the river water preset.
++    // routes by slot: the shader finds each route's band front at its slot. The outer glow sits
++    // beside the inner in an atlas of its own, laid out the same, with the outer reach it was
++    // baked with. Strengths and Reveal Softness are live, on the river water preset.
+     [HideInInspector] public Texture3D    soulGlowAtlas;
++    [HideInInspector] public Texture3D    soulGlowOuter;
+     [HideInInspector] public Texture3D    soulGlowRoutes;
+     [HideInInspector] public Texture3D    soulGlowBricks;
+     [HideInInspector] public Vector4      soulGlowOrigin;
+     [HideInInspector] public float        soulGlowBakedReach;
++    [HideInInspector] public float        soulGlowBakedOuterReach;
+     [HideInInspector] public float        soulGlowBakedResolution = 1f;
+     [HideInInspector] public List<string> soulGlowRouteIds = new List<string>();
+ 
+@@ -129,6 +132,7 @@ public class LevelSelectLight : MonoBehaviour
+     private static readonly int GlowFarOriginId = Shader.PropertyToID("_RiverGlowFarOrigin");
+     private static readonly int GlowFarGridId   = Shader.PropertyToID("_RiverGlowFarGrid");
+     private static readonly int SoulAtlasId     = Shader.PropertyToID("_SoulGlowAtlas");
++    private static readonly int SoulOuterId     = Shader.PropertyToID("_SoulGlowOuter");
+     private static readonly int SoulRoutesId    = Shader.PropertyToID("_SoulGlowRoutes");
+     private static readonly int SoulBricksId    = Shader.PropertyToID("_SoulGlowBricks");
+     private static readonly int SoulOriginId    = Shader.PropertyToID("_SoulGlowOrigin");
+@@ -208,6 +212,8 @@ public class LevelSelectLight : MonoBehaviour
+         }
+ 
+         Shader.SetGlobalTexture(SoulAtlasId, atlas);
++        // A glow baked before the outer glow existed has none: the inner glow still shows.
++        Shader.SetGlobalTexture(SoulOuterId, light.soulGlowOuter != null ? light.soulGlowOuter : NoGlowTexture());
+         Shader.SetGlobalTexture(SoulRoutesId, routes);
+         Shader.SetGlobalTexture(SoulBricksId, bricks);
+         Shader.SetGlobalVector(SoulOriginId, light.soulGlowOrigin);
+@@ -219,6 +225,7 @@ public class LevelSelectLight : MonoBehaviour
+     {
+         var none = NoGlowTexture();
+         Shader.SetGlobalTexture(SoulAtlasId, none);
++        Shader.SetGlobalTexture(SoulOuterId, none);
+         Shader.SetGlobalTexture(SoulRoutesId, none);
+         Shader.SetGlobalTexture(SoulBricksId, none);
+         Shader.SetGlobalVector(SoulOriginId, Vector4.zero);
+diff --git a/Assets/ScriptsData/LevelSelectScripts/RiverSoulZoneSettings.cs b/Assets/ScriptsData/LevelSelectScripts/RiverSoulZoneSettings.cs
+index 9e70a2f..db1d7ca 100644
+--- a/Assets/ScriptsData/LevelSelectScripts/RiverSoulZoneSettings.cs
++++ b/Assets/ScriptsData/LevelSelectScripts/RiverSoulZoneSettings.cs
+@@ -72,14 +72,23 @@ public class RiverSoulZoneSettings
+ 
+     [Header("Soul Path Glow")]
+     [Tooltip("How brightly a soul route's band lights the walls, rims, banks, hills and fog " +
+-             "around it, once the band has drawn out past them. 0 leaves the glow out. Live — no " +
+-             "need to bake again.")]
++             "around it, once the band has drawn out past them — the inner glow, bright close in " +
++             "and soon gone. 0 leaves the inner glow out. Live — no need to bake again.")]
+     [Range(0f, 10f)] public float glowStrength = 1f;
+ 
+-    [Tooltip("How far the soul route's glow reaches from the band, in metres. Baked — press Bake " +
+-             "Soul Path Glow after changing it.")]
++    [Tooltip("How far the inner glow reaches from the band, in metres. Baked — press Bake Soul " +
++             "Path Glow after changing it.")]
+     [Range(0.5f, 20f)] public float glowReach = 3f;
+ 
++    [Tooltip("How brightly the outer glow lights what is round the band — a wider, softer glow, " +
++             "full at the band and fading evenly out to the Outer Glow Reach. 0 leaves it out. " +
++             "Live — no need to bake again.")]
++    [Range(0f, 10f)] public float outerGlowStrength = 0.5f;
++
++    [Tooltip("How far the outer glow reaches from the band, in metres. Baked — press Bake Soul " +
++             "Path Glow after changing it. A long reach makes the bake slower and bigger.")]
++    [Range(0.5f, 40f)] public float outerGlowReach = 6f;
++
+     [Tooltip("How many metres the glow takes to come up behind the band's front as it draws out " +
+              "along its route. 0 comes up at once. Live.")]
+     [Min(0f)] public float glowRevealSoftness = 2f;
+@@ -109,6 +118,7 @@ public class RiverSoulZoneSettings
+     private static readonly int MeanderId     = Shader.PropertyToID("_TravelSoulZoneMeander");
+     private static readonly int GlowStrengthId = Shader.PropertyToID("_SoulGlowStrength");
+     private static readonly int GlowSoftnessId = Shader.PropertyToID("_SoulGlowSoftness");
++    private static readonly int OuterGlowStrengthId = Shader.PropertyToID("_SoulGlowOuterStrength");
+ 
+     /// <summary>The numbers in force: the tuner's while it drives, this world's otherwise.</summary>
+     public static RiverSoulZoneSettings Resolve(RiverSoulZoneSettings settings) => Live ?? settings ?? None;
+@@ -133,6 +143,7 @@ public class RiverSoulZoneSettings
+                                                       Mathf.Max(meanderLength, 0.1f), 0f, 0f));
+         Shader.SetGlobalFloat(GlowStrengthId, glowStrength);
+         Shader.SetGlobalFloat(GlowSoftnessId, glowRevealSoftness);
++        Shader.SetGlobalFloat(OuterGlowStrengthId, outerGlowStrength);
+     }
+ 
+     /// <summary>Field-by-field copy, so the tuner can load a preset without holding on to it.</summary>
+@@ -156,6 +167,8 @@ public class RiverSoulZoneSettings
+         poolFillRadius = other.poolFillRadius;
+         glowStrength       = other.glowStrength;
+         glowReach          = other.glowReach;
++        outerGlowStrength  = other.outerGlowStrength;
++        outerGlowReach     = other.outerGlowReach;
+         glowRevealSoftness = other.glowRevealSoftness;
+     }
+ }
+diff --git a/Assets/TextureMatShader/LevelSelectMaterials/RiverGlow.hlsl b/Assets/TextureMatShader/LevelSelectMaterials/RiverGlow.hlsl
+index 93f207a..ca3d53e 100644
+--- a/Assets/TextureMatShader/LevelSelectMaterials/RiverGlow.hlsl
++++ b/Assets/TextureMatShader/LevelSelectMaterials/RiverGlow.hlsl
+@@ -53,6 +53,9 @@ float4 _RiverGlowAtlasSize;
+ // the spread) and how much (w).
+ TEXTURE3D(_SoulGlowAtlas);
+ SAMPLER(sampler_SoulGlowAtlas);
++// The outer glow, laid out like the atlas and read with its sampler: wider and softer, full at the
++// band and fading evenly to nothing at the Outer Glow Reach.
++TEXTURE3D(_SoulGlowOuter);
+ TEXTURE3D(_SoulGlowRoutes);
+ TEXTURE3D(_SoulGlowBricks);
+ 
+@@ -63,9 +66,11 @@ float4 _SoulGlowGrid;
+ // xyz the atlas's size in texels.
+ float4 _SoulGlowAtlasSize;
+ 
+-// Glow Strength, and Reveal Softness in metres — the river water preset's soul zone, live.
++// Inner Glow Strength, Reveal Softness in metres and Outer Glow Strength — the river water
++// preset's soul zone, live.
+ float _SoulGlowStrength;
+ float _SoulGlowSoftness;
++float _SoulGlowOuterStrength;
+ 
+ // How far along each route its band has drawn out, world units, by the slot the bake gave it
+ // (SoulPathGlow.cs — MaxRoutes there must match).
+@@ -132,13 +137,14 @@ float RiverGlow_River(float3 WorldPos, float3 n)
+     return lit * strength;
+ }
+ 
+-// The soul path glow on a face with normal n, times its Glow Strength, and only as much of it as
+-// has come up behind its route's band front.
++// The soul path glow on a face with normal n — the inner glow times its strength plus the outer
++// glow times its own — and only as much of it as has come up behind its route's band front.
+ float RiverGlow_Soul(float3 WorldPos, float3 n)
+ {
+     float spacing  = _SoulGlowOrigin.w;
+     float strength = _SoulGlowStrength;
+-    if (spacing <= 0.0 || strength <= 0.0) return 0.0;
++    float outerStrength = _SoulGlowOuterStrength;
++    if (spacing <= 0.0 || (strength <= 0.0 && outerStrength <= 0.0)) return 0.0;
+ 
+     float3 p = WorldPos + n * spacing * RIVERGLOW_LIFT;
+ 
+@@ -148,9 +154,11 @@ float RiverGlow_Soul(float3 WorldPos, float3 n)
+     float4 brick = inGrid ? LOAD_TEXTURE3D(_SoulGlowBricks, cell) : float4(0.0, 0.0, 0.0, 0.0);
+     if (!RiverGlow_Find(p, _SoulGlowOrigin, brick, texel)) return 0.0;
+ 
+-    float4 glow = SAMPLE_TEXTURE3D_LOD(_SoulGlowAtlas, sampler_SoulGlowAtlas,
+-                                       texel / _SoulGlowAtlasSize.xyz, 0);
+-    float lit = max(0.0, 0.25 * glow.w + 0.5 * dot(n, glow.xyz));
++    float3 uvw   = texel / _SoulGlowAtlasSize.xyz;
++    float4 glow  = SAMPLE_TEXTURE3D_LOD(_SoulGlowAtlas, sampler_SoulGlowAtlas, uvw, 0);
++    float4 outer = SAMPLE_TEXTURE3D_LOD(_SoulGlowOuter, sampler_SoulGlowAtlas, uvw, 0);
++    float lit = max(0.0, 0.25 * glow.w  + 0.5 * dot(n, glow.xyz))  * max(strength, 0.0) +
++                max(0.0, 0.25 * outer.w + 0.5 * dot(n, outer.xyz)) * max(outerStrength, 0.0);
+     if (lit <= 0.0) return 0.0;
+ 
+     // How much of it has come up: each of the eight points round this place is lit by one route,
+@@ -180,7 +188,7 @@ float RiverGlow_Soul(float3 WorldPos, float3 n)
+     }
+     revealed = weight > 0.0 ? revealed / weight : 0.0;
+ 
+-    return lit * strength * revealed;
++    return lit * revealed;
+ }
+ 
+ void RiverGlow_float(float3 Colour, float3 Normal, float3 WorldPos, out float3 Out)

@@ -75,9 +75,12 @@ public partial class LevelSelectDesignerWindow
         if (!delayed || TowerRebuildDelay <= 0.0)
         {
             _pendingTowerRebuilds.Remove(key);
+            var stallWatch = System.Diagnostics.Stopwatch.StartNew();   // [PressStallDebug] temporary
             rebuild();
+            s_pressStallRebuilds += $"{key} now {stallWatch.ElapsedMilliseconds} ms (raw {Event.current?.rawType}); ";
             return;
         }
+        s_pressStallRebuilds += $"{key} delayed (raw {Event.current?.rawType}); ";   // [PressStallDebug] temporary
 
         _pendingTowerRebuilds[key] = rebuild;
         _towerRebuildDueAt     = EditorApplication.timeSinceStartup + TowerRebuildDelay;
@@ -112,7 +115,10 @@ public partial class LevelSelectDesignerWindow
         _pendingTowerRebuilds.Clear();
         if (_data == null) return;
 
+        var stallWatch = System.Diagnostics.Stopwatch.StartNew();   // [PressStallDebug] temporary
         foreach (var rebuild in due) rebuild();
+        Debug.Log($"[PressStallDebug] delayed rebuild of {due.Count} took {stallWatch.ElapsedMilliseconds} ms " +
+                  $"(event {Event.current?.type})");
         Undo.CollapseUndoOperations(_towerRebuildUndoGroup);
         SceneView.RepaintAll();
         Repaint();
@@ -193,6 +199,8 @@ public partial class LevelSelectDesignerWindow
         }
 
         TakeNomKabarTreePreset(preset as NomKabarTreePreset, rebuilds);
+        TakeBlobStructurePreset(preset as BlobStructurePreset, rebuilds);
+        TakeStructureSpherePreset(preset, rebuilds);
 
         foreach (var wall in _data.walls)
         {
@@ -240,6 +248,15 @@ public partial class LevelSelectDesignerWindow
                 rebuilds["Bridge:" + pathId] = () => RebuildWalkwaysOnPath(pathId, false);
             }
 
+        if (preset is ArchwayPreset ap && _data.archways != null)
+            foreach (var archway in _data.archways)
+            {
+                if (archway == null || archway.archwayPreset != ap) continue;
+                ap.Build().ApplyTo(archway);
+                string pathId = archway.pathId;
+                rebuilds["Archway:" + pathId] = () => RebuildWalkwaysOnPath(pathId, false);
+            }
+
         if (rebuilds.Count == 0) return;
 
         MarkDirty();
@@ -259,6 +276,50 @@ public partial class LevelSelectDesignerWindow
     private static bool HoldsInner(LollipopTower tower, ScriptableObject preset)
         => preset is LollipopTowerPreset lp && tower != null && tower.destruction && tower.innerLollipop
            && tower.innerLollipopPreset == lp;
+
+    /// <summary>
+    /// Marks <paramref name="go"/> as carrying lollipops built from <paramref name="preset"/> at
+    /// Placement Scale <paramref name="scale"/>, their bases at <paramref name="bases"/> in its frame
+    /// (just its origin when none are given), so the Preset Editor can put hole handles on their
+    /// orbs. No preset takes the mark off.
+    /// </summary>
+    private static void MarkLollipopHoles(GameObject go, LollipopTowerPreset preset, float scale,
+                                          System.Collections.Generic.List<Vector3> bases = null)
+    {
+        if (go == null) return;
+        var mark = go.GetComponent<LollipopHoleHandles>();
+        if (preset == null)
+        {
+            if (mark != null) Undo.DestroyObjectImmediate(mark);
+            return;
+        }
+
+        if (mark == null) mark = Undo.AddComponent<LollipopHoleHandles>(go);
+        else              Undo.RecordObject(mark, "Mark Lollipop Holes");
+        mark.preset = preset;
+        mark.scale  = scale;
+        mark.bases  = bases != null ? new System.Collections.Generic.List<Vector3>(bases)
+                                    : new System.Collections.Generic.List<Vector3> { Vector3.zero };
+        EditorUtility.SetDirty(mark);
+    }
+
+    /// <summary>
+    /// Every lollipop orb built from <paramref name="preset"/> in the open scene: the object it is
+    /// on, its tower's base in that object's frame, and the Placement Scale it was built at.
+    /// </summary>
+    internal static System.Collections.Generic.List<(Transform frame, Vector3 basePos, float scale)>
+        PlacedLollipopsUsing(LollipopTowerPreset preset)
+    {
+        var placed = new System.Collections.Generic.List<(Transform, Vector3, float)>();
+        if (preset == null) return placed;
+
+        foreach (var mark in FindObjectsByType<LollipopHoleHandles>(FindObjectsInactive.Exclude))
+        {
+            if (mark == null || mark.preset != preset || mark.bases == null) continue;
+            foreach (var basePos in mark.bases) placed.Add((mark.transform, basePos, mark.scale));
+        }
+        return placed;
+    }
 
     /// <summary>
     /// Puts <paramref name="preset"/> back on one outpost's settings when they use it — the whole
@@ -287,10 +348,12 @@ public partial class LevelSelectDesignerWindow
     /// Stem and orb fields for a tower. Hands back an edited copy, so the caller writes it only
     /// inside its own change check. A turret's body leaves out Destruction — its head is its own.
     /// <paramref name="onInnerPresetCreated"/> is handed the preset the Inner Lollipop row's New
-    /// makes, after this GUI pass, to put on the tower itself.
+    /// makes, after this GUI pass, to put on the tower itself. <paramref name="context"/> tells one
+    /// tower's hole dropdowns from another's.
     /// </summary>
     internal static LollipopTower DrawLollipopTowerFields(LollipopTower tower, bool withDestruction = true,
-                                                          System.Action<LollipopTowerPreset> onInnerPresetCreated = null)
+                                                          System.Action<LollipopTowerPreset> onInnerPresetCreated = null,
+                                                          string context = null)
     {
         var edited = (tower ?? new LollipopTower()).Clone();
         EditorGUI.BeginChangeCheck();
@@ -331,83 +394,153 @@ public partial class LevelSelectDesignerWindow
         {
             EditorGUILayout.Space(4);
             edited.destruction = EditorGUILayout.Toggle(
-                new GUIContent("Destruction", "Breaks a hole into the orb. The orb becomes a hollow shell, " +
-                                              "seen inside through the hole."),
+                new GUIContent("Destruction", "Breaks holes into the orb. The orb becomes a hollow shell, " +
+                                              "seen inside through the holes."),
                 edited.destruction);
             using (new EditorGUI.DisabledScope(!edited.destruction))
             {
                 EditorGUI.indentLevel++;
-                edited.holeAround = EditorGUILayout.Slider(
-                    new GUIContent("Hole Around", "Where the hole sits round the orb, in degrees."),
-                    edited.holeAround, -180f, 180f);
-                edited.holeUpDown = EditorGUILayout.Slider(
-                    new GUIContent("Hole Up/Down", "How far the hole sits above (+) or below (−) the orb's " +
-                                                   "middle, in degrees. 90 = right on top."),
-                    edited.holeUpDown, -90f, 90f);
-                edited.holeSize = EditorGUILayout.Slider(
-                    new GUIContent("Hole Size", "How big the hole is: degrees from its middle out to its " +
-                                                "edge, before the edge's rounded shapes."),
-                    edited.holeSize, 1f, 150f);
-                edited.holeEdgeComplexity = EditorGUILayout.IntSlider(
-                    new GUIContent("Hole Edge Complexity", "How many rounded shapes run round the hole's " +
-                                                           "edge. 0 = a plain round hole."),
-                    edited.holeEdgeComplexity, 0, 16);
-                edited.holeEdgeDepth = EditorGUILayout.Slider(
-                    new GUIContent("Hole Edge Depth", "How far the edge's rounded shapes reach out past the " +
-                                                      "hole, as a share of Hole Size."),
-                    edited.holeEdgeDepth, 0f, 1f);
-                edited.holeEdgeUnevenness = EditorGUILayout.Slider(
-                    new GUIContent("Hole Edge Unevenness", "How much the edge's rounded shapes differ from " +
-                                                           "each other in length, width and spacing. 0 = all alike."),
-                    edited.holeEdgeUnevenness, 0f, 1f);
-                edited.holeEdgeRoundness = EditorGUILayout.Slider(
-                    new GUIContent("Hole Edge Roundness", "The shape of each rounded shape on the edge: low = " +
-                                                          "broad gentle waves, high = full rounded tips."),
-                    edited.holeEdgeRoundness, 0f, 1f);
-                edited.holeEdgeThickness = Mathf.Max(0.001f, EditorGUILayout.FloatField(
-                    new GUIContent("Hole Edge Thickness", "How thick the orb's shell is — the band you see " +
-                                                          "round the hole's edge."),
-                    edited.holeEdgeThickness));
-
-                EditorGUILayout.Space(2);
-                edited.innerLollipop = EditorGUILayout.Toggle(
-                    new GUIContent("Inner Lollipop", "Stands a small lollipop inside the broken orb, on the " +
-                                                     "lowest point of its floor."),
-                    edited.innerLollipop);
-                if (edited.innerLollipop)
-                {
-                    EditorGUI.indentLevel++;
-                    var source = tower;
-                    edited.innerLollipopPreset = LevelSelectPresetEditorWindow.DrawPresetLink(
-                        new GUIContent("Inner Lollipop Preset", "The lollipop tower preset the inner lollipop is " +
-                                                                "built from. Always built whole — its own " +
-                                                                "Destruction and Inner Lollipop are ignored."),
-                        edited.innerLollipopPreset, LollipopPresetFolder, "Lollipop Tower",
-                        () =>
-                        {
-                            // From the inner lollipop already chosen, or else this tower, whole.
-                            var made = CreateInstance<LollipopTowerPreset>();
-                            var from = source?.innerLollipopPreset != null ? source.innerLollipopPreset.Build()
-                                                                           : (source ?? new LollipopTower()).Clone();
-                            from.destruction   = false;
-                            from.innerLollipop = false;
-                            made.CopyFrom(from);
-                            return made;
-                        },
-                        made => onInnerPresetCreated?.Invoke(made));
-                    edited.innerLollipopSize = EditorGUILayout.Slider(
-                        new GUIContent("Inner Lollipop Size", "How tall the inner lollipop stands, as a share of " +
-                                                              "the space inside the orb above where it stands. " +
-                                                              "1 = its orb touches the top of the hollow."),
-                        edited.innerLollipopSize, 0.05f, 1f);
-                    EditorGUI.indentLevel--;
-                }
+                DrawOrbDamageFields(edited, tower, context ?? "Lollipop", onInnerPresetCreated);
                 EditorGUI.indentLevel--;
             }
         }
 
         if (EditorGUI.EndChangeCheck()) s_towerFieldsEdited = true;
         return edited;
+    }
+
+    /// <summary>
+    /// The broken orb's own fields on <paramref name="edited"/> — its holes, shell thickness and
+    /// inner lollipop — without the Destruction tick that turns them on. <paramref name="source"/>
+    /// is the tower as it was, which a New inner lollipop preset is made from.
+    /// </summary>
+    private static void DrawOrbDamageFields(LollipopTower edited, LollipopTower source, string context,
+                                            System.Action<LollipopTowerPreset> onInnerPresetCreated)
+    {
+        DrawOrbHoles(edited, context);
+        edited.holeEdgeThickness = Mathf.Max(0.001f, EditorGUILayout.FloatField(
+            new GUIContent("Hole Edge Thickness", "How thick the orb's shell is — the band you see " +
+                                                  "round the hole's edge."),
+            edited.holeEdgeThickness));
+
+        EditorGUILayout.Space(2);
+        edited.innerLollipop = EditorGUILayout.Toggle(
+            new GUIContent("Inner Lollipop", "Stands a small lollipop inside the broken orb, on the " +
+                                             "lowest point of its floor."),
+            edited.innerLollipop);
+        if (edited.innerLollipop)
+        {
+            EditorGUI.indentLevel++;
+            edited.innerLollipopPreset = LevelSelectPresetEditorWindow.DrawPresetLink(
+                new GUIContent("Inner Lollipop Preset", "The lollipop tower preset the inner lollipop is " +
+                                                        "built from. Always built whole — its own " +
+                                                        "Destruction and Inner Lollipop are ignored."),
+                edited.innerLollipopPreset, LollipopPresetFolder, "Lollipop Tower",
+                () =>
+                {
+                    // From the inner lollipop already chosen, or else this tower, whole.
+                    var made = CreateInstance<LollipopTowerPreset>();
+                    var from = source?.innerLollipopPreset != null ? source.innerLollipopPreset.Build()
+                                                                   : (source ?? new LollipopTower()).Clone();
+                    from.destruction   = false;
+                    from.innerLollipop = false;
+                    made.CopyFrom(from);
+                    return made;
+                },
+                made => onInnerPresetCreated?.Invoke(made));
+            edited.innerLollipopSize = EditorGUILayout.Slider(
+                new GUIContent("Inner Lollipop Size", "How tall the inner lollipop stands, as a share of " +
+                                                      "the space inside the orb above where it stands. " +
+                                                      "1 = its orb touches the top of the hollow."),
+                edited.innerLollipopSize, 0.05f, 1f);
+            EditorGUI.indentLevel--;
+        }
+    }
+
+    private static readonly System.Collections.Generic.HashSet<string> s_openOrbHoles =
+        new System.Collections.Generic.HashSet<string>();
+
+    /// <summary>
+    /// The orb's Holes list, each hole in a dropdown of its own, on <paramref name="edited"/>. A
+    /// tower made before the list has its single hole moved in as Hole 1 first.
+    /// </summary>
+    private static void DrawOrbHoles(LollipopTower edited, string context)
+    {
+        edited.ListHoles();
+
+        EditorGUILayout.LabelField("Holes", EditorStyles.miniBoldLabel);
+        int remove = -1;
+        for (int i = 0; i < edited.holes.Count; i++)
+        {
+            var    hole = edited.holes[i];
+            string key  = $"{context}:{i}";
+            bool   open = s_openOrbHoles.Contains(key);
+            if (hole == null) continue;
+
+            bool now;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                // Opening a dropdown is not an edit, so it never counts as a change.
+                bool changed = GUI.changed;
+                now = EditorGUILayout.Foldout(open, $"Hole {i + 1}", true);
+                GUI.changed = changed;
+                if (GUILayout.Button(new GUIContent("×", "Remove this hole."), EditorStyles.miniButton,
+                                     GUILayout.Width(22f)))
+                    remove = i;
+            }
+            if (now != open)
+            {
+                if (now) s_openOrbHoles.Add(key); else s_openOrbHoles.Remove(key);
+            }
+            if (!now) continue;
+
+            EditorGUI.indentLevel++;
+            hole.around = EditorGUILayout.Slider(
+                new GUIContent("Around", "Where the hole sits round the orb, in degrees."),
+                hole.around, -180f, 180f);
+            hole.upDown = EditorGUILayout.Slider(
+                new GUIContent("Up/Down", "How far the hole sits above (+) or below (−) the orb's middle, in " +
+                                          "degrees. 90 = right on top."),
+                hole.upDown, -90f, 90f);
+            hole.size = EditorGUILayout.Slider(
+                new GUIContent("Size", "How big the hole is: degrees from its middle out to its edge, before " +
+                                       "the edge's rounded shapes."),
+                hole.size, 1f, 150f);
+            hole.edgeComplexity = EditorGUILayout.IntSlider(
+                new GUIContent("Edge Complexity", "How many rounded shapes run round the hole's edge. 0 = a " +
+                                                  "plain round hole."),
+                hole.edgeComplexity, 0, 16);
+            hole.edgeDepth = EditorGUILayout.Slider(
+                new GUIContent("Edge Depth", "How far the edge's rounded shapes reach out past the hole, as a " +
+                                             "share of Size."),
+                hole.edgeDepth, 0f, 1f);
+            hole.edgeUnevenness = EditorGUILayout.Slider(
+                new GUIContent("Edge Unevenness", "How much the edge's rounded shapes differ from each other in " +
+                                                  "length, width and spacing. 0 = all alike."),
+                hole.edgeUnevenness, 0f, 1f);
+            hole.edgeRoundness = EditorGUILayout.Slider(
+                new GUIContent("Edge Roundness", "The shape of each rounded shape on the edge: low = broad gentle " +
+                                                 "waves, high = full rounded tips."),
+                hole.edgeRoundness, 0f, 1f);
+            EditorGUI.indentLevel--;
+        }
+
+        if (remove >= 0)
+        {
+            edited.holes.RemoveAt(remove);
+            GUI.changed = true;
+        }
+
+        if (GUILayout.Button(new GUIContent("Add Hole", "A hole a third of the way round the orb from the last one. " +
+                                                        "Holes that overlap join into one."),
+                             EditorStyles.miniButton))
+        {
+            var   last   = edited.holes.Count > 0 ? edited.holes[edited.holes.Count - 1] : null;
+            float around = last != null ? Mathf.Repeat(last.around + 120f + 180f, 360f) - 180f : 0f;
+            edited.holes.Add(new LollipopTower.Hole { around = around });
+            s_openOrbHoles.Add($"{context}:{edited.holes.Count - 1}");
+            GUI.changed = true;
+        }
     }
 
     /// <summary>
@@ -423,6 +556,91 @@ public partial class LevelSelectDesignerWindow
             scale));
         if (EditorGUI.EndChangeCheck()) s_towerFieldsEdited = true;
         return edited;
+    }
+
+    // ─────────────────────────────────────────────
+    // TEXTURE SCALE OVERRIDE
+    // ─────────────────────────────────────────────
+
+    /// <summary>
+    /// Texture Scale Override, under a lollipop's Tower Preset: ticked, this one placement's stone
+    /// takes the Scale beside it in place of its Designation's Scale in the Run Shading Tuner — so
+    /// the same preset placed big or small can carry stone that suits its size. Unticked, the
+    /// field shows (greyed) the Designation's Scale, and ticking it starts from there. Live: it
+    /// never rebuilds, and never sets off the change check of the tower fields round it. True
+    /// when it changed; the caller writes it, then hands it to
+    /// <see cref="ApplyTextureScaleOverrideLive"/>.
+    /// </summary>
+    private bool DrawTextureScaleOverrideField(ref bool on, ref float scale,
+                                               StoneDesignation designation = StoneDesignation.LollipopTowers)
+    {
+        bool outer = GUI.changed;
+        EditorGUI.BeginChangeCheck();
+
+        var   shading          = RiverRunShadingSettings.Live ?? _data?.structurePreset?.runShading;
+        float designationScale = shading != null ? shading.DesignationScale(designation) : 1f;
+
+        var label = new GUIContent("Texture Scale Override",
+            "Ticked, this one placement's stone takes the Scale beside it in place of its Designation's Scale " +
+            "in the Run Shading Tuner — grain, decals, normal maps and seam extent alike. Unticked, the " +
+            "Designation's Scale is shown. Live — no rebuild. Kept with this placement, not saved into the preset.");
+        Rect rest   = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), label);
+        int  indent = EditorGUI.indentLevel;
+        EditorGUI.indentLevel = 0;
+
+        bool  editedOn = EditorGUI.Toggle(new Rect(rest.x, rest.y, 16f, rest.height), on);
+        float edited;
+        using (new EditorGUI.DisabledScope(!editedOn))
+            edited = EditorGUI.FloatField(new Rect(rest.x + 20f, rest.y, rest.width - 20f, rest.height),
+                                          on && editedOn ? scale : designationScale);
+
+        EditorGUI.indentLevel = indent;
+        bool changed = EditorGUI.EndChangeCheck();
+        GUI.changed = outer;   // its own business: the tower fields round it must not rebuild for it
+        if (!changed) return false;
+
+        on = editedOn;
+        if (editedOn) scale = Mathf.Max(0.01f, edited);
+        return true;
+    }
+
+    /// <summary>
+    /// Puts a placement's Texture Scale Override straight onto what was built for it, found by
+    /// <paramref name="key"/>, without rebuilding it. A piece built before overrides existed has
+    /// nothing to find, and takes its override on its next rebuild.
+    /// </summary>
+    private static void ApplyTextureScaleOverrideLive(string key, bool on, float scale)
+    {
+        if (string.IsNullOrEmpty(key)) return;
+        foreach (var o in FindObjectsOfType<TextureScaleOverride>(true))
+        {
+            if (o == null || o.key != key) continue;
+            Undo.RecordObject(o, "Edit Texture Scale Override");
+            o.overrideOn = on;
+            o.scale      = scale;
+            EditorUtility.SetDirty(o);
+            o.Apply();
+        }
+    }
+
+    /// <summary>
+    /// Puts the Texture Scale Override on a piece as it is built — on every lollipop, ticked or
+    /// not, so <see cref="ApplyTextureScaleOverrideLive"/> can find it by <paramref name="key"/>
+    /// when the field changes. <paramref name="on"/> false for a piece with no lollipop on it.
+    /// </summary>
+    private static void MarkTextureScaleOverride(GameObject go, string key, bool on, float scale,
+                                                 StoneDesignation designation = StoneDesignation.LollipopTowers)
+    {
+        if (go == null) return;
+        var o = go.GetComponent<TextureScaleOverride>();
+        if (o == null) o = Undo.AddComponent<TextureScaleOverride>(go);
+        else           Undo.RecordObject(o, "Mark Texture Scale Override");
+        o.key         = key;
+        o.designation = designation;
+        o.overrideOn  = on;
+        o.scale       = Mathf.Max(0.01f, scale);
+        EditorUtility.SetDirty(o);
+        o.Apply();
     }
 
     internal const string LollipopPresetFolder = "Assets/ScriptsData/DataScripts/LollipopTowerPresets";
@@ -600,6 +818,90 @@ public partial class LevelSelectDesignerWindow
             new GUIContent("Thickness", "The intake's thickness, across the outside. Which pipe hub it goes " +
                                         "up to is picked on each pool, under Intake Hub."),
             edited.intakeThickness));
+
+        // The edited copy has its own tap (Clone copies it), so it is changed in place.
+        var tap = edited.tap ??= new SoulJuiceTap();
+
+        EditorGUILayout.LabelField("Tap Waterfall", EditorStyles.miniBoldLabel);
+        tap.pourSpeed = Mathf.Max(0.01f, EditorGUILayout.FloatField(
+            new GUIContent("Pour Speed", "World units per second the soul juice pours down from the spout to " +
+                                         "the pool's water. Once it lands, the pool fills."), tap.pourSpeed));
+        tap.width = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Width", "Width of the waterfall, as a multiplier on the tap's open mouth. 1 = exactly " +
+                                    "the mouth. The zone covering it widens with it."), tap.width));
+        tap.bottomRadius = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Radius at Bottom", "The waterfall's radius where it meets the water, as a multiplier " +
+                                               "on its radius at the spout. 1 = straight down; above 1 widens as " +
+                                               "it falls, below 1 narrows."), tap.bottomRadius));
+        tap.baseColour = EditorGUILayout.ColorField(
+            new GUIContent("Base Colour", "The waterfall's colour under its grain — the darkest it gets; the " +
+                                          "grain only lightens it."), tap.baseColour);
+        tap.brightness = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Brightness", "Brightness of the waterfall's colour. Above 1 pushes it brighter " +
+                                         "than the image."), tap.brightness));
+        tap.grainSize = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Grain Size", "Width of one grain cell on the waterfall in world units. 0 = no " +
+                                         "grain, plain Base Colour."), tap.grainSize));
+        tap.grainStrength = EditorGUILayout.Slider(
+            new GUIContent("Grain Strength", "How far the grain lifts the Base Colour towards white. 0 = no " +
+                                             "grain, 1 = its lightest flecks are white."), tap.grainStrength, 0f, 1f);
+        tap.grainSpeed = EditorGUILayout.FloatField(
+            new GUIContent("Grain Speed", "World units per second the grain runs down the waterfall."), tap.grainSpeed);
+
+        EditorGUILayout.LabelField("Tap Splash", EditorStyles.miniBoldLabel);
+        tap.splashInterval = Mathf.Max(0.02f, EditorGUILayout.FloatField(
+            new GUIContent("Interval", "Seconds between one splash and the next where the waterfall meets " +
+                                       "the water. The splash prefab is Tap Splash Prefab on the Travelling " +
+                                       "Soul Fish Controller."), tap.splashInterval));
+        tap.splashSize = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Size", "Size of the splash, as a multiplier on the prefab's own. 1 = as the " +
+                                   "prefab is."), tap.splashSize));
+        tap.splashHeight = EditorGUILayout.FloatField(
+            new GUIContent("Height", "World units the splash sits above (or, negative, below) where the " +
+                                     "waterfall meets the water."), tap.splashHeight);
+        tap.splashLifetimeMin = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Lifetime Min", "Shortest time, in seconds, a splash drop lives. Each drop gets a " +
+                                           "time between this and Lifetime Max. Needs the splash's VFX Graph " +
+                                           "to expose a float named \"Lifetime Min\"."), tap.splashLifetimeMin));
+        tap.splashLifetimeMax = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Lifetime Max", "Longest time, in seconds, a splash drop lives. Needs the splash's " +
+                                           "VFX Graph to expose a float named \"Lifetime Max\"."), tap.splashLifetimeMax));
+        tap.splashCellDensityStart = EditorGUILayout.FloatField(
+            new GUIContent("Cell Density Start", "How dense the splash's Voronoi cells are as a drop starts out — " +
+                                                 "the low end of the range it grows through over its life. Needs " +
+                                                 "the splash's VFX Graph to expose a float named \"Cell Density " +
+                                                 "Start\"."), tap.splashCellDensityStart);
+        tap.splashCellDensityEnd = EditorGUILayout.FloatField(
+            new GUIContent("Cell Density End", "How dense the splash's Voronoi cells are as a drop dies — higher " +
+                                               "is smaller cells. Needs the splash's VFX Graph to expose a float " +
+                                               "named \"Cell Density End\"."), tap.splashCellDensityEnd);
+        tap.splashMaxRadius = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Max Radius", "The size of the round shape the splash's Voronoi cells are cut into. " +
+                                         "Needs the splash's VFX Graph to expose a float named \"Max Radius\"."),
+            tap.splashMaxRadius));
+
+        EditorGUILayout.LabelField("Pool Fill", EditorStyles.miniBoldLabel);
+        tap.poolFillRadius = EditorGUILayout.Slider(
+            new GUIContent("Pool Fill Radius", "How far across the pool's water round the tower the zone fills: " +
+                                               "0 = the island's edge, 1 = the pool's outer edge. Worked out from " +
+                                               "each pool's own size. Not affected by the soul zone's Width."),
+            tap.poolFillRadius, 0f, 1f);
+        tap.poolFillBrightness = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Brightness", "Brightness of the zone filling the pool's water round the tower, in " +
+                                         "place of the soul zone's Brightness. Above 1 pushes it brighter than " +
+                                         "the image. Only the colour — how much of the water it covers stays " +
+                                         "the same."), tap.poolFillBrightness));
+        tap.poolFillGrainSize = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Grain Size", "Width of one grain cell on the pool fill in world units, in place of " +
+                                         "the soul zone's Grain Size. 0 = no grain, plain Base Colour."),
+            tap.poolFillGrainSize));
+        tap.poolFillGrainStrength = EditorGUILayout.Slider(
+            new GUIContent("Grain Strength", "How far the pool fill's grain lifts the Base Colour towards white. " +
+                                             "0 = no grain, 1 = its lightest flecks are white."),
+            tap.poolFillGrainStrength, 0f, 1f);
+        tap.poolFillGrainSpeed = EditorGUILayout.FloatField(
+            new GUIContent("Grain Speed", "World units per second the grain flows across the pool fill."),
+            tap.poolFillGrainSpeed);
 
         if (EditorGUI.EndChangeCheck()) s_towerFieldsEdited = true;
         return edited;
@@ -825,12 +1127,21 @@ public partial class LevelSelectDesignerWindow
                 DrawLollipopPresetRow(pool.towerPreset, pool.tower,
                                       p => pool.towerPreset = p, t => pool.tower = t);
                 tower = pool.tower;   // read back: picking a preset just loaded it
+                bool  texOn    = pool.towerTextureScaleOverride;
+                float texScale = pool.towerTextureScale;
+                if (DrawTextureScaleOverrideField(ref texOn, ref texScale))
+                {
+                    Undo.RecordObject(_data, "Edit Texture Scale Override");
+                    pool.towerTextureScaleOverride = texOn;
+                    pool.towerTextureScale         = texScale;
+                    MarkDirty();
+                    ApplyTextureScaleOverrideLive(PoolTowerMeshName(pool), texOn, texScale);
+                }
                 scale = DrawLollipopScaleField(pool.towerScale);
             }
 
-            // Neither has a perch: the tank never had one, and the fish bowl's top is water.
-            if (kind != LevelSelectDesignerData.TowerKind.SoulJuiceTank &&
-                kind != LevelSelectDesignerData.TowerKind.SoulFishBowl)
+            // The fish bowl has no perch: its top is water. The tank's perch is on its tap.
+            if (kind != LevelSelectDesignerData.TowerKind.SoulFishBowl)
                 perch = DrawPerchBlock(pool.towerPerch);
         }
 
@@ -888,6 +1199,9 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildPoolTower(LevelSelectDesignerData.DesignerPool pool)
     {
+        if (EditorApplication.isPlaying) // DEBUG: a tank rebuilt mid-game hides its waterfall
+            Debug.Log($"[Designer DEBUG] RebuildPoolTower in play on '{pool?.nodeId}' (frame {Time.frameCount}).");
+        if (HeldByGenerateLock("RebuildPoolTower", pool?.nodeId)) return;
         if (pool == null || string.IsNullOrEmpty(pool.nodeId)) return;
 
         string poolName = PoolMeshName(pool);
@@ -976,8 +1290,8 @@ public partial class LevelSelectDesignerWindow
 
         if (isSouls)
         {
-            var built = PlaceSoulJuiceTank(poolRoot, towerName, pool.nodeId, pool.soulJuiceTank.Scaled(pool.towerScale),
-                                           existing?.gameObject);
+            var placedTank = pool.soulJuiceTank.Scaled(pool.towerScale);
+            var built = PlaceSoulJuiceTank(poolRoot, towerName, pool.nodeId, placedTank, existing?.gameObject);
             if (built == null) return;
 
             // The island top is flush with the rim, which is the pool's origin.
@@ -985,12 +1299,18 @@ public partial class LevelSelectDesignerWindow
             built.transform.localRotation = Quaternion.identity;
             built.transform.localScale    = Vector3.one;
 
+            // The flow falls from the tap to the pool's water, which sits Water Level below the rim.
+            Vector3 surface = record.transform.TransformPoint(Vector3.down * _data.waterLevel);
+            PlaceSoulJuiceTankFlow(built, placedTank, built.transform.InverseTransformPoint(surface).y,
+                                   pool.soulJuiceTankPreset);
+
             // Its hub's ring turns to face where the tank now stands, then the intake is laid to it.
             if (FindPipeHub(pool.tankHubId, out var linked, out _)) BuildPipeIfGenerated(linked);
             RebuildTankIntake(pool);
 
             AddSoulJuiceTankRelease(built, record.islandRadius,
                                 HasTowerCinematic(pool) ? pool.towerCinematicPreset : null);
+            PlaceSoulJuiceTankTapPerch(built, pool.towerPerch, placedTank);
             ApplyOcclusion(built, pool.occlusion, pool.occlusionStyle);
 
             AssetDatabase.SaveAssets();
@@ -1009,6 +1329,7 @@ public partial class LevelSelectDesignerWindow
             built.transform.localScale    = Vector3.one;
 
             ApplyPerch(built, pool.towerPerch, Vector3.up * turret.TopY);
+            MarkLollipopHoles(built, null, 0f);
             ApplyOcclusion(built, pool.occlusion, pool.occlusionStyle);
             AssetDatabase.SaveAssets();
             return;
@@ -1048,6 +1369,8 @@ public partial class LevelSelectDesignerWindow
         // A tower in the middle of an island is about the most inviting thing on the map to land
         // on, so it carries its own perch block. The tip is the top of the orb.
         ApplyPerch(go, pool.towerPerch, Vector3.up * placed.TopY);
+        MarkLollipopHoles(go, pool.towerPreset, pool.towerScale);
+        MarkTextureScaleOverride(go, towerName, pool.towerTextureScaleOverride, pool.towerTextureScale);
         ApplyOcclusion(go, pool.occlusion, pool.occlusionStyle);
 
         AssetDatabase.SaveAssets();
@@ -1055,6 +1378,7 @@ public partial class LevelSelectDesignerWindow
 
     private void RebuildPoolTowers()
     {
+        if (HeldByGenerateLock("RebuildPoolTowers")) return;
         foreach (var pool in _data.pools) RebuildPoolTower(pool);
     }
 
@@ -1082,6 +1406,16 @@ public partial class LevelSelectDesignerWindow
             DrawLollipopPresetRow(arena.centreTowerPreset, arena.centreTower,
                                   p => arena.centreTowerPreset = p, t => arena.centreTower = t);
             tower = arena.centreTower;   // read back: picking a preset just loaded it
+            bool  texOn    = arena.centreTowerTextureScaleOverride;
+            float texScale = arena.centreTowerTextureScale;
+            if (DrawTextureScaleOverrideField(ref texOn, ref texScale))
+            {
+                Undo.RecordObject(_data, "Edit Texture Scale Override");
+                arena.centreTowerTextureScaleOverride = texOn;
+                arena.centreTowerTextureScale         = texScale;
+                MarkDirty();
+                ApplyTextureScaleOverrideLive(ArenaCentreTowerMeshName(arena), texOn, texScale);
+            }
             scale = DrawLollipopScaleField(arena.centreTowerScale);
         }
 
@@ -1102,6 +1436,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildArenaCentreTower(LevelSelectDesignerData.DesignerArena arena)
     {
+        if (HeldByGenerateLock("RebuildArenaCentreTower", arena?.nodeId)) return;
         if (arena == null || string.IsNullOrEmpty(arena.nodeId)) return;
 
         var wall = FindObjectsOfType<LevelSelectArenaWallMesh>().FirstOrDefault(w => w.nodeId == arena.nodeId);
@@ -1137,6 +1472,9 @@ public partial class LevelSelectDesignerWindow
         go.transform.localRotation = Quaternion.identity;
         go.transform.localScale    = Vector3.one;
         SetTurretPiece(go, mesh, _data.riverMaterial);
+        MarkLollipopHoles(go, arena.centreTowerPreset, arena.centreTowerScale);
+        MarkTextureScaleOverride(go, ArenaCentreTowerMeshName(arena),
+                                 arena.centreTowerTextureScaleOverride, arena.centreTowerTextureScale);
 
         AssetDatabase.SaveAssets();
     }
@@ -1241,6 +1579,74 @@ public partial class LevelSelectDesignerWindow
         return go;
     }
 
+    private const string SoulJuiceTankFlowChild = "Flow";
+
+    /// <summary>
+    /// The soul juice that pours from the tank's tap when it is released: a "Flow" child at the
+    /// tap's mouth, in the river water material, falling to <paramref name="waterY"/> (the pool's
+    /// water, in the tank's own space). Left hidden — the runtime pours it out down its y scale,
+    /// then fills the pool out from under it. A mouth at or below the water gets no flow. The
+    /// tank's Tap Waterfall and Tap Splash go on the marker with it, and the preset it came from.
+    /// </summary>
+    private void PlaceSoulJuiceTankFlow(GameObject tank, SoulJuiceTank placed, float waterY,
+                                        SoulJuiceTankPreset preset)
+    {
+        var     marker = tank.GetComponent<SoulJuiceTankBowl>();
+        marker.tap    = (placed.tap ?? new SoulJuiceTap()).Clone();
+        marker.preset = preset;
+        Vector3 mouth  = placed.TapMouth;
+        float   length = mouth.y - waterY;
+        if (length <= 0f)
+        {
+            Transform old = tank.transform.Find(SoulJuiceTankFlowChild);
+            if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
+            marker.flow = null;
+            marker.flowRadius = marker.flowLength = 0f;
+            EditorUtility.SetDirty(marker);
+            return;
+        }
+
+        var mesh = SaveGeneratedMesh(tank.name + "_Flow", placed.BuildFlow());
+        if (mesh == null) return;
+
+        Transform flow = TurretChild(tank.transform, SoulJuiceTankFlowChild);
+        flow.localPosition = mouth;
+        flow.localRotation = Quaternion.identity;
+        flow.localScale    = new Vector3(1f, length, 1f);
+        SetTurretPiece(flow.gameObject, mesh, _data.waterMaterial);
+        SetWaterSorting(flow.gameObject, PoolWaterSortingLayer, 0);
+        flow.gameObject.SetActive(false);
+
+        marker.flow       = flow;
+        marker.flowRadius = placed.TapMouthRadius;
+        marker.flowLength = length;
+        EditorUtility.SetDirty(marker);
+    }
+
+    private const string SoulJuiceTankTapPerchChild = "TapPerch";
+
+    /// <summary>
+    /// The angel's perch on top of the tank's tap. Kept on its own "TapPerch" child at the tank's
+    /// origin rather than on the tank, since the tank already carries the release's interact
+    /// point — a talking perch would otherwise take that prompt over. Perch off = no child.
+    /// </summary>
+    private void PlaceSoulJuiceTankTapPerch(GameObject tank, LevelSelectDesignerData.DesignerPerch perch,
+                                            SoulJuiceTank placed)
+    {
+        Transform child = tank.transform.Find(SoulJuiceTankTapPerchChild);
+        if (perch == null || !perch.enabled)
+        {
+            if (child != null) Undo.DestroyObjectImmediate(child.gameObject);
+            return;
+        }
+
+        child = TurretChild(tank.transform, SoulJuiceTankTapPerchChild);
+        child.localPosition = Vector3.zero;
+        child.localRotation = Quaternion.identity;
+        child.localScale    = Vector3.one;
+        ApplyPerch(child.gameObject, perch, placed.TapTop);
+    }
+
     /// <summary>
     /// Lays, refills or clears a soul juice tank's intake: from its top hub up to the ring of the
     /// pipe hub it is linked to. Needs both the tank and the pipe's hub; with no link, or a hub
@@ -1248,6 +1654,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildTankIntake(LevelSelectDesignerData.DesignerPool pool)
     {
+        if (HeldByGenerateLock("RebuildTankIntake", pool?.nodeId)) return;
         if (pool == null) return;
         var tank = FindGeneratedPoolTower(pool);
         if (tank == null || tank.GetComponent<SoulJuiceTankBowl>() == null) return;
@@ -1281,6 +1688,7 @@ public partial class LevelSelectDesignerWindow
     /// <summary>The intake of every soul juice tank linked to a hub, laid again.</summary>
     private void RebuildTankIntakes()
     {
+        if (HeldByGenerateLock("RebuildTankIntakes")) return;
         foreach (var pool in _data.pools)
             if (pool != null && !string.IsNullOrEmpty(pool.tankHubId)) RebuildTankIntake(pool);
     }
@@ -1428,10 +1836,9 @@ public partial class LevelSelectDesignerWindow
             var node = _data.nodes.Find(n => n.id == pool.nodeId);
             if (node == null) continue;
 
-            // The perch range washed underneath, the same as a spike's. A soul juice tank or fish bowl has no perch.
+            // The perch range washed underneath, the same as a spike's. A soul fish bowl has no perch.
             var perch = pool.towerPerch;
-            if (pool.towerKind != LevelSelectDesignerData.TowerKind.SoulJuiceTank &&
-                pool.towerKind != LevelSelectDesignerData.TowerKind.SoulFishBowl &&
+            if (pool.towerKind != LevelSelectDesignerData.TowerKind.SoulFishBowl &&
                 perch != null && perch.enabled && perch.perchRadius > 0f &&
                 LevelSelectDesignerSettings.ShowPerchRadius)
             {

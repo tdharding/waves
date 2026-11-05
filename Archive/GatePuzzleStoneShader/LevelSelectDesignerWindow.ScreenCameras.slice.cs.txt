@@ -1,0 +1,101 @@
+        edited.opensGate = ids[chosen];
+    }
+
+    // ─────────────────────────────────────────────
+    // BUILDING
+    // ─────────────────────────────────────────────
+
+    private const string GatePuzzleStoneMaterialPath =
+        "Assets/TextureMatShader/LevelSelectMaterials/GatePuzzleStoneMat.mat";
+
+    /// <summary>
+    /// The one material every gate puzzle's parts share (Waves/GatePuzzleStone) — which stone, its
+    /// scale and brightness go on each part through a property block. Made the first time it is asked for.
+    /// </summary>
+    private static Material GatePuzzleStoneMaterial()
+    {
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(GatePuzzleStoneMaterialPath);
+        if (mat != null) return mat;
+
+        var shader = Shader.Find("Waves/GatePuzzleStone");
+        if (shader == null)
+        {
+            Debug.LogWarning("[LevelSelectDesigner] Waves/GatePuzzleStone shader not found — gate " +
+                             "puzzles are left without a material.");
+            return null;
+        }
+
+        mat = new Material(shader) { name = "GatePuzzleStoneMat" };
+        AssetDatabase.CreateAsset(mat, GatePuzzleStoneMaterialPath);
+        AssetDatabase.SaveAssets();
+        return mat;
+    }
+
+    /// <summary>
+    /// The one material every screen's picture shares — plain unlit, see-through, so the picture is
+    /// its art and fades over the glow behind it. Made the first time it is asked for.
+    /// </summary>
+    private static Material RimNodeScreenPictureMaterial()
+    {
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(RimNodeScreenPictureMaterialPath);
+        if (mat != null) return mat;
+
+        var shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null)
+        {
+            Debug.LogWarning("[LevelSelectDesigner] URP Unlit shader not found — rim node screen " +
+                             "pictures are left without a material.");
+            return null;
+        }
+
+        mat = new Material(shader) { name = "RimNodeScreenPictureMat" };
+        mat.SetColor("_BaseColor", Color.white);
+        mat.SetFloat("_Surface", 1f);   // transparent
+        mat.SetFloat("_Blend", 0f);     // alpha
+        mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+        mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+        mat.SetFloat("_ZWrite", 0f);
+        mat.SetOverrideTag("RenderType", "Transparent");
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = (int)RenderQueue.Transparent;
+
+        AssetDatabase.CreateAsset(mat, RimNodeScreenPictureMaterialPath);
+        AssetDatabase.SaveAssets();
+        return mat;
+    }
+
+    /// <summary>
+    /// Everything a screen carries once it is placed: the picture quad just in front of it, the
+    /// point that notices the boat, the interaction, and its camera brought up to date. With
+    /// Interact off none of it is left on the screen, so generating again takes it away.
+    /// </summary>
+    private void ApplyScreenInteract(GameObject screen, LevelSelectDesignerData.RimNodeTopping topping,
+                                     string nodeId, int side, float width, float height)
+    {
+        var interact = topping.interact;
+
+        // The camera first — it is there or not by the toggle, whatever Interact is.
+        var camera = RefreshScreenCamera(screen.transform, topping, nodeId, side, width, height);
+
+        if (interact == null || !interact.enabled) return;
+
+        if (topping.screenShows == LevelSelectDesignerData.ScreenShows.GatePuzzle)
+        {
+            var puzzlePoint = Undo.AddComponent<LevelSelectInteractPoint>(screen);
+            var puzzle      = Undo.AddComponent<LevelSelectGatePuzzleInteract>(screen);
+
+            puzzlePoint.prompt  = interact.prompt;
+            puzzlePoint.radius  = interact.radius;
+            puzzle.material     = GatePuzzleStoneMaterial();
+            puzzle.preset       = topping.gatePuzzlePreset;
+            puzzle.opensGate    = topping.opensGate ?? "";
+            puzzle.screenCamera = camera;
+
+            EditorUtility.SetDirty(puzzlePoint);
+            EditorUtility.SetDirty(puzzle);
+            return;
+        }
+
+        // Just in front of the glow, the size of the screen (the parent's scale), hidden until pressed.

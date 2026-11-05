@@ -96,7 +96,8 @@ public partial class LevelSelectDesignerWindow
         float f = Mathf.Clamp01(pathT) * (path.nodeIds.Count - 1);
         int   i = Mathf.Min(Mathf.FloorToInt(f), path.nodeIds.Count - 2);
         return RiverMeshBuilder.EaseWidth(InnerWidthAtNode(profile, path.nodeIds[i]),
-                                          InnerWidthAtNode(profile, path.nodeIds[i + 1]), f - i);
+                                          InnerWidthAtNode(profile, path.nodeIds[i + 1]), f - i,
+                                          path.angularWidths);
     }
 
     /// <summary>Half the run's outer width at a node of its path.</summary>
@@ -215,7 +216,7 @@ public partial class LevelSelectDesignerWindow
             {
                 float t = (float)k / Pieces;
                 fine.Add(Vector3.Lerp(points[i], points[i + 1], t));
-                halfInner.Add(RiverMeshBuilder.EaseWidth(w, next, t) * 0.5f);
+                halfInner.Add(RiverMeshBuilder.EaseWidth(w, next, t, path.angularWidths) * 0.5f);
             }
         }
     }
@@ -227,6 +228,7 @@ public partial class LevelSelectDesignerWindow
     /// <summary>Rebuilds the outposts standing on a path — they move out with the run's edge.</summary>
     private void RebuildOutpostsOnPath(string pathId)
     {
+        if (HeldByGenerateLock("RebuildOutpostsOnPath", pathId)) return;
         if (_data.outposts == null) return;
 
         var blocks = FindObjectsOfType<InstallationOutpostMesh>();

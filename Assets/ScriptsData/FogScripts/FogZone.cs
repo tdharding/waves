@@ -54,6 +54,13 @@ public class FogZone : MonoBehaviour
     [Tooltip("The sheet's outline — the edge fade follows it, round a circle or along a square's sides.")]
     [SerializeField] FogZoneShape shape;
 
+    [Tooltip("Fog masses kept alive round the boat while this zone's sheet is the one the fog is " +
+             "using, in place of the Fog Map's Blob Count. 0 = the Fog Map's.")]
+    [SerializeField] int blobCount;
+
+    /// <summary>This zone's Blob Count, or 0 to leave the Fog Map's in charge.</summary>
+    public int BlobCount => Mathf.Max(blobCount, 0);
+
     static readonly int FogZoneId = Shader.PropertyToID("_FogZone");
 
     // Found once by name, the way LevelSelectDataController finds it, and re-found only once it
@@ -67,7 +74,7 @@ public class FogZone : MonoBehaviour
     Vector4 _pushed = new Vector4(float.NaN, 0f, 0f, 0f);
 
     public void Configure(MeshRenderer sheetRenderer, BoxCollider zoneBounds,
-                          float size, float fade, float seconds, FogZoneShape sheetShape)
+                          float size, float fade, float seconds, FogZoneShape sheetShape, int masses)
     {
         sheet     = sheetRenderer;
         bounds    = zoneBounds;
@@ -75,6 +82,7 @@ public class FogZone : MonoBehaviour
         edgeFade  = fade;
         fadeTime  = seconds;
         shape     = sheetShape;
+        blobCount = masses;
         _pushed   = new Vector4(float.NaN, 0f, 0f, 0f);
     }
 

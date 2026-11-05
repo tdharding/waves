@@ -231,9 +231,9 @@ MonoBehaviour:
       decalRotate: 0
       decalRotateAmount: 0.5
       decalsSet: 1
-    - colour: {r: 0.786, g: 0.786, b: 0.786, a: 1}
-      grainSize: 0.02
-      grainStrength: 0.3
+    - colour: {r: 0, g: 0, b: 0, a: 1}
+      grainSize: 0
+      grainStrength: 0
       useGradient: 0
       gradient:
         serializedVersion: 2
@@ -619,6 +619,7 @@ MonoBehaviour:
     wallLipUnderside: 4
     wallPortholes: 4
     wallDamageEdge: 0
+    wallDamageGrid: 5
     wallColumnLipTop: 4
     wallColumnLipSides: 4
     wallColumnLipUnderside: 4
@@ -629,9 +630,9 @@ MonoBehaviour:
     pipeStems: 4
     pipeHubSleeve: 4
     pipeHubRing: 4
-    arenaInnerFace: 0
+    arenaInnerFace: 4
     arenaOuterFace: 4
-    arenaTop: 5
+    arenaTop: 4
     archwayInside: 4
     archwayOutside: 4
     archwayFaces: 4
@@ -642,6 +643,11 @@ MonoBehaviour:
     doorFlapRim: 4
     doorDisc: 4
     doorEdges: 4
+    gatePuzzleBackdrop: 4
+    gatePuzzleGrooves: 4
+    gatePuzzleCups: 4
+    gatePuzzleRod: 4
+    gatePuzzleSphere: 4
     designationScales:
     - 1
     - 1
@@ -660,6 +666,10 @@ MonoBehaviour:
     - 1
     - 1
     - 0.46
+    - 1
+    - 1
+    - 1
+    - 0.02
     outerColour: {r: 0.05660379, g: 0.05660379, b: 0.05660379, a: 1}
     outerGrainSize: 0.36
     outerGrainStrength: 0.241

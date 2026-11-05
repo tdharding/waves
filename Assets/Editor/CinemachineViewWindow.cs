@@ -610,7 +610,7 @@ public class CinemachineViewWindow : EditorWindow
                 if (shot != null)           saved = CameraSequenceFogPreview.Wear(shot, previewCam);
                 else if (influence != null) saved = CameraInfluencePreview.Wear(influence);
             },
-            influence != null ? influence.FocusTarget : CameraSequenceFogPreview.FocusFor(shot),
+            influence != null ? CameraInfluencePreview.FocusFor(influence) : CameraSequenceFogPreview.FocusFor(shot),
             influence != null ? CameraInfluencePreview.FollowPost() : null,
             shot?.volumeProfile);
         }

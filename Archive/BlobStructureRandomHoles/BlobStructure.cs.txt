@@ -1,0 +1,622 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// A BlobStructure — a natural piece of the landscape: a rounded slab, shaped like a hill seen side
+/// on, with holes straight through it from front to back. Trunks of rock are left between the
+/// holes, never thinner than Structure Trunk Min Width.
+///
+///            ____
+///          /  __ \           <- the hill: Structure Hill Height × Structure Hill Width,
+///         /  (__) \             its top pointed or domed by Structure Hill Smoothness
+///        /  _    __ \
+///       /  ( )  (__) \       <- Hole Count holes of Hole Size, stretched by Hole Stretch Variance
+///   ~~~~|~~~~~~~~~~~~~|~~~~  <- the ground: sunk by Vertical Offset, it hides the base and
+///       |_____________|         cuts the lowest holes into arches
+///
+/// Seen from above it is a slab Thickness thick. Every edge — round the hill and round each hole —
+/// rounds off over half the Thickness, so a wide part is a flat-faced slab and a trunk narrower than
+/// the Thickness comes out round, the way the drawn trunks are.
+///
+/// Built standing at the origin, its base on y = 0 and its faces looking along ±Z, in the
+/// landscape's material — the designer writes the landscape's noise into UV1 where it stands.
+/// Below its base it carries straight on down a little way (the skirt), so it never stands proud
+/// of a slope.
+/// </summary>
+[Serializable]
+public class BlobStructure
+{
+    public const int MaxHoles = 12;
+
+    [Header("Hill")]
+    [Tooltip("StructureHillHeight — how tall the hill is, from its base to its top.")]
+    [Min(0.01f)] public float structureHillHeight = 0.8f;
+
+    [Tooltip("StructureHillWidth — how wide the hill is across its base.")]
+    [Min(0.01f)] public float structureHillWidth = 1.2f;
+
+    [Tooltip("StructureHillSmoothness — the shape of the hill's top. 0 is a pointed peak with straight " +
+             "sides, 0.5 a round dome, 1 a full dome with square shoulders.")]
+    [Range(0f, 1f)] public float structureHillSmoothness = 0.5f;
+
+    [Tooltip("Thickness — how thick the slab is, front to back. Every edge rounds off over half of it, " +
+             "so a trunk narrower than this comes out round and thinner.")]
+    [Min(0.005f)] public float thickness = 0.24f;
+
+    [Tooltip("VerticalOffset — how far the structure is raised off the landscape surface; below 0 it " +
+             "is sunk into it. Sunk, the ground hides the base and cuts the lowest holes into arches.")]
+    public float verticalOffset = -0.1f;
+
+    [Header("Holes")]
+    [Tooltip("HoleCount — how many holes it tries to fit. A hole that can't be fitted with Structure " +
+             "Trunk Min Width all round it is left out.")]
+    [Range(0, MaxHoles)] public int holeCount = 3;
+
+    [Tooltip("HoleSize — how wide a round hole is. A stretched hole keeps the same area.")]
+    [Min(0.005f)] public float holeSize = 0.22f;
+
+    [Tooltip("HoleStretchVariance — how far the holes vary from round into long ovals, lying down or " +
+             "standing up. 0 = every hole round.")]
+    [Range(0f, 1f)] public float holeStretchVariance = 0.5f;
+
+    [Tooltip("StructureTrunkMinWidth — the least rock left between two holes, and between a hole and " +
+             "the hill's edge.")]
+    [Min(0f)] public float structureTrunkMinWidth = 0.06f;
+
+    [Tooltip("Seed — picks where the holes go. Another number gives another layout with the same settings.")]
+    public int seed = 1;
+
+    /// <summary>The structure as it comes with nothing to start from.</summary>
+    public static BlobStructure CodeDefault() => new BlobStructure();
+
+    public BlobStructure Clone() => (BlobStructure)MemberwiseClone();
+
+    /// <summary>
+    /// A copy with every size multiplied by <paramref name="scale"/> — the placement's own scale,
+    /// never saved into a preset. Counts, shares and the seed stay as they are. 0 or below counts as 1.
+    /// </summary>
+    public BlobStructure Scaled(float scale)
+    {
+        var copy = Clone();
+        if (scale <= 0f || Mathf.Approximately(scale, 1f)) return copy;
+
+        copy.structureHillHeight    *= scale;
+        copy.structureHillWidth     *= scale;
+        copy.thickness              *= scale;
+        copy.verticalOffset         *= scale;
+        copy.holeSize               *= scale;
+        copy.structureTrunkMinWidth *= scale;
+        return copy;
+    }
+
+    // ── The outline, seen from the front ──
+
+    float HalfWidth  => Mathf.Max(0.005f, structureHillWidth * 0.5f);
+    float Height     => Mathf.Max(0.01f, structureHillHeight);
+    float EdgeRadius => Mathf.Max(0.0025f, thickness * 0.5f);
+
+    /// <summary>How far the slab carries on straight down below its base.</summary>
+    float SkirtDepth => Height * 0.25f;
+
+    // The hill's top is a superellipse |x/halfW|^p + (y/H)^p = 1: p = 1 is a straight-sided peak,
+    // 2 a half ellipse, 3 a dome with square shoulders.
+    float HillPower => Mathf.Lerp(1f, 3f, Mathf.Clamp01(structureHillSmoothness));
+
+    /// <summary>How far it reaches out from its centre, seen from above.</summary>
+    public float FootprintRadius => Mathf.Max(HalfWidth, EdgeRadius);
+
+    /// <summary>The top of the hill above <paramref name="x"/>; 0 past its feet.</summary>
+    float TopY(float x)
+    {
+        float t = Mathf.Abs(x) / HalfWidth;
+        if (t >= 1f) return 0f;
+        float p = HillPower;
+        return Height * Mathf.Pow(1f - Mathf.Pow(t, p), 1f / p);
+    }
+
+    // Inside the hill and its skirt. `bottomless` lets the skirt run on down for ever — the holes
+    // are fitted that way, so one low enough simply opens out of the bottom, under the ground.
+    bool InsideOutline(Vector2 q, bool bottomless) =>
+        Mathf.Abs(q.x) <= HalfWidth && q.y <= TopY(q.x) && (bottomless || q.y >= -SkirtDepth);
+
+    // ─────────────────────────────────────────────
+    // HOLES
+    // ─────────────────────────────────────────────
+
+    // One hole: an ellipse, `a` across and `b` up before it is tilted.
+    readonly struct Hole
+    {
+        public readonly Vector2 centre;
+        public readonly float   a, b;
+        readonly float cos, sin;
+
+        public Hole(Vector2 centre, float a, float b, float tiltDegrees)
+        {
+            this.centre = centre;
+            this.a = Mathf.Max(1e-4f, a);
+            this.b = Mathf.Max(1e-4f, b);
+            cos = Mathf.Cos(tiltDegrees * Mathf.Deg2Rad);
+            sin = Mathf.Sin(tiltDegrees * Mathf.Deg2Rad);
+        }
+
+        public bool Inside(Vector2 q)
+        {
+            Vector2 d = q - centre;
+            float u = ( d.x * cos + d.y * sin) / a;
+            float v = (-d.x * sin + d.y * cos) / b;
+            return u * u + v * v < 1f;
+        }
+
+        public Vector2 Point(float turn)
+        {
+            float t = turn * Mathf.PI * 2f;
+            float u = Mathf.Cos(t) * a, v = Mathf.Sin(t) * b;
+            return centre + new Vector2(u * cos - v * sin, u * sin + v * cos);
+        }
+
+        // Ramanujan's perimeter.
+        public float Perimeter => Mathf.PI * (3f * (a + b) - Mathf.Sqrt((3f * a + b) * (a + 3f * b)));
+
+        /// <summary>Its edge as a closed loop of points about <paramref name="step"/> apart.</summary>
+        public List<Vector2> Loop(float step)
+        {
+            int n = Mathf.Clamp(Mathf.CeilToInt(Perimeter / Mathf.Max(1e-5f, step)), 24, 512);
+            var loop = new List<Vector2>(n + 1);
+            for (int i = 0; i <= n; i++) loop.Add(Point(i / (float)n));
+            return loop;
+        }
+    }
+
+    // How many tries each hole gets at finding room, and how many points round a hole are checked.
+    const int HoleTries   = 80;
+    const int HoleSamples = 32;
+
+    /// <summary>
+    /// Drops the holes one at a time where the seed says, each keeping Structure Trunk Min Width
+    /// from the hill's edge and from every hole already placed. One that finds no room is left out.
+    /// </summary>
+    List<Hole> PlaceHoles()
+    {
+        var holes = new List<Hole>();
+        int want  = Mathf.Clamp(holeCount, 0, MaxHoles);
+        if (want == 0) return holes;
+
+        float halfW   = HalfWidth, H = Height, skirt = SkirtDepth;
+        float clear   = Mathf.Max(0f, structureTrunkMinWidth);
+        float size    = Mathf.Max(0.005f, holeSize) * 0.5f;
+        float stretch = Mathf.Clamp01(holeStretchVariance);
+
+        // The hill's top and sides, with the sides run well down past the skirt: the bottom is
+        // never an edge a hole has to keep clear of.
+        float step = Mathf.Max(0.002f, Mathf.Min(halfW, H) / 60f);
+        var edge = new List<Seg>();
+        AddPolyline(edge, HillTop(step));
+        AddPolyline(edge, Line(new Vector2(-halfW, 0f), new Vector2(-halfW, -skirt - H), step));
+        AddPolyline(edge, Line(new Vector2( halfW, 0f), new Vector2( halfW, -skirt - H), step));
+
+        var loops = new List<List<Seg>>();
+        var rng   = new System.Random(seed);
+
+        for (int n = 0; n < want; n++)
+        {
+            for (int attempt = 0; attempt < HoleTries; attempt++)
+            {
+                // Stretched along one axis, the area kept; lying down or standing up, tilted a little.
+                float s       = 1f + 2.5f * stretch * (float)rng.NextDouble();
+                bool  upright = rng.NextDouble() < 0.5;
+                float tilt    = ((float)rng.NextDouble() * 2f - 1f) * 30f * stretch;
+                float a = size * Mathf.Sqrt(s), b = size / Mathf.Sqrt(s);
+                if (upright) (a, b) = (b, a);
+
+                var centre = new Vector2(Mathf.Lerp(-halfW, halfW, (float)rng.NextDouble()),
+                                         Mathf.Lerp(-skirt, H, (float)rng.NextDouble()));
+                var hole = new Hole(centre, a, b, tilt);
+                if (!HoleFits(hole, holes, loops, edge, clear)) continue;
+
+                var loop = new List<Seg>();
+                AddPolyline(loop, hole.Loop(step));
+                holes.Add(hole);
+                loops.Add(loop);
+                break;
+            }
+        }
+        return holes;
+    }
+
+    bool HoleFits(Hole hole, List<Hole> holes, List<List<Seg>> loops, List<Seg> edge, float clear)
+    {
+        for (int i = 0; i < HoleSamples; i++)
+        {
+            Vector2 q = hole.Point(i / (float)HoleSamples);
+            if (!InsideOutline(q, bottomless: true)) return false;
+            if (Distance(q, edge) < clear) return false;
+
+            for (int k = 0; k < holes.Count; k++)
+                if (holes[k].Inside(q) || Distance(q, loops[k]) < clear) return false;
+        }
+
+        // And the other way round, so a smaller hole can't slip in between the points checked.
+        for (int k = 0; k < holes.Count; k++)
+        {
+            if (hole.Inside(holes[k].centre)) return false;
+            for (int i = 0; i < HoleSamples; i++)
+            {
+                Vector2 q = holes[k].Point(i / (float)HoleSamples);
+                if (hole.Inside(q)) return false;
+            }
+        }
+        return true;
+    }
+
+    // ─────────────────────────────────────────────
+    // EDGES
+    // ─────────────────────────────────────────────
+
+    readonly struct Seg
+    {
+        public readonly Vector2 a, b;
+        public Seg(Vector2 a, Vector2 b) { this.a = a; this.b = b; }
+        public Vector2 Mid => (a + b) * 0.5f;
+
+        public float Distance(Vector2 q)
+        {
+            Vector2 ab = b - a;
+            float   l2 = ab.sqrMagnitude;
+            float   t  = l2 > 1e-12f ? Mathf.Clamp01(Vector2.Dot(q - a, ab) / l2) : 0f;
+            return Vector2.Distance(q, a + ab * t);
+        }
+    }
+
+    static float Distance(Vector2 q, List<Seg> segs)
+    {
+        float best = float.MaxValue;
+        foreach (var s in segs) best = Mathf.Min(best, s.Distance(q));
+        return best;
+    }
+
+    static void AddPolyline(List<Seg> segs, List<Vector2> points)
+    {
+        for (int i = 1; i < points.Count; i++) segs.Add(new Seg(points[i - 1], points[i]));
+    }
+
+    static List<Vector2> Line(Vector2 a, Vector2 b, float step)
+    {
+        int n = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b) / Mathf.Max(1e-5f, step)));
+        var line = new List<Vector2>(n + 1);
+        for (int i = 0; i <= n; i++) line.Add(Vector2.Lerp(a, b, i / (float)n));
+        return line;
+    }
+
+    /// <summary>Over the hill's top, from its right foot to its left, points about <paramref name="step"/> apart.</summary>
+    List<Vector2> HillTop(float step)
+    {
+        const int Dense = 1024;
+        float e = 2f / HillPower;
+        var dense = new List<Vector2>(Dense + 1);
+        for (int i = 0; i <= Dense; i++)
+        {
+            float th = Mathf.PI * i / Dense;
+            float c = Mathf.Cos(th), s = Mathf.Sin(th);
+            dense.Add(new Vector2(HalfWidth * Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), e),
+                                  Height * Mathf.Pow(Mathf.Abs(s), e)));
+        }
+        return Resample(dense, step);
+    }
+
+    // Even spacing down a polyline.
+    static List<Vector2> Resample(List<Vector2> line, float step)
+    {
+        float total = 0f;
+        for (int i = 1; i < line.Count; i++) total += Vector2.Distance(line[i - 1], line[i]);
+        if (total <= 1e-6f) return line;
+
+        int count = Mathf.Clamp(Mathf.CeilToInt(total / Mathf.Max(1e-5f, step)), 2, 4096);
+        var result = new List<Vector2>(count + 1) { line[0] };
+
+        int   seg      = 1;
+        float segStart = 0f;
+        float segLen   = Vector2.Distance(line[0], line[1]);
+        for (int i = 1; i < count; i++)
+        {
+            float d = total * i / count;
+            while (seg < line.Count - 1 && segStart + segLen < d)
+            {
+                segStart += segLen;
+                seg++;
+                segLen = Vector2.Distance(line[seg - 1], line[seg]);
+            }
+            float t = segLen > 1e-7f ? (d - segStart) / segLen : 0f;
+            result.Add(Vector2.Lerp(line[seg - 1], line[seg], Mathf.Clamp01(t)));
+        }
+        result.Add(line[line.Count - 1]);
+        return result;
+    }
+
+    // ─────────────────────────────────────────────
+    // MESH
+    // ─────────────────────────────────────────────
+
+    /// <summary>
+    /// The whole structure as one mesh, base on y = 0. Worked out on a grid laid over its front: at
+    /// every point, how far it is in from the nearest edge — the hill's or a hole's. Within half the
+    /// Thickness of an edge (or a trunk's own half-width, when that is less) the faces curve round
+    /// onto it as a quarter circle, so the front and back meet along every edge with no seam and a
+    /// narrow trunk is round; further in they are flat. The edges themselves are traced
+    /// where that distance crosses 0, between grid points, so they run smooth rather than stepped.
+    /// </summary>
+    public Mesh Build()
+    {
+        float r     = EdgeRadius;
+        float halfW = HalfWidth, H = Height, skirt = SkirtDepth;
+        float span  = Mathf.Max(2f * halfW, H + skirt);
+        // Half the triangles of a quarter-radius grid: each side √2 longer.
+        float cell  = Mathf.Clamp(r / 4f * 1.4142f, span / 156f, span / 34f);
+
+        var holes = PlaceHoles();
+
+        // ── Every edge of the front, in short pieces ──
+        float step = cell * 0.5f;
+        var segs = new List<Seg>();
+        AddPolyline(segs, HillTop(step));
+        AddPolyline(segs, Line(new Vector2(-halfW, 0f),     new Vector2(-halfW, -skirt), step));
+        AddPolyline(segs, Line(new Vector2(-halfW, -skirt), new Vector2( halfW, -skirt), step));
+        AddPolyline(segs, Line(new Vector2( halfW, -skirt), new Vector2( halfW, 0f),     step));
+        foreach (var hole in holes) AddPolyline(segs, hole.Loop(step));
+
+        // ── The grid ──
+        float margin = cell * 2f;
+        float x0 = -halfW - margin, y0 = -skirt - margin;
+        int   nx = Mathf.CeilToInt((2f * halfW + 2f * margin) / cell) + 1;
+        int   ny = Mathf.CeilToInt((H + skirt + 2f * margin) / cell) + 1;
+
+        // Edge pieces sorted into buckets as wide as the farthest distance that matters, so each
+        // grid point only looks at the pieces in the buckets round its own.
+        float bucket = r + cell;
+        int   bx = Mathf.CeilToInt(nx * cell / bucket) + 1, by = Mathf.CeilToInt(ny * cell / bucket) + 1;
+        var   buckets = new List<int>[bx, by];
+        for (int i = 0; i < segs.Count; i++)
+        {
+            Vector2 m = segs[i].Mid;
+            int ci = Mathf.Clamp((int)((m.x - x0) / bucket), 0, bx - 1);
+            int cj = Mathf.Clamp((int)((m.y - y0) / bucket), 0, by - 1);
+            (buckets[ci, cj] ??= new List<int>()).Add(i);
+        }
+
+        // In from the nearest edge, + inside and − outside, held to ± the edge radius.
+        var dist = new float[nx, ny];
+        for (int i = 0; i < nx; i++)
+            for (int j = 0; j < ny; j++)
+            {
+                var   q  = new Vector2(x0 + i * cell, y0 + j * cell);
+                int   ci = Mathf.Clamp((int)((q.x - x0) / bucket), 0, bx - 1);
+                int   cj = Mathf.Clamp((int)((q.y - y0) / bucket), 0, by - 1);
+                float best = r;
+                for (int di = -1; di <= 1; di++)
+                    for (int dj = -1; dj <= 1; dj++)
+                    {
+                        int bi = ci + di, bj = cj + dj;
+                        if (bi < 0 || bj < 0 || bi >= bx || bj >= by || buckets[bi, bj] == null) continue;
+                        foreach (int s in buckets[bi, bj]) best = Mathf.Min(best, segs[s].Distance(q));
+                    }
+
+                bool inside = InsideOutline(q, bottomless: false);
+                for (int k = 0; inside && k < holes.Count; k++) inside = !holes[k].Inside(q);
+
+                // A point sitting right on an edge (a straight side can run through a row of
+                // them) counts as just outside, so the edge isn't traced through it twice over.
+                if (best < cell * 1e-3f) { inside = false; best = cell * 1e-3f; }
+                dist[i, j] = inside ? best : -best;
+            }
+
+        // Which way is in, at every grid point.
+        var grad = new Vector2[nx, ny];
+        for (int i = 0; i < nx; i++)
+            for (int j = 0; j < ny; j++)
+            {
+                int il = Mathf.Max(0, i - 1), ir = Mathf.Min(nx - 1, i + 1);
+                int jd = Mathf.Max(0, j - 1), ju = Mathf.Min(ny - 1, j + 1);
+                grad[i, j] = new Vector2((dist[ir, j] - dist[il, j]) / ((ir - il) * cell),
+                                         (dist[i, ju] - dist[i, jd]) / ((ju - jd) * cell));
+            }
+
+        // How far in the middle of the rock here is: walked uphill from each point until the
+        // distance stops rising — the ridge down a trunk, or half the Thickness on a wide part. A
+        // trunk then rounds off over its own half-width, so it comes out round all the way across
+        // with no crease down its middle, and a wide part is a flat slab with rounded edges.
+        float Sample(Vector2 q)
+        {
+            float fx = Mathf.Clamp((q.x - x0) / cell, 0f, nx - 1.001f);
+            float fy = Mathf.Clamp((q.y - y0) / cell, 0f, ny - 1.001f);
+            int   ix = (int)fx, iy = (int)fy;
+            float tx = fx - ix, ty = fy - iy;
+            return Mathf.Lerp(Mathf.Lerp(dist[ix, iy],     dist[ix + 1, iy],     tx),
+                              Mathf.Lerp(dist[ix, iy + 1], dist[ix + 1, iy + 1], tx), ty);
+        }
+
+        var middle = new float[nx, ny];
+        float walk = cell * 0.5f;
+        for (int i = 0; i < nx; i++)
+            for (int j = 0; j < ny; j++)
+            {
+                float d = dist[i, j];
+                if (d <= 0f) continue;
+
+                var q = new Vector2(x0 + i * cell, y0 + j * cell);
+                for (int k = 0; k < 64 && d < r; k++)
+                {
+                    float fx = (q.x - x0) / cell, fy = (q.y - y0) / cell;
+                    int   ix = Mathf.Clamp(Mathf.RoundToInt(fx), 0, nx - 1), iy = Mathf.Clamp(Mathf.RoundToInt(fy), 0, ny - 1);
+                    Vector2 g = grad[ix, iy];
+                    if (g.sqrMagnitude < 1e-10f) break;
+                    var   next = q + g.normalized * walk;
+                    float dn   = Sample(next);
+                    if (dn <= d) break;
+                    q = next; d = dn;
+                }
+                middle[i, j] = Mathf.Clamp(d, Mathf.Max(dist[i, j], cell * 0.25f), r);
+            }
+
+        // Evened out between neighbours, so where a trunk meets a wider part it swells smoothly.
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var even = (float[,])middle.Clone();
+            for (int i = 1; i < nx - 1; i++)
+                for (int j = 1; j < ny - 1; j++)
+                {
+                    if (dist[i, j] <= 0f) continue;
+                    float sum = 0f, weight = 0f;
+                    for (int di = -1; di <= 1; di++)
+                        for (int dj = -1; dj <= 1; dj++)
+                        {
+                            if (dist[i + di, j + dj] <= 0f) continue;
+                            float w = (di == 0 ? 2f : 1f) * (dj == 0 ? 2f : 1f);
+                            sum += middle[i + di, j + dj] * w; weight += w;
+                        }
+                    even[i, j] = Mathf.Max(dist[i, j], sum / weight);
+                }
+            middle = even;
+        }
+
+        // ── The front, traced cell by cell ──
+        var pos  = new List<Vector2>();   // on the front
+        var inD  = new List<float>();     // in from the edge there
+        var inG  = new List<Vector2>();   // which way is in
+        var inM  = new List<float>();     // how far in the middle of the rock is
+        var flat = new List<int>();       // three to a triangle, wound anticlockwise seen from the front
+
+        var nodeVert = new int[nx, ny];
+        var acrossV  = new int[nx, ny];   // on the line from (i, j) to (i + 1, j)
+        var upV      = new int[nx, ny];   // on the line from (i, j) to (i, j + 1)
+        for (int i = 0; i < nx; i++)
+            for (int j = 0; j < ny; j++) nodeVert[i, j] = acrossV[i, j] = upV[i, j] = -1;
+
+        int Node(int i, int j)
+        {
+            if (nodeVert[i, j] >= 0) return nodeVert[i, j];
+            pos.Add(new Vector2(x0 + i * cell, y0 + j * cell));
+            inD.Add(dist[i, j]);
+            inG.Add(grad[i, j]);
+            inM.Add(middle[i, j]);
+            return nodeVert[i, j] = pos.Count - 1;
+        }
+
+        // Where the edge crosses between two neighbouring grid points.
+        int Crossing(int[,] cache, int i, int j, int i2, int j2)
+        {
+            if (cache[i, j] >= 0) return cache[i, j];
+            float da = dist[i, j], db = dist[i2, j2];
+            float t  = Mathf.Clamp01(da / (da - db));
+            pos.Add(Vector2.Lerp(new Vector2(x0 + i * cell, y0 + j * cell),
+                                 new Vector2(x0 + i2 * cell, y0 + j2 * cell), t));
+            inD.Add(0f);
+            inG.Add(Vector2.Lerp(grad[i, j], grad[i2, j2], t));
+            inM.Add(r);   // on the edge itself every profile starts the same: upright, at nothing
+            return cache[i, j] = pos.Count - 1;
+        }
+
+        var poly = new List<int>(8);
+        for (int i = 0; i < nx - 1; i++)
+            for (int j = 0; j < ny - 1; j++)
+            {
+                // Corners anticlockwise from the bottom left.
+                bool in0 = dist[i, j] > 0f,     in1 = dist[i + 1, j] > 0f;
+                bool in2 = dist[i + 1, j + 1] > 0f, in3 = dist[i, j + 1] > 0f;
+                if (!in0 && !in1 && !in2 && !in3) continue;
+
+                poly.Clear();
+                if (in0) poly.Add(Node(i, j));
+                if (in0 != in1) poly.Add(Crossing(acrossV, i, j, i + 1, j));
+                if (in1) poly.Add(Node(i + 1, j));
+                if (in1 != in2) poly.Add(Crossing(upV, i + 1, j, i + 1, j + 1));
+                if (in2) poly.Add(Node(i + 1, j + 1));
+                if (in2 != in3) poly.Add(Crossing(acrossV, i, j + 1, i + 1, j + 1));
+                if (in3) poly.Add(Node(i, j + 1));
+                if (in3 != in0) poly.Add(Crossing(upV, i, j, i, j + 1));
+
+                // Two opposite corners in and the middle out: two separate corners, not a bridge.
+                bool saddle = (in0 && in2 && !in1 && !in3) || (in1 && in3 && !in0 && !in2);
+                float centre = dist[i, j] + dist[i + 1, j] + dist[i + 1, j + 1] + dist[i, j + 1];
+                if (saddle && centre <= 0f)
+                {
+                    // The hexagon walked above is each in corner between its two crossings — it
+                    // starts on corner 0 when that is in, on a crossing when it is not.
+                    if (in0)
+                    {
+                        AddFront(flat, pos, poly[5], poly[0], poly[1]);
+                        AddFront(flat, pos, poly[2], poly[3], poly[4]);
+                    }
+                    else
+                    {
+                        AddFront(flat, pos, poly[0], poly[1], poly[2]);
+                        AddFront(flat, pos, poly[3], poly[4], poly[5]);
+                    }
+                    continue;
+                }
+
+                // Every point lies on the square's edge in order, so the polygon is convex: a fan.
+                for (int k = 1; k < poly.Count - 1; k++) AddFront(flat, pos, poly[0], poly[k], poly[k + 1]);
+            }
+
+        // ── Lifted off the front: the near face, and the far face mirrored behind it ──
+        int count = pos.Count;
+        var verts = new List<Vector3>(count * 2);
+        var norms = new List<Vector3>(count * 2);
+        var uvs   = new List<Vector2>(count * 2);
+        for (int side = 0; side < 2; side++)
+        {
+            float z = side == 0 ? 1f : -1f;
+            for (int k = 0; k < count; k++)
+            {
+                // A quarter circle in from the edge, as wide as the rock's middle is in from it
+                // (half the Thickness at most): c and s are how far round it is — c 1 on the edge,
+                // 0 once flat or on a trunk's ridge.
+                float m = Mathf.Max(1e-5f, inM[k]);
+                float c = Mathf.Clamp01(1f - Mathf.Max(0f, inD[k]) / m);
+                float s = Mathf.Sqrt(1f - c * c);
+                Vector2 outward = inG[k].sqrMagnitude > 1e-10f ? -inG[k].normalized : Vector2.zero;
+
+                verts.Add(new Vector3(pos[k].x, pos[k].y, z * m * s));
+                var n = new Vector3(outward.x * c, outward.y * c, z * s);
+                norms.Add(n.sqrMagnitude > 1e-8f ? n.normalized : new Vector3(0f, 0f, z));
+                uvs.Add(pos[k]);
+            }
+        }
+
+        var tris = new List<int>(flat.Count * 2);
+        for (int t = 0; t < flat.Count; t += 3)
+        {
+            int a = flat[t], b = flat[t + 1], c = flat[t + 2];
+            // Wound so its face looks out along +Z at the front, −Z at the back.
+            tris.Add(a);         tris.Add(b);         tris.Add(c);
+            tris.Add(a + count); tris.Add(c + count); tris.Add(b + count);
+        }
+
+        var mesh = new Mesh { name = "BlobStructure" };
+        if (verts.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.SetVertices(verts);
+        mesh.SetNormals(norms);
+        mesh.SetUVs(0, uvs);
+
+        // UV2.x says "a Blob Structure" to LandscapeShading.hlsl: it wears the Landscape Tuner's
+        // Blob Structures variant. The tiles carry no UV2 and read 0.
+        var tag = new List<Vector2>(verts.Count);
+        for (int i = 0; i < verts.Count; i++) tag.Add(new Vector2(LandscapeShadingSettings.BlobStructureMark, 0f));
+        mesh.SetUVs(2, tag);
+
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    // One triangle of the front, wound anticlockwise seen from +Z — Unity's front face for a face
+    // looking along +Z. Slivers too thin to see are dropped.
+    static void AddFront(List<int> flat, List<Vector2> pos, int a, int b, int c)
+    {
+        Vector2 ab = pos[b] - pos[a], ac = pos[c] - pos[a];
+        float   cross = ab.x * ac.y - ab.y * ac.x;
+        if (Mathf.Abs(cross) < 1e-12f) return;
+        if (cross > 0f) { flat.Add(a); flat.Add(b); flat.Add(c); }
+        else            { flat.Add(a); flat.Add(c); flat.Add(b); }
+    }
+}

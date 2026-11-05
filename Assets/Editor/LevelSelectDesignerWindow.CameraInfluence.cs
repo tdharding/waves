@@ -166,6 +166,7 @@ public partial class LevelSelectDesignerWindow
                     influence.boxCentre == centre && influence.boxRotation == facing && influence.boxSize == size &&
                     influence.mode == node.cameraInfluenceMode &&
                     Mathf.Approximately(influence.fade,   node.cameraInfluenceFade)   &&
+                    influence.priority == Mathf.Max(1, node.cameraInfluencePriority) &&
                     Mathf.Approximately(influence.height, node.cameraInfluenceHeight) &&
                     Mathf.Approximately(influence.across, node.cameraInfluenceAcross) &&
                     Mathf.Approximately(influence.aim,    node.cameraInfluenceAim)    &&
@@ -176,7 +177,8 @@ public partial class LevelSelectDesignerWindow
                     Mathf.Approximately(influence.transitionTime, node.cameraInfluenceTransitionTime) &&
                     influence.overrideFogDistance == node.cameraInfluenceOverrideFog &&
                     Mathf.Approximately(influence.fogDistance, node.cameraInfluenceFogDistance) &&
-                    influence.focusOnViewTarget == node.cameraInfluenceFocusOnViewTarget;
+                    influence.focusOnViewTarget == node.cameraInfluenceFocusOnViewTarget &&
+                    influence.focusTrackBoat    == node.cameraInfluenceFocusTrackBoat;
         if (same) return;
 
         Undo.RecordObject(influence, "Camera Influence");
@@ -186,6 +188,7 @@ public partial class LevelSelectDesignerWindow
         influence.boxSize     = size;
         influence.mode        = node.cameraInfluenceMode;
         influence.fade        = node.cameraInfluenceFade;
+        influence.priority    = Mathf.Max(1, node.cameraInfluencePriority);
         influence.height      = node.cameraInfluenceHeight;
         influence.across      = node.cameraInfluenceAcross;
         influence.aim         = node.cameraInfluenceAim;
@@ -197,6 +200,7 @@ public partial class LevelSelectDesignerWindow
         influence.overrideFogDistance = node.cameraInfluenceOverrideFog;
         influence.fogDistance         = node.cameraInfluenceFogDistance;
         influence.focusOnViewTarget   = node.cameraInfluenceFocusOnViewTarget;
+        influence.focusTrackBoat      = node.cameraInfluenceFocusTrackBoat;
         EditorUtility.SetDirty(influence);
     }
 
@@ -222,6 +226,7 @@ public partial class LevelSelectDesignerWindow
         float offAcross = node.cameraInfluenceBoxOffsetAcross;
         float offAlong  = node.cameraInfluenceBoxOffsetAlong;
         float fade   = node.cameraInfluenceFade;
+        int   priority = Mathf.Max(1, node.cameraInfluencePriority);
         float height = node.cameraInfluenceHeight;
         float across = node.cameraInfluenceAcross;
         float aim    = node.cameraInfluenceAim;
@@ -233,6 +238,7 @@ public partial class LevelSelectDesignerWindow
         bool  fogOn  = node.cameraInfluenceOverrideFog;
         float fogDist = node.cameraInfluenceFogDistance;
         bool  focusOn = node.cameraInfluenceFocusOnViewTarget;
+        bool  focusBoat = node.cameraInfluenceFocusTrackBoat;
         if (on)
         {
             EditorGUI.indentLevel++;
@@ -258,6 +264,9 @@ public partial class LevelSelectDesignerWindow
                 "How far the whole box is moved across the river — right looking down it, or left when negative."), offAcross);
             offAlong = EditorGUILayout.FloatField(new GUIContent("Offset Along",
                 "How far the whole box is moved along the river — down it, or up it when negative."), offAlong);
+            priority = Mathf.Max(1, EditorGUILayout.IntField(new GUIContent("Priority",
+                "Where this box overlaps another, the lowest number wins: 1 beats 2. Boxes on the same number " +
+                "go to whichever pulls strongest."), priority));
 
             if (mode == LevelSelectCameraInfluence.Mode.Influence)
             {
@@ -293,7 +302,8 @@ public partial class LevelSelectDesignerWindow
             }
 
             var camera = FindInfluenceCamera(node.id);
-            DrawInfluenceFogAndFocus(ref fogOn, ref fogDist, ref focusOn, camera, null);
+            DrawInfluenceFogAndFocus(ref fogOn, ref fogDist, ref focusOn, ref focusBoat,
+                                     mode == LevelSelectCameraInfluence.Mode.Cut, camera, null);
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -321,6 +331,7 @@ public partial class LevelSelectDesignerWindow
         node.cameraInfluenceBoxOffsetAcross = offAcross;
         node.cameraInfluenceBoxOffsetAlong  = offAlong;
         node.cameraInfluenceFade   = Mathf.Min(fade, length * 0.5f);
+        node.cameraInfluencePriority = priority;
         node.cameraInfluenceHeight = height;
         node.cameraInfluenceAcross = across;
         node.cameraInfluenceAim    = aim;
@@ -332,17 +343,19 @@ public partial class LevelSelectDesignerWindow
         node.cameraInfluenceOverrideFog      = fogOn;
         node.cameraInfluenceFogDistance       = fogDist;
         node.cameraInfluenceFocusOnViewTarget = focusOn;
+        node.cameraInfluenceFocusTrackBoat    = focusBoat;
         if (on && FindInfluenceCamera(node.id) == null) SpawnInfluenceCamera(node);
         MarkDirty();   // writes it all onto the camera
         SceneView.RepaintAll();
         Repaint();
     }
 
-    // Fog Distance Override and Focus On View Target: in the node row, and at the top of the Cm View's panel
-    // when it shows the node's camera. setViewTarget is the Cm View's Set View Target (click it in the view);
-    // null in the node row. The View Target is the camera's own, written straight onto it.
-    private static void DrawInfluenceFogAndFocus(ref bool fogOn, ref float fogDist, ref bool focusOn,
-                                                 LevelSelectCameraInfluence camera, System.Action setViewTarget)
+    // Fog Distance Override, Focus On View Target and (Cut) Focus Track Boat: in the node row, and at the top
+    // of the Cm View's panel when it shows the node's camera. setViewTarget is the Cm View's Set View Target
+    // (click it in the view); null in the node row. The View Target is the camera's own, written straight onto it.
+    // The two focus toggles are one or the other: turning one on turns the other off.
+    private static void DrawInfluenceFogAndFocus(ref bool fogOn, ref float fogDist, ref bool focusOn, ref bool focusBoat,
+                                                 bool isCut, LevelSelectCameraInfluence camera, System.Action setViewTarget)
     {
         bool fogWasOn = fogOn;
         fogOn = EditorGUILayout.Toggle(new GUIContent("Fog Distance Override",
@@ -357,9 +370,24 @@ public partial class LevelSelectDesignerWindow
             EditorGUI.indentLevel--;
         }
 
+        // Focus On View Target wins where both are on (a node from before Focus Track Boat, which is on by default).
+        if (focusOn) focusBoat = false;
+        if (isCut)
+        {
+            bool boatWasOn = focusBoat;
+            focusBoat = EditorGUILayout.Toggle(new GUIContent("Focus Track Boat",
+                "On: in the box the camera's depth of field focuses on the boat, kept on it as it moves, instead " +
+                "of its own focus. Turns Focus On View Target off. Shown in the Cm View with the boat at the " +
+                "box's centre."), focusBoat);
+            if (focusBoat && !boatWasOn) focusOn = false;
+        }
+
+        bool viewWasOn = focusOn;
         focusOn = EditorGUILayout.Toggle(new GUIContent("Focus On View Target",
             "On: in the box the camera's depth of field focuses on View Target, instead of its own focus. " +
-            "Influence brings it in across InfluenceStrengthInBox. Shown in the Cm View."), focusOn);
+            "Influence brings it in across InfluenceStrengthInBox." + (isCut ? " Turns Focus Track Boat off." : "") +
+            " Shown in the Cm View."), focusOn);
+        if (focusOn && !viewWasOn) focusBoat = false;
         if (!focusOn || camera == null) return;
 
         EditorGUI.indentLevel++;
@@ -422,14 +450,17 @@ public partial class LevelSelectDesignerWindow
         bool  fogOn   = node.cameraInfluenceOverrideFog;
         float fogDist = node.cameraInfluenceFogDistance;
         bool  focusOn = node.cameraInfluenceFocusOnViewTarget;
+        bool  focusBoat = node.cameraInfluenceFocusTrackBoat;
         EditorGUI.BeginChangeCheck();
-        DrawInfluenceFogAndFocus(ref fogOn, ref fogDist, ref focusOn, camera, setViewTarget);
+        DrawInfluenceFogAndFocus(ref fogOn, ref fogDist, ref focusOn, ref focusBoat,
+                                 node.cameraInfluenceMode == LevelSelectCameraInfluence.Mode.Cut, camera, setViewTarget);
         if (!EditorGUI.EndChangeCheck()) return true;
 
         Undo.RecordObject(w._data, "Node Camera Influence");
         node.cameraInfluenceOverrideFog       = fogOn;
         node.cameraInfluenceFogDistance       = fogDist;
         node.cameraInfluenceFocusOnViewTarget = focusOn;
+        node.cameraInfluenceFocusTrackBoat    = focusBoat;
         w.MarkDirty();   // writes it onto the camera
         w.Repaint();
         return true;

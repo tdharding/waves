@@ -144,6 +144,15 @@ public class AngelCompanion : MonoBehaviour
     /// <summary>How far above a perch's tip she actually stands.</summary>
     public float PerchFootOffset => perchFootOffset;
 
+    [Header("Level select — priority perches")]
+    [Tooltip("Level select map only. How long the boat has to be inside a priority perch's radius " +
+             "before she comes in to land. Leave the radius sooner and she does not come.")]
+    [SerializeField] float priorityLandingDelay = 0.5f;
+
+    [Tooltip("Level select map only. How high above a priority perch she appears to fly in from, " +
+             "wherever she was before — set it high enough to be out of shot.")]
+    [SerializeField] float priorityEntryHeight = 12f;
+
     [Header("Perched")]
     [Tooltip("How long the climb back up to the flight takes.")]
     [SerializeField] float takeOffDuration = 2f;
@@ -184,7 +193,12 @@ public class AngelCompanion : MonoBehaviour
     Vector3         _tweenFrom;
     AngelPerchPoint _perch;
     Transform       _boat;
+    bool            _boatIsMap; // the boat came from the level select map's LevelSelectBoatControl
     bool            _placed;    // has she been put on her flight line yet?
+
+    // Level select map: the priority perch the boat is inside, and how long it has been there.
+    AngelPerchPoint _priorityWaitPerch;
+    float           _priorityWaitTime;
 
     // The figure eight. Its middle trails the boat in the sky whatever she is doing, so a take-off
     // climbs to where the eight is now; where she is ON it only moves while she is flying it.
@@ -254,7 +268,11 @@ public class AngelCompanion : MonoBehaviour
             if (_boat == null)
             {
                 var mapBoat = FindFirstObjectByType<LevelSelectBoatControl>();
-                if (mapBoat != null) _boat = mapBoat.BoatTransform;
+                if (mapBoat != null)
+                {
+                    _boat      = mapBoat.BoatTransform;
+                    _boatIsMap = _boat != null;
+                }
             }
 
             return _boat;
@@ -384,7 +402,40 @@ public class AngelCompanion : MonoBehaviour
         _timer -= dt;
 
         var perch = PickPerch(boat, lookingToLand: _timer <= 0f);
+
+        // On the level select map a priority perch is not reached by flying down out of the eight,
+        // which takes long enough to miss: after a short wait she comes in from straight above it.
+        if (_boatIsMap && perch != null && perch.IsPriority)
+        {
+            if (perch != _priorityWaitPerch)
+            {
+                _priorityWaitPerch = perch;
+                _priorityWaitTime  = 0f;
+            }
+
+            _priorityWaitTime += dt;
+            if (_priorityWaitTime < priorityLandingDelay) return;
+
+            _priorityWaitPerch = null;
+            BeginPriorityEntry(perch);
+            return;
+        }
+
+        _priorityWaitPerch = null;
         if (perch != null) BeginSwoop(perch);
+    }
+
+    // Moved to a point high above the perch — wherever she was before does not matter — then the
+    // usual descent from there: down onto the start of the rock's landing curve and round it in.
+    void BeginPriorityEntry(AngelPerchPoint perch)
+    {
+        transform.position = PerchPoint(perch) + Vector3.up * Mathf.Max(0f, priorityEntryHeight);
+        _followVelocity    = Vector3.zero;
+        BeginSwoop(perch);
+
+        // Facing where she is about to fly, so she does not turn round on her first frame in.
+        Vector3 heading = (_arcRadius >= 0.001f ? _arcEntry : PerchPoint(perch)) - transform.position;
+        SnapFacing(heading);
     }
 
     // Where she flies: her place on the eight, or — following the boat — straight above it. The

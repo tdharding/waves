@@ -520,6 +520,7 @@ public partial class LevelSelectDesignerWindow
     /// </summary>
     private void RebuildSpikes()
     {
+        if (HeldByGenerateLock("RebuildSpikes")) return;
         var parent = FindOrCreateParent(SpikesParent);
 
         var wanted = new System.Collections.Generic.HashSet<string>(
@@ -540,6 +541,7 @@ public partial class LevelSelectDesignerWindow
     /// <summary>Rebuilds one spike — its mesh, its place, its perch.</summary>
     private void RebuildSpike(LevelSelectDesignerData.DesignerSpike spike)
     {
+        if (HeldByGenerateLock("RebuildSpike", spike?.spikeId)) return;
         if (spike == null) return;
         BuildSpike(spike, FindOrCreateParent(SpikesParent));
         AssetDatabase.SaveAssets();

@@ -1,22 +1,13 @@
 // How the level select's landscape hills are shaded.
 //
-// The same idea as the river runs' stone, kept entirely separate from it: four stone VARIANTS
-// (A, B, C, D), each a colour with its own grain, and three PARTS of the landscape that each wear one
-// of them — Holes, NoiseUp and NoiseDown.
+// The same idea as the river runs' stone, kept entirely separate from it: stone VARIANTS (A–D
+// always, more added in the tuner), each a colour with its own grain, and DESIGNATIONS that each
+// wear one of them.
 //
-// A run's parts are baked into its mesh as it is built. The hills are not built — they are raised
-// in the vertex shader by CalculateHills — so which part a pixel belongs to is worked out here,
-// from two things only:
-//   * how deep it sits below the tile base (Holes below Hole Depth), and
-//   * which way the rocky noise leans (NoiseUp on the ups, NoiseDown on the downs).
-// Holes win; everything else is one side of the noise or the other. Ground level carries no lean
-// either way, so it lands wherever Noise Softness puts the middle — on the NoiseDown side when
-// the split is hard, halfway between the two when it is not.
-//
-// On top of that, the ground can be PAINTED Red, Blue or Yellow on the Texture tab of the
-// designer's Landscape Maps. Each colour is a designation with its own three parts; unpainted
-// ground is the Landscape designation. The painting is read here, blended between its cells, so
-// a pixel can be part one designation and part another (Paint Softness).
+// The ground can be PAINTED Red, Blue or Yellow on the Texture tab of the designer's Landscape
+// Maps. Each colour is a designation; unpainted ground is the Landscape designation. The painting
+// is read here, blended between its cells, so a pixel can be part one designation and part
+// another (Soften Edges, on the designer's Texture tab). Nothing else — height, steepness, the rocky noise — picks a variant.
 //
 // Every setting is a bare $Global pushed each frame by LandscapeShadingSettings — there is no
 // property block behind any of them, so nothing here has a material value to fall back on.
@@ -28,23 +19,40 @@
 // What the landscape starts as, under every variant. Alpha is ignored.
 float4 _LandscapeBaseColour;
 
-// The four variants' colours. Alpha is how much each covers the base colour.
-float4 _LandscapeColourA;
-float4 _LandscapeColourB;
-float4 _LandscapeColourC;
-float4 _LandscapeColourD;
+// The most variants there can be. Must match LandscapeShadingSettings.MaxVariants.
+#define LANDSCAPE_VARIANTS 16
 
-// x A, y B, z C, w D. Grain size is metres per noise cell, 0 turns it off.
-float4 _LandscapeGrainSizes;
-float4 _LandscapeGrainStrengths;
+// Each variant's colour, by its place in the list (0 A, 1 B …). Alpha is how much it covers the
+// base colour.
+float4 _LandscapeVariantColours[LANDSCAPE_VARIANTS];
 
-// Which variant each part wears: 0 A, 1 B, 2 C, 3 D. x Holes, y NoiseUp, z NoiseDown.
-float4 _LandscapePartVariants;
+// Each variant's grain: x size in metres per noise cell (0 turns it off), y strength.
+float4 _LandscapeVariantGrains[LANDSCAPE_VARIANTS];
 
-// The same, for ground painted Red, Blue and Yellow.
-float4 _LandscapeRedPartVariants;
-float4 _LandscapeBluePartVariants;
-float4 _LandscapeYellowPartVariants;
+// Which variant each designation wears, by its place in the list. x Landscape, y Red, z Blue,
+// w Yellow.
+float4 _LandscapeDesignationVariants;
+
+// Which variant the Landscape Natural River Runs wear (their pools and pool rim walls too), by its
+// place in the list. Below zero they follow the ground underneath, painted or not.
+float  _LandscapeNaturalRunVariant;
+
+// The Natural River Basin: the natural runs and pools under the water and up the bank. Its
+// variant, below zero following the ground as Natural Runs can; x Reach, y Fade, in metres above
+// the water. The height comes in on UV2.y, known where UV2.z is 1 (LandscapeShadingSettings.
+// BasinHeightKnown) — a pool rim wall, or a run built before the basin, has none.
+float  _LandscapeBasinVariant;
+float4 _LandscapeBasin;
+
+// The variant a natural run's or pool's outer faces wear — outer walls, outer flare, the outer half
+// of a rounded rim, underside, ends — marked UV2.z = 2 (LandscapeShadingSettings.NaturalOuterFace).
+// Below zero they follow the ground underneath. Never basin.
+float  _LandscapeNaturalOuterVariant;
+
+// Which variant the NomKabar trees and the Blob Structures wear, by its place in the list. Neither
+// is ever painted.
+float  _LandscapeTreeVariant;
+float  _LandscapeBlobStructureVariant;
 
 // The painted Texture map, pushed by LandscapeTool: one texel per cell, r Red, g Blue, b Yellow.
 // Area: xy the min world X/Z it lies from, zw one over its width and depth. Size: xy the cells,
@@ -53,21 +61,9 @@ TEXTURE2D(_LandscapePaintMap);
 float4 _LandscapePaintArea;
 float4 _LandscapePaintSize;
 
-// How wide the blend between painted colours is: 0 a crisp line, 1 faded across the cells.
-float  _LandscapePaintSoftness;
-
-// Where Holes split off. Hole Depth is metres below the tile base (negative is above it), and
-// Softness is how wide the blend is as a fraction of it.
-float  _LandscapeHoleDepth;
-float  _LandscapeSoftness;
-
-// How wide the blend between NoiseUp and NoiseDown is, as a fraction of the noise's own lean.
-// 0 is a hard line down the middle of the noise, 1 blends across the whole of it.
-float  _LandscapeNoiseSoftness;
-
-// The tile surface's world height — the level Holes are measured down from. Pushed from the
-// designer's landscape World Y + Height Offset, not tuned.
-float  _LandscapeBaseY;
+// How soft each painted colour's edges are, 0 a crisp line to 1 faded across the cells: x Red,
+// y Blue, z Yellow. The painting's Soften Edges, pushed by LandscapeTool with the map.
+float4 _LandscapePaintSoften;
 
 // The light — the scene's LevelSelectLight object, shared with the river runs: where it stands
 // and how strong it is.
@@ -122,39 +118,26 @@ float LandscapeGrain(float3 worldPos, float3 n, float size, float strength)
     return max(0.0, 1.0 + noise * 2.0 * strength);
 }
 
-// 0 below the threshold, 1 above it, blended across Softness × threshold either side.
-float LandscapeSplit(float value, float threshold)
-{
-    float band = abs(threshold) * max(_LandscapeSoftness, 0.0);
-    if (band <= 1e-5) return value > threshold ? 1.0 : 0.0;
-    return smoothstep(threshold - band, threshold + band, value);
-}
-
-// How much of a pixel one part hands to each of the four variants — all of its weight to the one
-// it wears, nothing to the others. Parts are added up this way before any colour is worked out,
-// so a variant's grain costs the same whether one part wears it or all three do.
-float4 LandscapeShare(float variant, float weight)
-{
-    int v = (int)(variant + 0.5);
-    return float4(v == 0 ? weight : 0.0, v == 1 ? weight : 0.0,
-                  v == 2 ? weight : 0.0, v == 3 ? weight : 0.0);
-}
-
-// One designation's three parts, each handing its weight to the variant it wears.
-float4 LandscapePartShares(float4 variants, float wHole, float wUp, float wDown)
-{
-    return LandscapeShare(variants.x, wHole)
-         + LandscapeShare(variants.y, wUp)
-         + LandscapeShare(variants.z, wDown);
-}
-
 // How much of a point each designation has: x Landscape (unpainted), y Red, z Blue, w Yellow,
 // adding up to 1.
 //
 // The painted cells are read smoothly between their centres — Catmull-Rom, the height map's own
-// curve — so a colour's edge runs in curves rather than round the cells. Paint Softness then
-// keeps only what is within that much of the strongest designation here: at 0 one designation
-// takes all of every pixel, a crisp line; at 1 they fade into each other across the cells.
+// curve — so a colour's edge runs in curves rather than round the cells. Each colour's own
+// Soften Edges then decides how its edge is drawn: at 0 a crisp line where the curve crosses
+// halfway, at 1 a fade across the cells. Where the colours together come to more than all of the
+// pixel they share it out; whatever they leave is the unpainted Landscape.
+//
+// LandscapeMaps.PaintWeights is the same maths in C#, for the designer's canvas — change one,
+// change the other.
+
+// How much of the pixel one colour keeps: painted is its smooth read, 0 to 1.
+float LandscapePaintEdge(float painted, float soften)
+{
+    float half = 0.5 * saturate(soften);
+    if (half <= 1e-4) return painted > 0.5 ? 1.0 : 0.0;
+    return smoothstep(0.5 - half, 0.5 + half, painted);
+}
+
 float4 LandscapePaintWeights(float3 worldPos)
 {
     if (_LandscapePaintSize.z < 0.5) return float4(1.0, 0.0, 0.0, 0.0);
@@ -186,35 +169,31 @@ float4 LandscapePaintWeights(float3 worldPos)
     }
 
     painted = saturate(painted);
-    float4 w = float4(saturate(1.0 - painted.r - painted.g - painted.b), painted);
+    float3 kept = float3(LandscapePaintEdge(painted.r, _LandscapePaintSoften.x),
+                         LandscapePaintEdge(painted.g, _LandscapePaintSoften.y),
+                         LandscapePaintEdge(painted.b, _LandscapePaintSoften.z));
 
-    float top  = max(max(w.x, w.y), max(w.z, w.w));
-    float band = max(_LandscapePaintSoftness, 1e-3);
-    w = max(w - (top - band), 0.0);
-    return w / max(w.x + w.y + w.z + w.w, 1e-5);
+    float sum = kept.r + kept.g + kept.b;
+    if (sum > 1.0) { kept /= sum; sum = 1.0; }
+    return float4(1.0 - sum, kept);
 }
 
-// The grained colour of variant 0 (A), 1 (B), 2 (C) or 3 (D), laid over the base colour by its
-// alpha. The grain is the variant's alone; the base underneath stays clean.
+// The variant at a place in the list, clamped into it.
+int LandscapeVariantIndex(float variant)
+{
+    return clamp((int)(variant + 0.5), 0, LANDSCAPE_VARIANTS - 1);
+}
+
+// The grained colour of the variant at this place in the list (0 A, 1 B …), laid over the base
+// colour by its alpha. The grain is the variant's alone; the base underneath stays clean.
 float3 LandscapeVariant(float variant, float3 worldPos, float3 n)
 {
-    int v = (int)(variant + 0.5);
+    int    v      = LandscapeVariantIndex(variant);
+    float4 colour = _LandscapeVariantColours[v];
+    float4 grain  = _LandscapeVariantGrains[v];
 
-    float4 colour   = v == 1 ? _LandscapeColourB : v == 2 ? _LandscapeColourC : v == 3 ? _LandscapeColourD : _LandscapeColourA;
-    float  size     = v == 1 ? _LandscapeGrainSizes.y     : v == 2 ? _LandscapeGrainSizes.z     : v == 3 ? _LandscapeGrainSizes.w     : _LandscapeGrainSizes.x;
-    float  strength = v == 1 ? _LandscapeGrainStrengths.y : v == 2 ? _LandscapeGrainStrengths.z : v == 3 ? _LandscapeGrainStrengths.w : _LandscapeGrainStrengths.x;
-
-    return lerp(_LandscapeBaseColour.rgb, colour.rgb * LandscapeGrain(worldPos, n, size, strength),
+    return lerp(_LandscapeBaseColour.rgb, colour.rgb * LandscapeGrain(worldPos, n, grain.x, grain.y),
                 saturate(colour.a));
-}
-
-// Which side of the rocky noise this pixel is on: 1 fully up, 0 fully down, blended across
-// Noise Softness either side of the middle. At 0 softness it is the bare sign of the lean.
-float LandscapeNoiseUp(float lean)
-{
-    float band = max(_LandscapeNoiseSoftness, 0.0);
-    if (band <= 1e-5) return lean > 0.0 ? 1.0 : 0.0;
-    return smoothstep(-band, band, lean);
 }
 
 // ── The decals ─────────────────────────────────────────────────────
@@ -229,9 +208,10 @@ float LandscapeNoiseUp(float lean)
 // The groups are scattered (or tiled) on all three of the world's planes and mixed by how much
 // the surface faces each, so a decal carries over a hillside or round a tree arm without a cut.
 //
-// Which groups draw where is the designation: Landscape, Spikes or Trees, a bit per group each.
-// The trees share the landscape's material, so they say which they are in UV2.x (1 a tree), set
-// by NomKabarTree.Build; the tiles carry no UV2 and read 0, the landscape.
+// Which groups draw where is the variant: each of A–D ticks its groups, a bit per group, and
+// whatever wears that variant takes them. The trees and the Blob Structures share the landscape's
+// material and each wear their own designation's variant; they say which they are in UV2.x (1 a
+// tree, 3 a blob), so they are never painted. The tiles carry no UV2 and read 0, the landscape.
 
 TEXTURE2D(_LandscapeDecalSheet);
 SAMPLER(sampler_LandscapeDecalSheet);
@@ -265,12 +245,9 @@ float _LandscapeDecalGroupBlend[LANDSCAPE_DECAL_GROUPS];
 #define LANDSCAPE_DECAL_BLEND_OVERLAY   5
 #define LANDSCAPE_DECAL_BLEND_SOFTLIGHT 6
 
-// Which groups each designation takes, one bit per group as a whole number in a float.
-// x Landscape, y Spikes, z Trees.
-float4 _LandscapeDecalDesignations;
-
-// The same for the painted designations: x Red, y Blue, z Yellow.
-float4 _LandscapeDecalPaintDesignations;
+// Which groups each variant takes, by its place in the list — one bit per group as a whole
+// number in a float. Whatever wears a variant — a designation, the spikes — takes its groups.
+float _LandscapeDecalVariantMasks[LANDSCAPE_VARIANTS];
 
 // Whether bit g of a designation's mask is set — read by arithmetic, which every target answers
 // the same.
@@ -479,9 +456,9 @@ float3 LandscapeDecalBlendOnto(float3 base, float4 mixed, int mode)
     return c + base * (1.0 - a);
 }
 
-// Every group the designations' bits tick, laid onto the ground colour in list order by each
-// one's Blend Mode, the later on top. masks are up to four designations' bits, weights how much of
-// this pixel each has — a group fades with the share of the pixel whose designations tick it.
+// Every group the variants' bits tick, laid onto the ground colour in list order by each one's
+// Blend Mode, the later on top. masks are the four variants' bits, weights how much of this pixel
+// wears each — a group fades with the share of the pixel whose variants tick it.
 float3 LandscapeDecalsOnBlend(float3 ground, float3 worldPos, float3 n, float4 masks, float4 weights)
 {
     // Every derivative taken up here, before a single plane or group has been skipped.
@@ -524,12 +501,6 @@ float3 LandscapeDecalsOnBlend(float3 ground, float3 worldPos, float3 n, float4 m
     return ground;
 }
 
-// One designation's groups, all of the pixel — mask is one of _LandscapeDecalDesignations'
-// components. The spikes and trees, which are never painted.
-float3 LandscapeDecalsOnGround(float3 ground, float3 worldPos, float3 n, float mask)
-{
-    return LandscapeDecalsOnBlend(ground, worldPos, n, float4(mask, 0.0, 0.0, 0.0), float4(1.0, 0.0, 0.0, 0.0));
-}
 
 // ── The normal map decals ──────────────────────────────────────────
 //
@@ -559,11 +530,8 @@ float4 _LandscapeNormalDecalGroupBlend[LANDSCAPE_NORMAL_DECAL_GROUPS];
 
 float _LandscapeNormalDecalPicks[LANDSCAPE_NORMAL_DECAL_PICKS];
 
-// Which normal map groups each designation takes, one bit per group. x Landscape, y Spikes, z Trees.
-float4 _LandscapeNormalDecalDesignations;
-
-// The same for the painted designations: x Red, y Blue, z Yellow.
-float4 _LandscapeNormalDecalPaintDesignations;
+// Which normal map groups each variant takes, by its place in the list, one bit per group.
+float _LandscapeNormalDecalVariantMasks[LANDSCAPE_VARIANTS];
 
 // One normal map group's tiles at one point on ONE of the three planes: the tangent normal's
 // xy, -1 to 1 — how far the drawn relief leans along the plane's two axes. Zero is flat.
@@ -648,9 +616,9 @@ float2 LandscapeNormalDecalTiles(float2 uv, float footprint, float spacing, floa
     return lean;
 }
 
-// The ground's normal, bent by the normal map groups the designations' bits tick. n is the
+// The ground's normal, bent by the normal map groups the variants' bits tick. n is the
 // surface's own normal, normalised; masks and weights as for LandscapeDecalsOnBlend — a group
-// bends by the share of the pixel whose designations tick it.
+// bends by the share of the pixel whose variants tick it.
 //
 // Laid on the same three planes as the decals and mixed by the same weights. Each plane's lean is
 // along that plane's own two world axes and simply added to the normal — so it needs no tangents,
@@ -713,11 +681,6 @@ float3 LandscapeNormalDecalsOnBlend(float3 worldPos, float3 n, float4 masks, flo
     return dot(bent, bent) > 1e-8 ? normalize(bent) : n;
 }
 
-// One designation's normal map groups, all of the pixel — the spikes and trees.
-float3 LandscapeNormalDecalsOnGround(float3 worldPos, float3 n, float mask)
-{
-    return LandscapeNormalDecalsOnBlend(worldPos, n, float4(mask, 0.0, 0.0, 0.0), float4(1.0, 0.0, 0.0, 0.0));
-}
 
 // Half lambert toward the world's light. Strength lerps out of it, so 0 is flat and unlit;
 // past 1 the lit result is multiplied, up to 10x brighter. Shared with the spikes, which stand
@@ -732,17 +695,58 @@ float LandscapeLight(float3 n, float3 worldPos)
          * max(_LevelSelectLightStrength, 1.0);
 }
 
+// The stone a pixel wears before the light — each designation in its variant by its share, with
+// its variants' decals — and the normal bent by their normal map groups. own is a variant worn
+// whole, in the Landscape slot with its groups; below zero the pixel follows the ground underneath:
+// the paint weights, each designation in its own variant.
+void LandscapeSurface(float own, float3 WorldPos, float3 n, out float3 stone, out float3 bent)
+{
+    bool   whole = own >= -0.5;
+    float4 paint = whole ? float4(1.0, 0.0, 0.0, 0.0) : LandscapePaintWeights(WorldPos);
+
+    // Which variant each slot wears — x Landscape, y Red, z Blue, w Yellow. A designation with
+    // none of this pixel is skipped, so its grain costs nothing.
+    float4 worn = _LandscapeDesignationVariants;
+    if (whole) worn.x = own;
+    stone = float3(0.0, 0.0, 0.0);
+    if (paint.x > 1e-5) stone += LandscapeVariant(worn.x, WorldPos, n) * paint.x;
+    if (paint.y > 1e-5) stone += LandscapeVariant(worn.y, WorldPos, n) * paint.y;
+    if (paint.z > 1e-5) stone += LandscapeVariant(worn.z, WorldPos, n) * paint.z;
+    if (paint.w > 1e-5) stone += LandscapeVariant(worn.w, WorldPos, n) * paint.w;
+
+    // The decals go on the stone, under the light: each designation takes its variant's groups,
+    // by its share of the pixel.
+    float4 decalMasks = float4(_LandscapeDecalVariantMasks[LandscapeVariantIndex(worn.x)],
+                               _LandscapeDecalVariantMasks[LandscapeVariantIndex(worn.y)],
+                               _LandscapeDecalVariantMasks[LandscapeVariantIndex(worn.z)],
+                               _LandscapeDecalVariantMasks[LandscapeVariantIndex(worn.w)]);
+    stone = LandscapeDecalsOnBlend(stone, WorldPos, n, decalMasks, paint);
+
+    // The normal bent by the variants' normal map groups. Only the lighting reads it: the grain
+    // and the decals go on being laid along the surface's own n, so the relief changes how the
+    // ground is lit and nothing about where things sit on it.
+    float4 bendMasks = float4(_LandscapeNormalDecalVariantMasks[LandscapeVariantIndex(worn.x)],
+                              _LandscapeNormalDecalVariantMasks[LandscapeVariantIndex(worn.y)],
+                              _LandscapeNormalDecalVariantMasks[LandscapeVariantIndex(worn.z)],
+                              _LandscapeNormalDecalVariantMasks[LandscapeVariantIndex(worn.w)]);
+    bent = LandscapeNormalDecalsOnBlend(WorldPos, n, bendMasks, paint);
+}
+
 // Normal : the smooth hill normal, from CalculateHills' Normal output. The mesh's own normal is
 //          flat — the hills are raised in the shader — so it has to come in from there. Nothing
 //          is judged by steepness any more, but the grain is still laid along it.
-// Noise  : CalculateHills' Noise output — x which way the rocky noise leans here (-1 down to
-//          +1 up). The y, how much noise there is here at all, is left on the wire but unused:
-//          with no Ground or Tops behind it there is nothing for unnoisy ground to fall back to.
-// UV2    : UV channel 2, read inside the subgraph. x is 1 on a NomKabar tree, which shares this
-//          material; the tiles carry none and read 0 — the landscape. Picks which designation's
-//          decal groups draw here. A tree is never painted; the landscape takes the painted
-//          Texture map's designations.
-// Colour : the landscape, each part in its variant, grained, decaled and lit.
+// Noise  : CalculateHills' Noise output. Unused since the NoiseUp/NoiseDown parts went — left on
+//          the wire so the subgraph needs no rewiring.
+// UV2    : UV channel 2, read inside the subgraph. x says what shares this material with the
+//          tiles (LandscapeShadingSettings.TreeMark / NaturalRunMark / BlobStructureMark): 1 a
+//          NomKabar tree, 2 a Landscape Natural River Run, its pool or pool rim wall, 3 a Blob
+//          Structure; the tiles carry none and read 0. A tree or a blob is never painted: it
+//          wears its own designation's variant. A natural run wears its own Natural Runs
+//          variant, or follows the painted ground like a tile when that is Landscape. On a
+//          natural run or pool, z 2 is an outer face, wearing the Outer Faces variant; z 1 says y
+//          is the height above the water in metres — the Basin, worn up to Basin Reach and faded
+//          into Natural Runs over Basin Fade.
+// Colour : the landscape, each designation in its variant, grained, decaled and lit.
 // BentNormal : Normal bent by the normal map decal groups — the one the light is worked out from,
 //          handed out for the River Glow.
 void LandscapeShading_float(float3 Normal, float3 WorldPos, float2 Noise, float4 UV2,
@@ -750,51 +754,58 @@ void LandscapeShading_float(float3 Normal, float3 WorldPos, float2 Noise, float4
 {
     float3 n = normalize(Normal);
 
-    // Which part this pixel is.
-    float height = WorldPos.y - _LandscapeBaseY;
+    // 1 a tree, 2 a natural run, 3 a blob — read with room either side, as the mark is a whole
+    // number.
+    bool tree    = abs(UV2.x - 1.0) < 0.5;
+    bool natural = abs(UV2.x - 2.0) < 0.5;
+    bool blob    = abs(UV2.x - 3.0) < 0.5;
 
-    float hole = LandscapeSplit(-height, _LandscapeHoleDepth);
-    float up   = LandscapeNoiseUp(Noise.x);
+    // The variant worn whole, or below zero the ground underneath: a tile always follows it; a
+    // natural run does while Natural Runs is Landscape; a tree or a blob wears its own.
+    float own = -1.0;
+    bool outerFace = natural && abs(UV2.z - 2.0) < 0.5;
+    if (natural)   own = _LandscapeNaturalRunVariant;
+    if (outerFace) own = _LandscapeNaturalOuterVariant;
+    if (tree)      own = _LandscapeTreeVariant;
+    if (blob)      own = _LandscapeBlobStructureVariant;
 
-    // Holes take the pixel first; all the rest is one side of the noise or the other.
-    float wHole = hole;
-    float wUp   = (1.0 - hole) * up;
-    float wDown = (1.0 - hole) * (1.0 - up);
+    // How much of a natural run or pool is basin: all of it up to Reach above the water, none
+    // past Reach + Fade, eased between. With Fade 0 the line is hard. Never an outer face.
+    float basin = 0.0;
+    if (natural && abs(UV2.z - 1.0) < 0.5)
+    {
+        float reach = _LandscapeBasin.x, fade = _LandscapeBasin.y;
+        basin = fade > 1e-5 ? 1.0 - saturate((UV2.y - reach) / fade)
+                            : (UV2.y <= reach ? 1.0 : 0.0);
+        basin = basin * basin * (3.0 - 2.0 * basin);
+    }
+    // Wearing what Natural Runs wears, the basin changes nothing — and costs nothing.
+    if (abs(_LandscapeBasinVariant - own) < 0.5 ||
+        (_LandscapeBasinVariant < -0.5 && own < -0.5)) basin = 0.0;
 
-    // Which designations this pixel is — x Landscape, y Red, z Blue, w Yellow — each wearing its
-    // own parts' variants by its share.
-    bool   tree  = UV2.x > 0.5;
-    float4 paint = tree ? float4(1.0, 0.0, 0.0, 0.0) : LandscapePaintWeights(WorldPos);
-
-    float4 share = paint.x * LandscapePartShares(_LandscapePartVariants,       wHole, wUp, wDown)
-                 + paint.y * LandscapePartShares(_LandscapeRedPartVariants,    wHole, wUp, wDown)
-                 + paint.z * LandscapePartShares(_LandscapeBluePartVariants,   wHole, wUp, wDown)
-                 + paint.w * LandscapePartShares(_LandscapeYellowPartVariants, wHole, wUp, wDown);
-
-    float3 stone = LandscapeVariant(0.0, WorldPos, n) * share.x
-                 + LandscapeVariant(1.0, WorldPos, n) * share.y
-                 + LandscapeVariant(2.0, WorldPos, n) * share.z
-                 + LandscapeVariant(3.0, WorldPos, n) * share.w;
-
-    // The decals go on the stone, under the light. A tree takes the Trees groups, the rest the
-    // Landscape and painted designations' ones, each by its share of the pixel.
-    float4 decalMasks = tree
-        ? float4(_LandscapeDecalDesignations.z, 0.0, 0.0, 0.0)
-        : float4(_LandscapeDecalDesignations.x, _LandscapeDecalPaintDesignations.xyz);
-    stone = LandscapeDecalsOnBlend(stone, WorldPos, n, decalMasks, paint);
-
-    // The normal bent by the designation's normal map groups. Only the lighting reads it: the
-    // grain and the decals go on being laid along the surface's own n, so the relief changes how
-    // the ground is lit and nothing about where things sit on it.
-    float4 bendMasks = tree
-        ? float4(_LandscapeNormalDecalDesignations.z, 0.0, 0.0, 0.0)
-        : float4(_LandscapeNormalDecalDesignations.x, _LandscapeNormalDecalPaintDesignations.xyz);
-    BentNormal = LandscapeNormalDecalsOnBlend(WorldPos, n, bendMasks, paint);
+    float3 stone, bent;
+    if (basin >= 1.0)
+    {
+        LandscapeSurface(_LandscapeBasinVariant, WorldPos, n, stone, bent);
+    }
+    else
+    {
+        LandscapeSurface(own, WorldPos, n, stone, bent);
+        if (basin > 0.0)
+        {
+            float3 basinStone, basinBent;
+            LandscapeSurface(_LandscapeBasinVariant, WorldPos, n, basinStone, basinBent);
+            stone = lerp(stone, basinStone, basin);
+            bent  = normalize(lerp(bent, basinBent, basin));
+        }
+    }
+    BentNormal = bent;
 
     Colour = stone * LandscapeLight(BentNormal, WorldPos);
 
-    // The boat lights the hills only — a tree shares this material but keeps out of it.
-    if (UV2.x <= 0.5)
+    // The boat lights the hills and the natural runs — a tree or a blob shares this material but
+    // keeps out of it.
+    if (!tree && !blob)
         Colour = LevelSelectBoatLightOnto(Colour, BentNormal, WorldPos, 1.0);
 }
 
