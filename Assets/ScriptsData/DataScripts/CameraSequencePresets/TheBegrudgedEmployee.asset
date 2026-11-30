@@ -39,8 +39,12 @@ MonoBehaviour:
       fogDistance: 0
       viewTarget: {fileID: 0}
       viewTargetPath: bob/Mesh/ObserversCharacterMesh/Man
+      viewTargetPoint: 0
+      viewTargetPointAt: {x: 0, y: 0, z: 0}
       viewTargetHeight: 1.3169413
       focusViewTarget: 1
+      focusTrackBoat: 0
+      blurDistance: 0
       volumeProfile: {fileID: 11400000, guid: 4ac8dcc2f08a6f149ae71ab3a8753b47, type: 2}
       animated: 0
       animation: 0
@@ -83,8 +87,12 @@ MonoBehaviour:
       fogDistance: 0
       viewTarget: {fileID: 0}
       viewTargetPath: bob/Mesh/ObserversCharacterMesh/Cube.001
-      viewTargetHeight: 0.7365341
+      viewTargetPoint: 0
+      viewTargetPointAt: {x: 0, y: 0, z: 0}
+      viewTargetHeight: -0.026262283
       focusViewTarget: 1
+      focusTrackBoat: 0
+      blurDistance: 0
       volumeProfile: {fileID: 11400000, guid: b17b30033792f0f4990932916600d073, type: 2}
       animated: 0
       animation: 0
@@ -116,7 +124,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 105.99406, y: 14.726792, z: 69.41725}
+    position: {x: 31.952068, y: 14.726792, z: 59.462025}
     rotation: {x: 0.028493896, y: 0.9068185, z: -0.051693134, w: 0.41736817}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -135,7 +143,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 119.40345, y: 14.285329, z: 63.66225}
+    position: {x: 39.575665, y: 13.522532, z: 51.968346}
     rotation: {x: -0.019456018, y: 0.76621467, z: -0.02991022, w: -0.6415933}
     localScale: {x: 1, y: 1, z: 1}
     components:

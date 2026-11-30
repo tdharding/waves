@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: LevelSelectWorld2_Path
   m_EditorClassIdentifier: Assembly-CSharp::NPCTravelPath
   points:
-  - {x: 111.417694, y: 13, z: 61.693745}
+  - {x: 37.235725, y: 13, z: 50.293827}
   walk: 2
   ground:
   - ground: []

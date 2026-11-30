@@ -42,6 +42,15 @@ public class AngelPerchPoint : MonoBehaviour
     [TextArea(1, 4)]
     [SerializeField] string talkText = "";
 
+    [Tooltip("Talk branch: the Event (EventLibrary id) that decides which lines she says. Once it " +
+             "has been triggered she says the 'if triggered' lines; until then, the lines above. " +
+             "Empty = no branch.")]
+    [SerializeField] string talkBranchEvent = "";
+
+    [Tooltip("Talk branch: what she says here once the branch's Event has been triggered.")]
+    [TextArea(1, 4)]
+    [SerializeField] string talkTextIfTriggered = "";
+
     [Tooltip("She starts the scene stood here, rather than flying. She holds it however far off " +
              "the boat is, and only joins the flight once the boat has been inside the perch " +
              "radius once — so the opening is the same wherever the boat happens to start.")]
@@ -54,6 +63,17 @@ public class AngelPerchPoint : MonoBehaviour
     [Tooltip("How far her talk camera sits from her while she talks here, along its own view. " +
              "0 = the distance authored on the angel prefab's camera.")]
     [SerializeField] float talkCameraDistance;
+
+    [Tooltip("One step of a Perch Chain: perched here, she flies to any step of the chain the " +
+             "moment the boat enters its radius, and stays with the chain until the boat enters " +
+             "a perch outside the group.")]
+    [SerializeField] bool chain;
+
+    [Tooltip("Which chain this step belongs to. Steps sharing a group are one chain.")]
+    [SerializeField] string chainGroup = "";
+
+    [Tooltip("This perch's place in its chain. Kept for reference — she flies to any step.")]
+    [SerializeField] int chainStep = 1;
 
     // Every perch in the level. LevelSpawner builds the whole maze in one pass before the boat
     // moves, so this is complete by the time the angel asks. Domain-reload-safe, matching
@@ -85,6 +105,37 @@ public class AngelPerchPoint : MonoBehaviour
         talkText    = say ?? "";
         _talkLines  = SplitTalkLines(talkText);
     }
+
+    /// <summary>Called by the designer after Configure: this perch's place in a Perch Chain, if any.</summary>
+    public void ConfigureChain(bool inChain, string group, int step)
+    {
+        chain      = inChain;
+        chainGroup = group ?? "";
+        chainStep  = step;
+    }
+
+    /// <summary>Called by the designer after Configure: the talk branch, if any — which Event
+    /// decides, and what she says once it has been triggered.</summary>
+    public void ConfigureTalkBranch(string eventId, string sayIfTriggered)
+    {
+        talkBranchEvent      = eventId ?? "";
+        talkTextIfTriggered  = sayIfTriggered ?? "";
+        _talkLinesIfTriggered = SplitTalkLines(talkTextIfTriggered);
+    }
+
+    /// <summary>A step of a Perch Chain. A chain step with no group name belongs to no chain.</summary>
+    public bool InChain => chain && !string.IsNullOrWhiteSpace(chainGroup);
+
+    /// <summary>Which chain this step belongs to.</summary>
+    public string ChainGroup => chainGroup;
+
+    /// <summary>This perch's place in its chain.</summary>
+    public int ChainStep => chainStep;
+
+    /// <summary>Both steps of the same chain — the group, not the step, decides.</summary>
+    public bool SameChainAs(AngelPerchPoint other) =>
+        other != null && InChain && other.InChain &&
+        string.Equals(chainGroup.Trim(), other.chainGroup.Trim(), System.StringComparison.Ordinal);
 
     /// <summary>
     /// One authored string becomes the run of lines she says here, split on "/" so a whole
@@ -161,6 +212,15 @@ public class AngelPerchPoint : MonoBehaviour
     {
         get
         {
+            // The talk branch: once its Event has been triggered, the other set of lines.
+            if (!string.IsNullOrEmpty(talkBranchEvent) && EventProgress.IsTriggered(talkBranchEvent))
+            {
+                if (_talkLinesIfTriggered == null ||
+                    (_talkLinesIfTriggered.Length == 0 && !string.IsNullOrWhiteSpace(talkTextIfTriggered)))
+                    _talkLinesIfTriggered = SplitTalkLines(talkTextIfTriggered);
+                return _talkLinesIfTriggered;
+            }
+
             if (_talkLines == null || (_talkLines.Length == 0 && !string.IsNullOrWhiteSpace(talkText)))
                 _talkLines = SplitTalkLines(talkText);
             return _talkLines;
@@ -168,6 +228,7 @@ public class AngelPerchPoint : MonoBehaviour
     }
 
     string[] _talkLines;
+    string[] _talkLinesIfTriggered;
 
     /// <summary>Distance from a world position to this rock, measured flat — height is not the point.</summary>
     public float FlatDistanceTo(Vector3 worldPos)

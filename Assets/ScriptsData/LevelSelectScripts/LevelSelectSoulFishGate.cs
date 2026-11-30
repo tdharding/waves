@@ -2,12 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// The gate across a Soul Fish Area pool's doorways: a white grid filling each keyhole, there
-/// until the puzzle on a screen nearby is solved, and then fading away.
+/// A gate: a white grid filling an opening, there until a gate puzzle on a screen is solved, and
+/// then fading away. It fills a Soul Fish Area pool's doorways (under the pool's rim wall), or an
+/// archway's opening across a river (under the run, the archway ticked Gate).
 ///
-/// Built and placed by the Level Select Designer under the pool's rim wall. Every gate signs
-/// itself in here as it wakes, so a puzzle can open the one it names by its pool, or the one
-/// nearest it, without being wired to it — see <see cref="LevelSelectGatePuzzleInteract"/>.
+/// Every gate signs itself in here as it wakes, so a puzzle can open the one it names by its id,
+/// or the one nearest it, without being wired to it — see <see cref="LevelSelectGatePuzzleInteract"/>.
+/// While shut it can stop the boat (<see cref="blocksBoat"/>: a collider, off once open) and the
+/// souls (<see cref="blocksSouls"/>: a pool's fish stay in; across a river the soul juice and its
+/// fish wait at it — <see cref="TravellingSoulFishController"/>).
 /// Opening is saved (<see cref="SoulJourneyData.OpenGate"/>): a gate opened before is gone when the
 /// map loads.
 ///
@@ -20,8 +23,28 @@ public class LevelSelectSoulFishGate : MonoBehaviour
 {
     private static readonly List<LevelSelectSoulFishGate> Live = new();
 
-    [Tooltip("The pool node this gate closes. Written by the designer.")]
+    [Tooltip("This gate's id: the pool node it closes, or 'archway:<node>@<river>' for an archway's. " +
+             "Written by the designer.")]
     public string poolNodeId;
+
+    [Tooltip("Stops the boat until opened — a collider, taken away once open. Written by the designer.")]
+    public bool blocksBoat;
+
+    [Tooltip("Stops the souls until opened: a pool's fish stay in, and across a river the soul juice " +
+             "and its fish wait at it. Written by the designer.")]
+    public bool blocksSouls = true;
+
+    [Tooltip("Standing across a river in an archway, rather than in a pool's doorways. Written by the designer.")]
+    public bool acrossRiver;
+
+    [Tooltip("Across a river: the middle of the gate at the rim top, in this object's space. Written by the designer.")]
+    public Vector3 crossCentre;
+
+    [Tooltip("Across a river: the way down the river through the gate, in this object's space. Written by the designer.")]
+    public Vector3 crossAlong = Vector3.forward;
+
+    [Tooltip("Across a river: half the gate's width across, in this object's space. Written by the designer.")]
+    public float crossHalfWidth;
 
     [Tooltip("The pool's doorway preset, whose Gate settings this wears. None: the material's own " +
              "look. Written by the designer.")]
@@ -36,7 +59,30 @@ public class LevelSelectSoulFishGate : MonoBehaviour
 
     private Transform _focus;
 
-    /// <summary>The gate closing the pool on <paramref name="nodeId"/>, or none.</summary>
+    /// <summary>Every gate awake in the scene.</summary>
+    public static IReadOnlyList<LevelSelectSoulFishGate> All => Live;
+
+    /// <summary>Whether it still holds the souls back: it blocks them and has never been opened.</summary>
+    public bool HoldsSouls => blocksSouls && !_opening && !SoulJourneyData.IsGateOpen(poolNodeId);
+
+    /// <summary>Across a river: the middle of the gate at the rim top, in world space.</summary>
+    public Vector3 CrossCentreWorld => transform.TransformPoint(crossCentre);
+
+    /// <summary>Across a river: the way down the river through the gate, flat, in world space.</summary>
+    public Vector3 CrossAlongWorld
+    {
+        get
+        {
+            Vector3 along = transform.TransformDirection(crossAlong);
+            along.y = 0f;
+            return along.sqrMagnitude > 1e-10f ? along.normalized : Vector3.forward;
+        }
+    }
+
+    /// <summary>Across a river: half the gate's width across, in world units.</summary>
+    public float CrossHalfWidthWorld => crossHalfWidth * Mathf.Abs(transform.lossyScale.x);
+
+    /// <summary>The gate with this id (a pool's node, or an archway's gate id), or none.</summary>
     public static LevelSelectSoulFishGate Find(string nodeId)
     {
         foreach (var gate in Live)

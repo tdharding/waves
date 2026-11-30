@@ -97,6 +97,33 @@ public class FogFieldManager : MonoBehaviour
     /// <summary>Whether fog sheets fade in the Screen Circle when they block the view of the boat.</summary>
     public static bool ScreenCircleOcclusion => _instance != null && _instance.screenCircleOcclusion;
 
+    [Tooltip("The fog's Screen Circle radius with the camera zoomed all the way out, as a share of " +
+             "the screen's height. Seeded from the map.")]
+    [Range(0f, 1f)] [SerializeField] float screenCircleRadiusMin = 0.2f;
+
+    [Tooltip("The fog's Screen Circle radius with the camera zoomed all the way in. In between it " +
+             "follows the camera's distance. Seeded from the map.")]
+    [Range(0f, 1f)] [SerializeField] float screenCircleRadiusMax = 0.2f;
+
+    // Where the boat camera sits between its Min Distance (0) and Max Distance (1), reported by
+    // the camera every frame. 1 (Min Radius) until a camera says otherwise.
+    float _cameraZoomOut = 1f;
+
+    /// <summary>
+    /// The boat camera's distance from the boat and the limits its zoom works between. Closest
+    /// (or closer, like the low-angle zoom) gives the fog's Screen Circle its Max Radius, furthest
+    /// its Min Radius.
+    /// </summary>
+    public static void SetCameraDistance(float distance, float closest, float furthest)
+    {
+        if (_instance == null) return;
+        _instance._cameraZoomOut = furthest > closest ? Mathf.InverseLerp(closest, furthest, distance) : 1f;
+    }
+
+    /// <summary>The fog's Screen Circle radius right now, as a share of the screen's height.</summary>
+    public static float ScreenCircleRadius => _instance == null ? 0.2f
+        : Mathf.Lerp(_instance.screenCircleRadiusMax, _instance.screenCircleRadiusMin, _instance._cameraZoomOut);
+
     [Header("Boat Mask")]
     [Tooltip("How far from the boat fog is DRAWN, in world units. A fade on the material. It has " +
              "no effect on the simulation whatsoever — set it beyond the cull radius and you " +
@@ -366,6 +393,8 @@ public class FogFieldManager : MonoBehaviour
 
         _instance.fogOpacity  = from.fogOpacity;
         _instance.screenCircleOcclusion = from.screenCircleOcclusion;
+        _instance.screenCircleRadiusMin = from.screenCircleRadiusMin;
+        _instance.screenCircleRadiusMax = from.screenCircleRadiusMax;
         _instance.maskRadius  = from.maskRadius;
         _instance.maskFeather = from.maskFeather;
 
@@ -1916,6 +1945,15 @@ public class FogFieldManager : MonoBehaviour
         // self-heals on the next frame, same reasoning as the soul-fish masks.
         // The grain's wind drift. Masses move on the same wind, so the grain keeps pace with them.
         Shader.SetGlobalVector(GrainDriftId, new Vector4(_grainDrift.x, _grainDrift.y, 0f, 0f));
+
+        // The fog's own Shadow Gradient, for the Level Select Light's baked shadows on it — off
+        // the map on the water, the plain black shadow with none.
+        if (fogMap != null) fogMap.EnsureShadowGradient();
+        LevelSelectShadowGradients.Push(LevelSelectShadowGradients.Sheet.Fog,
+                                        fogMap != null ? fogMap.shadowGradient : null);
+        // And its Light Gradient, out in the light — black to white (the fog as it is) with none.
+        LevelSelectShadowGradients.Push(LevelSelectShadowGradients.Sheet.LightFog,
+                                        fogMap != null ? fogMap.lightGradient : null);
 
         // The mask, straight to the material. Every frame, like everything else here, so a
         // shader reimport that wipes the globals self-heals on the next frame.

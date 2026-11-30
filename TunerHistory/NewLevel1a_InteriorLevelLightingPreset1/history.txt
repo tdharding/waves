@@ -1,0 +1,27 @@
+=== 2026-11-25 22:03:39  ·  LevelDesigner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevel1a_InteriorLevelLightingPreset1.asset
+No changes listed.
+
+=== 2026-11-29 13:06:54  ·  LevelSelectLightingWindow  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevel1a_InteriorLevelLightingPreset1.asset
+Previous file kept as: 2026-11-29 13-06-54.asset
+2 changes (old → new):
+  • Reflection Gradient: edited
+  • Reflection Gradient Set: Off → On
+
+=== 2026-11-29 13:10:44  ·  LevelSelectLightingWindow  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevel1a_InteriorLevelLightingPreset1.asset
+Previous file kept as: 2026-11-29 13-10-44.asset
+5 changes (old → new):
+  • Reflection Strength: 0.5 → 0.669
+  • Reflection Fade Distance: 6 → 23.9
+  • Reflection Blur: 1 → 3.01
+  • Reflection Wave Wobble: 1 → 1.28
+  • Reflection Gradient: edited
+
+=== 2026-11-29 13:14:26  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevel1a_InteriorLevelLightingPreset1.asset
+Previous file kept as: 2026-11-29 13-14-26.asset
+1 change (old → new):
+  • Reflection Wave Wobble: 1.28 → 1.035
+

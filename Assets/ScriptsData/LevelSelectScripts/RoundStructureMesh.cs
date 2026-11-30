@@ -16,7 +16,8 @@ using UnityEngine;
 /// </summary>
 public static class RoundStructureMesh
 {
-    const int Sides = 48;
+    // Procedural Generation > Complexity (GeneratedMeshComplexity) — was fixed at 48.
+    static int Sides => GeneratedMeshComplexity.Current.RoundStructureSides;
 
     public static Mesh Build(float radius, float height, float drop,
                              float wallThickness, float wallHeight,
@@ -90,11 +91,13 @@ public static class RoundStructureMesh
 
         // The towers take the tower Designation's Scale, as they take its colours.
         var designations = new List<StoneDesignation>();
+        var towerParts   = new List<TowerScalePart>();
         StoneFaces.Designate(designations, tris, RiverRunShadingSettings.OutpostAs(shading));
         if (tower != null)
             foreach (var towerBase in TowerBases(radius, height, wallThickness, wallHeight,
                                                  towerOffset, columns, columnHeight))
-                tower.Append(verts, norms, uvs, tris, towerBase, kinds, shading, parts);
+                tower.Append(verts, norms, uvs, tris, towerBase, kinds, shading, parts,
+                             towerParts: towerParts, designations: designations);
         StoneFaces.Designate(designations, tris, RiverRunShadingSettings.TowerAs(shading));
 
         var mesh = new Mesh { name = "RoundStructure" };
@@ -105,7 +108,8 @@ public static class RoundStructureMesh
         mesh.RecalculateBounds();
 
         return RiverMeshBuilder.ShadeAsStone(mesh, rimTopY, yT, kinds, parts,
-                                             faceDesignations: designations);
+                                             faceDesignations: designations,
+                                             faceTowerParts: towerParts);
     }
 
     /// <summary>

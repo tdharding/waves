@@ -1,0 +1,116 @@
+// From Assets/Editor/ExternalEnvironmentDesigner.RimNodes.cs as it was on 2026-11-12, before Rim Node presets were linked.
+
+    // ─────────────────────────────────────────────
+    // PRESET
+    // ─────────────────────────────────────────────
+
+    private const string RimNodePresetFolder = "Assets/ScriptsData/DataScripts/RimNodePresets";
+
+    /// <summary>
+    /// The rim node's preset: picking one (or Load) puts its settings on this node, Save writes this
+    /// node's settings over it, Save as New makes a new one. The poster each screen shows and the gate
+    /// a gate puzzle opens are never saved or loaded — they stay with the node.
+    /// </summary>
+    private void DrawRimNodePresetRow(LevelSelectDesignerData.DesignerRimNode rim)
+    {
+        RimNodePreset picked;
+        using (var row = BeginPanelRow())
+        {
+            row.Fit(EditorGUIUtility.labelWidth + 50f);
+            picked = LevelSelectRiverPresetLibrary.DrawPicker(new GUIContent("Rim Node Preset",
+                "Every setting of this rim node, screens included, kept in " + RimNodePresetFolder +
+                ". Picking one puts its settings on this node. The poster and the gate it opens stay " +
+                "with the node, so one screen preset can show a different poster on each."),
+                rim.preset, RimNodePresetFolder, GUILayout.MinWidth(0f));
+            row.Fit(120);
+            picked = (RimNodePreset)EditorGUILayout.ObjectField(picked, typeof(RimNodePreset), false,
+                                                                GUILayout.Width(120f));
+        }
+
+        if (picked != rim.preset)
+        {
+            if (picked != null) LoadRimNodePreset(rim, picked);
+            else
+            {
+                Undo.RecordObject(_data, "Clear Rim Node Preset");
+                rim.preset = null;
+                MarkDirty();
+            }
+            GUI.FocusControl(null);
+            GUIUtility.ExitGUI();
+        }
+
+        using (var row = BeginPanelRow(PanelIndent(EditorGUIUtility.labelWidth, 180f)))
+        {
+            using (new EditorGUI.DisabledScope(rim.preset == null))
+            {
+                if (row.Button(new GUIContent("Load", "Puts the preset's settings back on this node, " +
+                                                            "keeping its posters and gates.")))
+                {
+                    LoadRimNodePreset(rim, rim.preset);
+                    GUI.FocusControl(null);
+                    GUIUtility.ExitGUI();
+                }
+                if (row.Button(new GUIContent("Save", "Writes this node's settings over the preset — " +
+                                                            "not its posters or gates.")))
+                {
+                    SaveRimNodePreset(rim);
+                    GUIUtility.ExitGUI();
+                }
+            }
+            if (row.Button(new GUIContent("Save as New", "Saves this node's settings as a new preset — " +
+                                                               "not its posters or gates.")))
+            {
+                SaveRimNodePresetAsNew(rim);
+                GUIUtility.ExitGUI();
+            }
+        }
+    }
+
+    private void LoadRimNodePreset(LevelSelectDesignerData.DesignerRimNode rim, RimNodePreset preset)
+    {
+        if (preset == null) return;
+        Undo.RecordObject(_data, "Load Rim Node Preset");
+        preset.ApplyTo(rim);
+        MarkDirty();
+        string rimNodeId = rim.nodeId;
+        RebuildAfterTowerEdit("RimNode:" + rimNodeId, () => RebuildRimNodesAt(rimNodeId));
+        Repaint();
+    }
+
+    private void SaveRimNodePreset(LevelSelectDesignerData.DesignerRimNode rim)
+    {
+        var preset = rim.preset;
+        if (preset == null) return;
+
+        if (!EditorUtility.DisplayDialog("Save Rim Node Preset",
+                $"Overwrite {preset.name} with this rim node's settings? Posters and gates are not saved.\n\n" +
+                TunerSaveChanges.Describe(preset, p => p.CopyFrom(rim)),
+                "Save", "Cancel")) return;
+
+        Undo.RecordObject(preset, "Save Rim Node Preset");
+        preset.CopyFrom(rim);
+        EditorUtility.SetDirty(preset);
+        AssetDatabase.SaveAssetIfDirty(preset);
+        Debug.Log($"[ExternalEnvironmentDesigner] Saved rim node preset {preset.name}");
+    }
+
+    private void SaveRimNodePresetAsNew(LevelSelectDesignerData.DesignerRimNode rim)
+    {
+        string folder = LevelSelectRiverPresetLibrary.EnsureFolder(RimNodePresetFolder);
+        string path   = EditorUtility.SaveFilePanelInProject("Save Rim Node Preset", "RimNodePreset",
+                                                             "asset", "Save this rim node's settings as a preset.",
+                                                             folder);
+        if (string.IsNullOrEmpty(path)) return;
+
+        var made = CreateInstance<RimNodePreset>();
+        made.CopyFrom(rim);
+        AssetDatabase.CreateAsset(made, path);
+        AssetDatabase.SaveAssets();
+
+        Undo.RecordObject(_data, "New Rim Node Preset");
+        rim.preset = made;
+        MarkDirty();
+        Debug.Log($"[ExternalEnvironmentDesigner] Saved rim node preset {made.name} to {path}");
+    }
+

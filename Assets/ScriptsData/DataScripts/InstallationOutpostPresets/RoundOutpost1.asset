@@ -26,8 +26,41 @@ MonoBehaviour:
     lowerRampHeight: 0
     lowerRampRadius: 0.08
     rampHeight: 0.3
-    base2Radius: 0.29
-    base2Height: 0.17
+    base2Radius: 0.3
+    base2Height: 0
+    orbSeatHeight: 0
+    orbSeatRadius: 0.05
+    orbShape: 0
+    doughnutThickness: 0.04
+    doughnutHoleScale: 1
+    doughnutHoleAngle: 0
+    topLollipop: 0
+    topLollipopPreset: {fileID: 0}
+    topLollipopScale: 0.3
+    capHeight: 0
+    capRadius: 0.05
+    capTopRadius: 0.03
+    destruction: 0
+    holes:
+    - around: 0
+      upDown: 20
+      size: 35
+      edgeComplexity: 5
+      edgeDepth: 0.35
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    holesInList: 1
+    holeAround: 0
+    holeUpDown: 20
+    holeSize: 35
+    holeEdgeComplexity: 5
+    holeEdgeDepth: 0.35
+    holeEdgeUnevenness: 0.6
+    holeEdgeRoundness: 0.5
+    holeEdgeThickness: 0.015
+    innerLollipop: 0
+    innerLollipopPreset: {fileID: 0}
+    innerLollipopSize: 0.6
   towerOffset: {x: 0, y: 0}
   towerKind: 0
   turret:
@@ -42,6 +75,32 @@ MonoBehaviour:
       rampHeight: 0
       base2Radius: 0.03
       base2Height: 0
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
     noseLength: 0.12
     noseOuterRadius: 0.03
     noseInnerRadius: 0.018
@@ -54,3 +113,6 @@ MonoBehaviour:
   columnRadius: 0.45
   towerPreset: {fileID: 11400000, guid: b798e2997d6cd1c48865a4a6c973c7dc, type: 2}
   turretPreset: {fileID: 0}
+  towerScale: 0.66
+  portholes: []
+  carvings: []

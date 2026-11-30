@@ -13,7 +13,13 @@ using UnityEngine.Splines;
 /// the route crosses a pool it comes in through one mouth, curves round the pool's channel ring
 /// (the ring midway between island and rim) and leaves by the other mouth; an open pool with no
 /// island is crossed on one smooth curve from mouth to mouth. A route that begins or ends in a pool
-/// starts or stops on that ring, in line with its mouth — or in the middle of an open pool.
+/// starts or stops on that ring, in line with its mouth — or in the middle of an open pool. A pool
+/// that is a stop off point on the route is come into straight on, in the river's own direction,
+/// until the line meets the ring; only then does it turn round it.
+///
+/// Across a lake there is no river to follow: the line runs free from the river in, through each
+/// mouth and lake point (rounded through each by its Curve), round each lollipop tower's ring, to
+/// the river out (see <see cref="LakeCrossing"/>).
 ///
 /// Where no generated run holds a stretch (never generated, or generated before runs recorded
 /// their nodes) that stretch falls back to the straight node-to-node line, and says so.
@@ -70,10 +76,13 @@ public static class SoulRouteCurve
     /// The line down the middle of the river along <paramref name="ids"/>, in travel order.
     /// <paramref name="nodeVertex"/> comes back with the index in the line where each id stands —
     /// for a pool crossed on the way, the middle of its curve round the pool.
+    /// <paramref name="stopPools"/>: pool node ids that are stop off points on this route — those
+    /// are come into straight on (see <see cref="StopPools"/>).
     /// </summary>
     public static List<Vector3> Build(
         LevelSelectDesignerData data, List<string> ids, List<RunLine> runs,
-        IList<RiverPoolMesh> pools, out List<int> nodeVertex, List<string> problems)
+        IList<RiverPoolMesh> pools, out List<int> nodeVertex, List<string> problems,
+        ICollection<string> stopPools = null)
     {
         var curve = new List<Vector3>();
         nodeVertex = new List<int>();
@@ -89,6 +98,26 @@ public static class SoulRouteCurve
 
         for (int k = 0; k < ids.Count - 1; k++)
         {
+            // Across a lake's open water: one free curve through its points, from where the river
+            // in left off to where the river out begins.
+            if (data.IsLakeRouteStep(ids[k], ids[k + 1]))
+            {
+                int m = k + 1;
+                while (m < ids.Count - 1 && data.IsLakeRouteStep(ids[m], ids[m + 1])) m++;
+
+                bool    riverOut = m < ids.Count - 1;
+                Vector3 end = default, endDir = default;
+                if (riverOut)
+                {
+                    var next = Stretch(data, ids[m], ids[m + 1], runs, problems);
+                    end    = next[0];
+                    endDir = next.Count >= 2 ? Flat(next[1] - next[0]) : Flat(next[0] - data.NodeWorldPosition(ids[m]));
+                }
+                LakeCrossing(data, ids, k, m, curve, nodeVertex, riverOut, end, endDir);
+                k = m - 1;
+                continue;
+            }
+
             var stretch = Stretch(data, ids[k], ids[k + 1], runs, problems);
 
             var pool = data.PoolAt(ids[k]);
@@ -108,7 +137,8 @@ public static class SoulRouteCurve
                 {
                     Vector3 p0 = curve[curve.Count - 1];
                     Vector3 d0 = curve.Count >= 2 ? Flat(p0 - curve[curve.Count - 2]) : Flat(centre - p0);
-                    nodeVertex[k] = PoolCrossing(curve, centre, ring, p0, d0, p1, d1);
+                    bool straightIn = stopPools != null && stopPools.Contains(ids[k]);
+                    nodeVertex[k] = PoolCrossing(curve, centre, ring, p0, d0, p1, d1, straightIn);
                 }
             }
             else
@@ -249,7 +279,7 @@ public static class SoulRouteCurve
         }
 
         problems?.Add($"no generated run holds the river from '{a}' to '{b}' — that stretch is drawn " +
-                      "straight node to node. Generate in the Level Select Designer.");
+                      "straight node to node. Generate in the Level Designer.");
         return new List<Vector3> { data.NodeWorldPosition(a), data.NodeWorldPosition(b) };
     }
 
@@ -276,6 +306,212 @@ public static class SoulRouteCurve
         foreach (var p in points)
         {
             if (curve.Count > 0 && FlatDistance(curve[curve.Count - 1], p) < Step * 0.25f) continue;
+            curve.Add(p);
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // LAKES
+    // ─────────────────────────────────────────────
+
+    // One point the free curve across a lake passes: a lake point (with its Curve), a mouth, or a
+    // tower the line goes round on a ring. idIndex: which id of the walk it is, -1 for none.
+    private struct LakeControl
+    {
+        public Vector3 p;
+        public float   curve;
+        public bool    tower;
+        public float   ring;
+        public int     idIndex;
+    }
+
+    /// <summary>
+    /// The free curve across a lake's water, for the walk's ids <paramref name="k"/> to
+    /// <paramref name="m"/>, added on to <paramref name="curve"/>: from its end (heading the way it
+    /// was going), through each mouth and lake point — rounded through each by its Curve — and round
+    /// each tower's ring, to <paramref name="end"/> arriving heading <paramref name="endDir"/> when
+    /// <paramref name="hasEnd"/> (where the river out begins), or to the last id itself. Fills
+    /// <paramref name="nodeVertex"/> for those ids — for a tower, the middle of its way round.
+    /// </summary>
+    public static void LakeCrossing(LevelSelectDesignerData data, List<string> ids, int k, int m,
+                                    List<Vector3> curve, List<int> nodeVertex,
+                                    bool hasEnd, Vector3 end, Vector3 endDir)
+    {
+        if (curve.Count == 0) curve.Add(data.NodeWorldPosition(ids[k]));
+
+        Vector3 start    = curve[curve.Count - 1];
+        Vector3 startDir = curve.Count >= 2 ? Flat(start - curve[curve.Count - 2]) : Vector3.zero;
+        float   y        = start.y;
+
+        var controls = new List<LakeControl> { new LakeControl { p = start, curve = 1f, idIndex = -1 } };
+        SetVertex(nodeVertex, k, curve.Count - 1);
+
+        for (int i = k; i <= m; i++)
+        {
+            Vector3 p = data.NodeWorldPosition(ids[i]);
+            p.y = y;
+
+            var tower = data.TowerOfRoutePoint(ids[i]);
+            if (tower != null)
+            {
+                var point = TowerPoint(data, ids[i]);
+                controls.Add(new LakeControl
+                {
+                    p = p, curve = 1f, tower = true, idIndex = i,
+                    ring = Mathf.Max(0.1f, point != null ? point.ringRadius : 1.5f),
+                });
+                continue;
+            }
+
+            // A mouth or lake point the line is already at, or one the river out begins on, adds no turn.
+            var last = controls[controls.Count - 1];
+            if (!last.tower && FlatDistance(last.p, p) < Step) continue;
+            if (i == m && hasEnd && FlatDistance(end, p) < Step) continue;
+
+            var lakePoint = data.LakeRoutePoint(ids[i]);
+            controls.Add(new LakeControl
+            {
+                p = p, curve = lakePoint != null ? Mathf.Clamp01(lakePoint.curve) : 1f, idIndex = i,
+            });
+        }
+
+        if (hasEnd)
+        {
+            end.y = y;
+            controls.Add(new LakeControl { p = end, curve = 1f, idIndex = -1 });
+        }
+
+        // Two towers one after the other: a point midway between their rings, so each crossing has
+        // somewhere to leave for.
+        for (int i = controls.Count - 1; i > 0; i--)
+        {
+            if (!controls[i].tower || !controls[i - 1].tower) continue;
+            var a = controls[i - 1];
+            var b = controls[i];
+            Vector3 along = Flat(b.p - a.p);
+            float   gap   = FlatDistance(a.p, b.p);
+            Vector3 mid   = a.p + along * (a.ring + Mathf.Max(0f, gap - a.ring - b.ring) * 0.5f);
+            mid.y = y;
+            controls.Insert(i, new LakeControl { p = mid, curve = 1f, idIndex = -1 });
+        }
+
+        if (controls.Count < 2) return;
+
+        // The way the line runs through each point: Catmull-Rom, eased by the point's Curve — 0 a
+        // sharp corner, 1 fully rounded. The start keeps the river's heading, the end the river out's.
+        var tangents = new Vector3[controls.Count];
+        for (int i = 0; i < controls.Count; i++)
+        {
+            if (i == 0)
+            {
+                float len = FlatDistance(controls[0].p, controls[1].p);
+                tangents[0] = startDir != Vector3.zero ? startDir * len : Flat(controls[1].p - controls[0].p) * len;
+            }
+            else if (i == controls.Count - 1)
+            {
+                float len = FlatDistance(controls[i - 1].p, controls[i].p);
+                tangents[i] = hasEnd && endDir != Vector3.zero ? Flat(endDir) * len : Flat(controls[i].p - controls[i - 1].p) * len;
+            }
+            else
+            {
+                Vector3 t = controls[i + 1].p - controls[i - 1].p;
+                t.y = 0f;
+                tangents[i] = t * 0.5f * controls[i].curve;
+            }
+        }
+
+        for (int i = 0; i < controls.Count - 1; i++)
+        {
+            var next = controls[i + 1];
+            Vector3 from = curve[curve.Count - 1];
+
+            if (!next.tower)
+            {
+                HermiteV(curve, from, tangents[i], next.p, tangents[i + 1]);
+                SetVertex(nodeVertex, next.idIndex, curve.Count - 1);
+                continue;
+            }
+
+            // Leaving the point before as its Curve says: a sharp one turns straight for the tower.
+            Vector3 fromDir = Flat(tangents[i]);
+            if (fromDir == Vector3.zero) fromDir = Flat(next.p - from);
+
+            if (i + 2 < controls.Count)
+            {
+                // Round the ring and out toward the point after it.
+                var     after = controls[i + 2];
+                Vector3 outDir = tangents[i + 2] != Vector3.zero ? Flat(tangents[i + 2]) : Flat(after.p - next.p);
+                int mid = PoolCrossing(curve, next.p, next.ring, from, fromDir, after.p, outDir);
+                SetVertex(nodeVertex, next.idIndex, mid);
+                SetVertex(nodeVertex, after.idIndex, curve.Count - 1);
+                i++;   // the crossing came on to the point after the tower
+            }
+            else
+            {
+                SetVertex(nodeVertex, next.idIndex, TowerEnd(curve, next.p, next.ring, from, fromDir));
+            }
+        }
+    }
+
+    /// <summary>The route point of a tower id, from whichever route holds it.</summary>
+    private static LevelSelectDesignerData.SoulRoutePoint TowerPoint(LevelSelectDesignerData data, string id)
+    {
+        if (data.soulRoutes == null) return null;
+        foreach (var route in data.soulRoutes)
+        {
+            if (route?.points == null) continue;
+            foreach (var point in route.points)
+                if (point != null && point.nodeId == id) return point;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A route ending at a tower: in onto its ring, then a quarter of the way round it, so the
+    /// line ends going round. Returns the index where it joins the ring.
+    /// </summary>
+    private static int TowerEnd(List<Vector3> curve, Vector3 c, float ring, Vector3 p0, Vector3 d0)
+    {
+        float y   = p0.y;
+        float a0  = Mathf.Atan2(p0.z - c.z, p0.x - c.x);
+        float dir = Vector3.Cross(Flat(p0 - c), d0).y <= 0f ? 1f : -1f;   // the way the line already turns
+        float lead = Mathf.Min(Mathf.Max(FlatDistance(p0, c) - ring, 0.01f) / ring, Mathf.PI / 3f);
+        float joinA = a0 + dir * lead;
+
+        Hermite(curve, p0, d0, Ring(c, ring, joinA, y), RingTangent(joinA, dir));
+        int join = curve.Count - 1;
+
+        float arc   = 0.5f * Mathf.PI * ring;
+        int   steps = Mathf.Max(1, Mathf.CeilToInt(arc / Step));
+        for (int i = 1; i <= steps; i++)
+            curve.Add(Ring(c, ring, joinA + dir * 0.5f * Mathf.PI * i / steps, y));
+
+        return join;
+    }
+
+    private static void SetVertex(List<int> nodeVertex, int idIndex, int vertex)
+    {
+        if (nodeVertex != null && idIndex >= 0 && idIndex < nodeVertex.Count) nodeVertex[idIndex] = Mathf.Max(0, vertex);
+    }
+
+    /// <summary>
+    /// A curve from <paramref name="p0"/> leaving with tangent <paramref name="m0"/> to
+    /// <paramref name="p1"/> arriving with <paramref name="m1"/>, the tangents as given (a zero one
+    /// leaves or arrives straight). The start is taken as already on the line. Height runs straight.
+    /// </summary>
+    private static void HermiteV(List<Vector3> curve, Vector3 p0, Vector3 m0, Vector3 p1, Vector3 m1)
+    {
+        float len = FlatDistance(p0, p1);
+        int   n   = Mathf.Max(4, Mathf.CeilToInt(len * 1.3f / Step));
+        m0.y = m1.y = 0f;
+
+        for (int i = 1; i <= n; i++)
+        {
+            float t  = (float)i / n;
+            float t2 = t * t, t3 = t2 * t;
+            Vector3 p = (2f * t3 - 3f * t2 + 1f) * p0 + (t3 - 2f * t2 + t) * m0 +
+                        (-2f * t3 + 3f * t2) * p1 + (t3 - t2) * m1;
+            p.y = Mathf.Lerp(p0.y, p1.y, t);
             curve.Add(p);
         }
     }
@@ -315,13 +551,32 @@ public static class SoulRouteCurve
     }
 
     /// <summary>
+    /// The pools that are stop off points on <paramref name="route"/>, by node id — the ones its
+    /// line comes into straight on.
+    /// </summary>
+    public static HashSet<string> StopPools(LevelSelectDesignerData data, LevelSelectDesignerData.SoulRoute route)
+    {
+        var set = new HashSet<string>();
+        if (data == null || route?.points == null) return set;
+        foreach (var point in route.points)
+            if (point != null && point.stop && !string.IsNullOrEmpty(point.nodeId) && data.PoolAt(point.nodeId) != null)
+                set.Add(point.nodeId);
+        return set;
+    }
+
+    /// <summary>
     /// In through one mouth and out through the other. Round the channel ring when the pool has an
     /// island, the shorter way round (anticlockwise when both ways are equal); one smooth curve
-    /// across when it is an open bowl. Returns the index of the middle of the crossing.
+    /// across when it is an open bowl. <paramref name="straightIn"/> (a stop off point): straight
+    /// on from the mouth in the river's direction until it meets the ring, then round it from
+    /// there. Returns the index of the middle of the crossing.
     /// </summary>
     private static int PoolCrossing(List<Vector3> curve, Vector3 c, float ring,
-                                    Vector3 p0, Vector3 d0, Vector3 p1, Vector3 d1)
+                                    Vector3 p0, Vector3 d0, Vector3 p1, Vector3 d1, bool straightIn = false)
     {
+        if (straightIn && ring > 0.001f && RayMeetsRing(p0, d0, c, ring, out Vector3 hit))
+            return StraightInCrossing(curve, c, ring, p0, hit, p1, d1);
+
         if (ring <= 0.001f)
         {
             int start = curve.Count;
@@ -363,6 +618,63 @@ public static class SoulRouteCurve
         return Mathf.Clamp(mid, 0, curve.Count - 1);
     }
 
+    // Straight from the mouth to where that line meets the ring, then round the ring the shorter
+    // way to the way out, and out by the same bend as any pool.
+    private static int StraightInCrossing(List<Vector3> curve, Vector3 c, float ring,
+                                          Vector3 p0, Vector3 hit, Vector3 p1, Vector3 d1)
+    {
+        float y = p0.y;
+        hit.y = y;
+
+        float joinA = Mathf.Atan2(hit.z - c.z, hit.x - c.x);
+        float a1    = Mathf.Atan2(p1.z - c.z, p1.x - c.x);
+        float delta = Mathf.DeltaAngle(joinA * Mathf.Rad2Deg, a1 * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+        float dir   = delta >= 0f ? 1f : -1f;
+
+        float gapOut  = Mathf.Max(FlatDistance(p1, c) - ring, 0.01f);
+        float leadOut = Mathf.Min(gapOut / ring, Mathf.Abs(delta) / 2f);
+        float leaveA  = joinA + delta - dir * leadOut;
+
+        int n = Mathf.Max(1, Mathf.CeilToInt(FlatDistance(p0, hit) / Step));
+        for (int i = 1; i <= n; i++)
+        {
+            Vector3 p = Vector3.Lerp(p0, hit, (float)i / n);
+            p.y = y;
+            curve.Add(p);
+        }
+
+        float arc   = Mathf.Abs(leaveA - joinA) * ring;
+        int   steps = Mathf.Max(1, Mathf.CeilToInt(arc / Step));
+        int   mid   = curve.Count - 1 + steps / 2;
+        for (int i = 1; i <= steps; i++)
+            curve.Add(Ring(c, ring, Mathf.Lerp(joinA, leaveA, (float)i / steps), y));
+
+        Hermite(curve, curve[curve.Count - 1], RingTangent(leaveA, dir), p1, d1);
+
+        return Mathf.Clamp(mid, 0, curve.Count - 1);
+    }
+
+    // Where a line from p heading d (seen from above) first meets the ring ahead of it.
+    private static bool RayMeetsRing(Vector3 p, Vector3 d, Vector3 c, float r, out Vector3 hit)
+    {
+        hit = p;
+        d   = Flat(d);
+        if (d == Vector3.zero) return false;
+
+        float ox   = p.x - c.x, oz = p.z - c.z;
+        float b    = ox * d.x + oz * d.z;
+        float disc = b * b - (ox * ox + oz * oz - r * r);
+        if (disc < 0f) return false;
+
+        float root = Mathf.Sqrt(disc);
+        float t    = -b - root;
+        if (t <= 0f) t = -b + root;
+        if (t <= 0f) return false;
+
+        hit = new Vector3(p.x + d.x * t, p.y, p.z + d.z * t);
+        return true;
+    }
+
     /// <summary>
     /// Setting off from, or stopping in, a pool: from its ring straight out along the mouth's
     /// line (or its middle, for an open bowl), and the same in reverse. <paramref name="mouth"/> is
@@ -387,6 +699,29 @@ public static class SoulRouteCurve
         {
             Hermite(curve, mouth, along, inside, -outward);
         }
+    }
+
+    /// <summary>
+    /// Sets the line off from <paramref name="from"/> instead of its own start: a curve out from
+    /// there to where it began, joining it heading the same way. Used for a soul juice tank's
+    /// route, which begins on the pool's ring — so it starts under the spout, where the pool fill
+    /// spreads from, with no gap between the two. Returns how many points went in front.
+    /// </summary>
+    public static int StartFrom(List<Vector3> curve, Vector3 from)
+    {
+        if (curve == null || curve.Count == 0) return 0;
+
+        Vector3 p1 = curve[0];
+        from.y = p1.y;
+        if (FlatDistance(from, p1) < Step) return 0;
+
+        Vector3 d1   = curve.Count >= 2 ? Flat(curve[1] - p1) : Flat(p1 - from);
+        var     lead = new List<Vector3> { from };
+        Hermite(lead, from, Flat(p1 - from), p1, d1);
+        lead.RemoveAt(lead.Count - 1);   // p1 itself is already the line's first point
+
+        curve.InsertRange(0, lead);
+        return lead.Count;
     }
 
     private static Vector3 Ring(Vector3 c, float r, float a, float y)

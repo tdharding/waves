@@ -63,3 +63,4 @@ MonoBehaviour:
     height: 0.6
   towerPreset: {fileID: 0}
   turretPreset: {fileID: 0}
+  towerScale: 0.46

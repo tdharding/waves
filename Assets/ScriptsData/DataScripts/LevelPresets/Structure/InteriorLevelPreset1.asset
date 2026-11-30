@@ -1,0 +1,493 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c68e11d47f54e3696bf8c3a4513eba7, type: 3}
+  m_Name: InteriorLevelPreset1
+  m_EditorClassIdentifier: Assembly-CSharp::LevelSelectRiverStructurePreset
+  runShading:
+    stoneTypes:
+    - colour: {r: 0.05660379, g: 0.05660379, b: 0.05660379, a: 1}
+      grainSize: 0.36
+      grainStrength: 0.241
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+        key1: {r: 0.786, g: 0.786, b: 0.786, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0, g: 0, b: 0, a: 1}
+      seamStrength: 0.77
+      seamExtentPercent: 12.7
+      seamsSet: 1
+      decalGroups:
+      - 5beb9ae386a04b1eb1138642f7195fe9
+      decalGroupIntensities: []
+      normalDecalGroups: []
+      decalAmount: 1
+      decalOpacity: 1
+      decalSpacing: 4.76
+      decalScaleMin: 0.68
+      decalScaleMax: 7.89
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    - colour: {r: 0.33962262, g: 0.33962262, b: 0.33962262, a: 1}
+      grainSize: 0.59
+      grainStrength: 0.241
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+        key1: {r: 0.786, g: 0.786, b: 0.786, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0, g: 0, b: 0, a: 1}
+      seamStrength: 0.77
+      seamExtentPercent: 12.7
+      seamsSet: 1
+      decalGroups:
+      - abac62305d6e4be68832940963a632d5
+      decalGroupIntensities: []
+      normalDecalGroups: []
+      decalAmount: 1
+      decalOpacity: 1
+      decalSpacing: 4.76
+      decalScaleMin: 0.68
+      decalScaleMax: 7.89
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    - colour: {r: 0.7735849, g: 0.7735849, b: 0.7735849, a: 1}
+      grainSize: 0.09
+      grainStrength: 0.103
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+        key1: {r: 0.786, g: 0.786, b: 0.786, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0, g: 0, b: 0, a: 1}
+      seamStrength: 0.77
+      seamExtentPercent: 12.7
+      seamsSet: 1
+      decalGroups:
+      - 528bf77ea9bc492a8a2b73b7e6326f00
+      decalGroupIntensities: []
+      normalDecalGroups: []
+      decalAmount: 1
+      decalOpacity: 1
+      decalSpacing: 4.76
+      decalScaleMin: 0.68
+      decalScaleMax: 7.89
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    - colour: {r: 0.786, g: 0.786, b: 0.786, a: 1}
+      grainSize: 0.02
+      grainStrength: 0.3
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+        key1: {r: 0.786, g: 0.786, b: 0.786, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0, g: 0, b: 0, a: 1}
+      seamStrength: 0.77
+      seamExtentPercent: 12.7
+      seamsSet: 1
+      decalGroups:
+      - aa7cd9ada8684d649ef5530d2153a83c
+      decalGroupIntensities:
+      - 1
+      normalDecalGroups: []
+      decalAmount: 1
+      decalOpacity: 1
+      decalSpacing: 4.76
+      decalScaleMin: 0.68
+      decalScaleMax: 7.89
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    waterlineColour: {r: 1, g: 1, b: 1, a: 1}
+    waterlineStrength: 1.1
+    waterlineExtent: 0.06
+    seamMask: {fileID: 0}
+    seamMaskScale: 1
+    seamMaskTiles: 1
+    seamMaskMapping: 0
+    seamMaskMode: 0
+    seamMaskSoftness: 0.2
+    seamsAboveLighting: 0
+    seamBlendMode: 0
+    decalSheet: {fileID: 2800000, guid: d4684965c7f28464c81e40a4fad0cd3d, type: 2}
+    decalSheetColumns: 2
+    decalSheetRows: 2
+    decalSheetHeld: 3
+    decalSheetCellPixels: 256
+    decalSheetDrawings: []
+    decalGroups:
+    - name: Stone A
+      sortOrder: 0
+      amount: 1
+      opacity: 1
+      spacing: 4.76
+      uniformSpacing: 0
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 0.68
+      scaleMax: 7.89
+      rotate: 0
+      rotateAmount: 0.5
+      aboveLighting: 0
+      blendMode: 0
+      drawings: []
+      id: 5beb9ae386a04b1eb1138642f7195fe9
+      seed: 0
+      allDrawings: 1
+    - name: Stone B
+      sortOrder: 0
+      amount: 1
+      opacity: 1
+      spacing: 4.76
+      uniformSpacing: 0
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 0.68
+      scaleMax: 7.89
+      rotate: 0
+      rotateAmount: 0.5
+      aboveLighting: 0
+      blendMode: 0
+      drawings: []
+      id: abac62305d6e4be68832940963a632d5
+      seed: 0
+      allDrawings: 1
+    - name: Stone C
+      sortOrder: 0
+      amount: 1
+      opacity: 1
+      spacing: 4.76
+      uniformSpacing: 0
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 0.68
+      scaleMax: 7.89
+      rotate: 0
+      rotateAmount: 0.5
+      aboveLighting: 0
+      blendMode: 0
+      drawings: []
+      id: 528bf77ea9bc492a8a2b73b7e6326f00
+      seed: 0
+      allDrawings: 1
+    - name: Stone D
+      sortOrder: 0
+      amount: 1
+      opacity: 1
+      spacing: 4.76
+      uniformSpacing: 0
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 0.68
+      scaleMax: 7.89
+      rotate: 0
+      rotateAmount: 0.5
+      aboveLighting: 0
+      blendMode: 0
+      drawings: []
+      id: aa7cd9ada8684d649ef5530d2153a83c
+      seed: 0
+      allDrawings: 1
+    decalGroupsSet: 1
+    normalDecalSheet: {fileID: 0}
+    normalDecalSheetColumns: 0
+    normalDecalSheetRows: 0
+    normalDecalSheetHeld: 0
+    normalDecalSheetCellPixels: 0
+    normalDecalSheetDrawings: []
+    normalDecalGroups: []
+    interiorLampLight: 1
+    runOuterFaces: 1
+    runOuterFacesScale: 1
+    runOuterFacesSeamExtent: 1
+    runRim: 2
+    runRimScale: 1
+    runRimSeamExtent: 1
+    runInnerChannel: 3
+    runInnerChannelScale: 1
+    runInnerChannelSeamExtent: 1
+    outpostOutsideWalls: 0
+    outpostWallTop: 3
+    outpostInsideWalls: 0
+    outpostFloor: 2
+    outpostColumnSides: 0
+    outpostColumnTop: 3
+    outpostOpeningSides: 0
+    outpostOpeningFloor: 2
+    outpostSlopeTop: 0
+    outpostSlopeSides: 0
+    outpostSlopeEnd: 0
+    outpostPortholes: 4
+    structureSides: 0
+    structureWallTop: 0
+    structureInsideWalls: 0
+    structureTop: 0
+    structureColumnSides: 0
+    structureColumnTop: 0
+    walkwayTop: 0
+    walkwayOuterWall: 0
+    walkwayStep: 0
+    walkwayEnds: 0
+    bridgeTop: 0
+    bridgeUnderside: 0
+    bridgeRampEnds: 0
+    bridgeSides: 0
+    riverArchTop: 0
+    riverArchOutside: 0
+    riverArchOpening: 0
+    riverArchFaces: 0
+    rimWallTop: 0
+    rimWallRiverFace: 0
+    rimWallOuterFace: 0
+    rimWallEnds: 0
+    poolDoorway: 0
+    riverPortholes: 0
+    rimNodeTop: 0
+    rimNodeSides: 0
+    rimNodeScreenEdges: 0
+    rimNodePlinthTop: 0
+    rimNodePlinthSides: 0
+    towerOrb: 3
+    towerOrbScaleOverride: 0
+    towerOrbScale: 1
+    towerStem: 3
+    towerStemScaleOverride: 0
+    towerStemScale: 1
+    towerBaseSides: 2
+    towerBaseTop: 3
+    towerLowerRamp: 2
+    towerUpperRamp: 2
+    towerLowerRampTop: 3
+    towerUpperRampTop: 3
+    towerSecondBaseSides: 2
+    towerSecondBaseTop: 3
+    towerOrbInside: 4
+    towerOrbHoleEdge: 4
+    towerInnerLollipopOrb: 4
+    towerInnerLollipopStem: 4
+    towerInnerLollipopBase: 4
+    towerOrbSeat: 4
+    towerDoughnut: 4
+    towerCap: 4
+    towerTopLollipopOrb: 4
+    towerTopLollipopStem: 4
+    towerTopLollipopBase: 4
+    turretBaseSides: 2
+    turretBaseTop: 3
+    turretLowerRamp: 2
+    turretUpperRamp: 2
+    turretStem: 3
+    turretHead: 3
+    turretNose: 3
+    poolTowerBaseSides: 2
+    poolTowerBaseTop: 3
+    poolTowerLowerRamp: 0
+    poolTowerRamp: 2
+    poolTowerColumn: 3
+    poolTowerOrb: 0
+    poolTowerTopHub: 0
+    poolTowerSideHub: 0
+    poolTowerTap: 0
+    poolTowerIntake: 0
+    poolTowerBowlOutside: 0
+    poolTowerBowlRim: 0
+    poolTowerBowlInside: 0
+    fishBowlBaseSides: 0
+    fishBowlBaseTop: 0
+    fishBowlRamp: 0
+    fishBowlColumn: 0
+    fishBowlOutside: 0
+    fishBowlRim: 0
+    fishBowlInside: 0
+    wallSides: 4
+    wallTop: 4
+    wallEnds: 4
+    wallOpenings: 4
+    wallColumnSides: 4
+    wallColumnTop: 4
+    wallLipTop: 4
+    wallLipSides: 4
+    wallLipUnderside: 4
+    wallPortholes: 4
+    wallDamageEdge: 4
+    wallDamageGrid: 4
+    wallColumnLipTop: 4
+    wallColumnLipSides: 4
+    wallColumnLipUnderside: 4
+    wallColumnSleeve: 4
+    pipeOutside: 0
+    pipeInside: 0
+    pipeRings: 0
+    pipeStems: 0
+    pipeHubSleeve: 0
+    pipeHubRing: 0
+    arenaInnerFace: 0
+    arenaOuterFace: 0
+    arenaTop: 0
+    archwayInside: 0
+    archwayOutside: 0
+    archwayFaces: 0
+    archwayFeet: 0
+    doorSheet: 0
+    doorFrame: 0
+    doorPanel: 0
+    doorFlapRim: 0
+    doorDisc: 0
+    doorEdges: 0
+    gatePuzzleBackdrop: 4
+    gatePuzzleGrooves: 4
+    gatePuzzleCups: 4
+    gatePuzzleRod: 4
+    gatePuzzleSphere: 4
+    sphereOrb: 4
+    sphereOrbInside: 4
+    sphereOrbHoleEdge: 4
+    sphereInnerLollipopOrb: 4
+    sphereInnerLollipopStem: 4
+    sphereInnerLollipopBase: 4
+    designationScales: []
+    outerColour: {r: 0.05660379, g: 0.05660379, b: 0.05660379, a: 1}
+    outerGrainSize: 0.36
+    outerGrainStrength: 0.241
+    rimColour: {r: 0.33962262, g: 0.33962262, b: 0.33962262, a: 1}
+    rimGrainSize: 0.59
+    rimGrainStrength: 0.241
+    innerColour: {r: 0.7735849, g: 0.7735849, b: 0.7735849, a: 1}
+    innerGrainSize: 0.09
+    innerGrainStrength: 0.103
+    seamColour: {r: 0, g: 0, b: 0, a: 1}
+    seamStrength: 0.77
+    seamExtentPercent: 12.7
+    decalAmount: 1
+    decalOpacity: 1
+    decalSpacing: 4.76
+    decalScaleMin: 0.68
+    decalScaleMax: 7.89
+    partsSeeded: 1
+    towerTiersSeeded: 1
+    fishBowlSeeded: 1

@@ -11,6 +11,19 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "Waves/Installation Outpost Preset")]
 public class InstallationOutpostPreset : ScriptableObject
 {
+    /// <summary>What the preset is set up in the Preset Editor for. Only how the page reads — its
+    /// names and which fields it shows; nothing built changes with it.</summary>
+    public enum OutpostUsedOn
+    {
+        [InspectorName("River Runs")]             RiverRuns,
+        [InspectorName("Freestanding Structures")] FreestandingStructures,
+    }
+
+    [Tooltip("What this preset is used on. River Runs names its faces and columns after the river; " +
+             "Freestanding Structures names them Front / Back / Left / Right and hides the size, which " +
+             "is the structure's own. Only the Preset Editor's page changes — the settings are the same.")]
+    public OutpostUsedOn usedOn = OutpostUsedOn.RiverRuns;
+
     [Min(0.01f)] public float width         = 1.2f;
     [Min(0.01f)] public float depth         = 0.8f;
     [Min(0f)]    public float height        = 0.6f;
@@ -38,6 +51,16 @@ public class InstallationOutpostPreset : ScriptableObject
              "changes this one's turret with it.")]
     public TurretTowerPreset turretPreset;
 
+    [Tooltip("Placement Scale: scales the whole tower (lollipop or turret) on every outpost using " +
+             "this preset.")]
+    [Min(0.001f)] public float towerScale = 1f;
+
+    [Tooltip("Round holes bored into the solid block, from its river face or its back face.")]
+    public List<LevelSelectDesignerData.DesignerOutpostPorthole> portholes = new();
+
+    [Tooltip("Carvings from the Wall Carving Library on the block's outside faces.")]
+    public List<LevelSelectDesignerData.DesignerOutpostCarving> carvings = new();
+
     /// <summary>Takes every setting from the outpost, as copies — nothing is shared with it.</summary>
     public void CopyFrom(LevelSelectDesignerData.DesignerOutpost outpost)
     {
@@ -58,6 +81,9 @@ public class InstallationOutpostPreset : ScriptableObject
         columnRadius  = outpost.columnRadius;
         towerPreset   = outpost.towerPreset;
         turretPreset  = outpost.turretPreset;
+        towerScale    = outpost.towerScale;
+        portholes     = LevelSelectDesignerData.DesignerOutpost.ClonePortholes(outpost.portholes);
+        carvings      = LevelSelectDesignerData.DesignerOutpost.CloneCarvings(outpost.carvings);
     }
 
     /// <summary>Puts every setting on the outpost, as copies — nothing is shared with it.</summary>
@@ -80,5 +106,8 @@ public class InstallationOutpostPreset : ScriptableObject
         outpost.columnRadius  = columnRadius;
         outpost.towerPreset   = towerPreset;
         outpost.turretPreset  = turretPreset;
+        outpost.towerScale    = towerScale;
+        outpost.portholes     = LevelSelectDesignerData.DesignerOutpost.ClonePortholes(portholes);
+        outpost.carvings      = LevelSelectDesignerData.DesignerOutpost.CloneCarvings(carvings);
     }
 }

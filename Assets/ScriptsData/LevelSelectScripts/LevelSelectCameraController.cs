@@ -28,6 +28,11 @@ public class LevelSelectCameraController : MonoBehaviour
     [Tooltip("How long the camera takes to swing back in behind the boat. 0 pins it rigidly to " +
              "the stern; a little lets it lag through a turn and catch up after it.")]
     public float followCatchUpTime = 0.35f;
+    [Tooltip("How long the camera takes to swing back into the follow pose behind the boat after " +
+             "the mouse has moved it: setting off again from Q, or the under-way nudge letting go. " +
+             "Its own time rather than the Catch Up Time, which takes the follow back once the " +
+             "camera is in. 0 puts it straight back.")]
+    [Min(0f)] public float resetToFollowDefaultDuration = 0.35f;
     [Tooltip("The lens the camera rests at — its vertical field of view, in degrees. Pushed to " +
              "the Cinemachine camera when the boat is wired. 0 leaves the lens as authored.")]
     public float defaultVerticalFOV = 16.2f;
@@ -56,11 +61,27 @@ public class LevelSelectCameraController : MonoBehaviour
              "Left empty, it is found in the scene.")]
     public LevelSelectBoatControl boatControl;
     public float orbitSpeed = 250f;
+    [Tooltip("How far the camera turns for a move of the mouse, multiplying the Orbit Speed. " +
+             "1 = the Orbit Speed as it is. Turning about the boat under Q and the under-way " +
+             "nudge both answer it.")]
+    [Range(0.05f, 4f)] public float orbitingMouseSensitivity = 1f;
     public float pitchMin   = -60f;
     public float pitchMax   = 45f;
     [Tooltip("Hides the pointer and holds it in the middle of the screen while turning, so the " +
              "mouse can be moved on and on one way without meeting the edge of the screen.")]
     public bool lockCursorWhileOrbiting = true;
+
+    [Header("Mouse Look (Under Way)")]
+    [Tooltip("How much of Q's turning the mouse is given while the boat is under way, as a share " +
+             "of it. Q turns all the way round the boat, so 0.5 lets the shot swing up to a quarter " +
+             "turn either side of the stern; up and down it is that share of the way from the follow " +
+             "pitch to Pitch Min and Pitch Max. The mouse moves it at the Orbit Speed and the follow " +
+             "eases the camera there on its Catch Up Time, so it is a nudge rather than a grab. A " +
+             "second after the mouse goes still the nudge lets go and the camera eases back in " +
+             "behind the boat on Reset To Follow Default Duration; Q, a display point or a menu " +
+             "let it go at once. " +
+             "0 keeps the camera dead behind the boat as before.")]
+    [Range(0f, 1f)] public float underWayLookShare = 0.5f;
 
     [Header("Low Angle Zoom")]
     [Tooltip("Pulls the camera in as the pitch drops, so it looks up from the boat rather than " +
@@ -121,11 +142,26 @@ public class LevelSelectCameraController : MonoBehaviour
     [Tooltip("The most the up-or-down glance is ever allowed to be worth, in degrees.")]
     [Min(0f)] public float maxInteractLeanPitch = 12f;
 
+    [Header("Angel View")]
+    [Tooltip("Press to put the camera above the angel, looking down the line from her to the boat; " +
+             "press again to come back to the follow shot.")]
+    public KeyCode angelViewKey = KeyCode.Alpha1;
+    [Tooltip("Where the Angel View sits — tuned live in Tools > Characters > Angel Camera Tuner. " +
+             "Empty uses the preset's defaults.")]
+    public AngelCameraPreset angelCameraPreset;
+
     [Header("Editor Preview")]
     [SerializeField] private Transform previewTarget;
     [SerializeField] private Vector3   previewOrigin;   // world position the boat starts at — set by spawner
 
     public bool IsControlEnabled { get; set; } = true;
+
+    private bool           _angelView;        // the Angel View Key has the camera on the angel
+    private AngelCompanion _angel;
+    private Vector3        _angelLine = Vector3.forward;   // angel to boat, flat; kept while she is overhead
+    private Vector3        _angelLineFull = Vector3.forward; // angel to boat with the height in; Distance Behind runs along it
+    private Vector3        _angelCamPos, _angelCamVelocity; // where the smoothed Angel View camera is
+    private bool           _angelSmoothed;                  // false: the next Angel View frame snaps
 
     private float             _currentDistance;
     private float             _yaw;
@@ -137,6 +173,21 @@ public class LevelSelectCameraController : MonoBehaviour
     private float _yawVelocity;
     private float _pitchVelocity;
     private float _distanceVelocity;
+
+    private float _lookYaw;            // the mouse's nudge under way, in degrees round from the stern
+    private float _lookPitch;          // the same up or down off the follow pitch (positive looks down)
+    private float _mouseStillFor;      // how long the mouse has been still under way, in seconds
+
+    /// <summary>How long the mouse is left still under way before its nudge lets go.</summary>
+    private const float MouseStillReturnDelay = 1f;
+
+    // The camera is swinging back in from where the mouse put it, on Reset To Follow Default
+    // Duration; once it is in, the follow goes back to its Catch Up Time.
+    private bool _resettingToFollow;
+
+    /// <summary>How near the follow pose counts as back in, ending the reset.</summary>
+    private const float ResetArrivedAngle    = 0.5f;
+    private const float ResetArrivedDistance = 0.05f;
 
     private float _lowAngleZoomIn;     // how far the low-angle zoom is in, 0 to 1 at the floor, eased
 
@@ -295,6 +346,7 @@ public class LevelSelectCameraController : MonoBehaviour
     /// glance — with the eases let go so the follow carries on from rest.</summary>
     private void SnapToFollowPose()
     {
+        _lookYaw = _lookPitch = 0f;
         _yaw             = _boatTarget.eulerAngles.y;
         _pitch           = Mathf.Clamp(FollowPitch, pitchMin, pitchMax);
         _currentDistance = FollowDistance;
@@ -304,6 +356,7 @@ public class LevelSelectCameraController : MonoBehaviour
         _leanYaw = _leanPitch = _leanWeight = 0f;
         _yawVelocity = _pitchVelocity = _distanceVelocity = 0f;
         _leanYawVelocity = _leanPitchVelocity = _leanWeightVelocity = 0f;
+        _resettingToFollow = false;
     }
 
     private void ApplyCameraState()
@@ -447,21 +500,38 @@ public class LevelSelectCameraController : MonoBehaviour
     /// </summary>
     private void EaseTowardsFollowPose()
     {
-        float targetYaw      = _boatTarget.eulerAngles.y;
-        float targetPitch    = Mathf.Clamp(FollowPitch, pitchMin, pitchMax);
+        float restPitch      = Mathf.Clamp(FollowPitch, pitchMin, pitchMax);
+        float targetYaw      = _boatTarget.eulerAngles.y + _lookYaw;
+        float targetPitch    = Mathf.Clamp(restPitch + _lookPitch, pitchMin, pitchMax);
         float targetDistance = FollowDistance;
 
-        if (followCatchUpTime <= 0f)
+        // Nudged down by the mouse, the camera is still held off the water by the Height Floor,
+        // as it is under Q - though the floor never lifts it above the resting shot.
+        if (_lookPitch < 0f && limitCameraHeight)
+            targetPitch = Mathf.Max(targetPitch, Mathf.Min(FloorPitch(targetDistance), restPitch));
+
+        // Swinging back in from where the mouse put it goes on the reset's own time; once the
+        // camera is in, the follow carries on at its catch-up time.
+        float easeTime = _resettingToFollow ? resetToFollowDefaultDuration : followCatchUpTime;
+
+        if (easeTime <= 0f)
         {
             _yaw             = targetYaw;
             _pitch           = targetPitch;
             _currentDistance = targetDistance;
+            _resettingToFollow = false;
             return;
         }
 
-        _yaw             = Mathf.SmoothDampAngle(_yaw, targetYaw, ref _yawVelocity, followCatchUpTime);
-        _pitch           = Mathf.SmoothDampAngle(_pitch, targetPitch, ref _pitchVelocity, followCatchUpTime);
-        _currentDistance = Mathf.SmoothDamp(_currentDistance, targetDistance, ref _distanceVelocity, followCatchUpTime);
+        _yaw             = Mathf.SmoothDampAngle(_yaw, targetYaw, ref _yawVelocity, easeTime);
+        _pitch           = Mathf.SmoothDampAngle(_pitch, targetPitch, ref _pitchVelocity, easeTime);
+        _currentDistance = Mathf.SmoothDamp(_currentDistance, targetDistance, ref _distanceVelocity, easeTime);
+
+        if (_resettingToFollow &&
+            Mathf.Abs(Mathf.DeltaAngle(_yaw, targetYaw))     < ResetArrivedAngle &&
+            Mathf.Abs(Mathf.DeltaAngle(_pitch, targetPitch)) < ResetArrivedAngle &&
+            Mathf.Abs(_currentDistance - targetDistance)     < ResetArrivedDistance)
+            _resettingToFollow = false;
     }
 
     /// <summary>
@@ -502,6 +572,7 @@ public class LevelSelectCameraController : MonoBehaviour
             // Another camera has the view (a camera sequence, the shop): wait in the resting shot
             // behind the boat, so whatever hands back blends into a settled shot.
             SnapToFollowPose();
+            FogFieldManager.SetCameraDistance(_currentDistance, minDistance, maxDistance);
             ApplyCameraState();
             ReleaseInfluenceFog();
             SnapCut();
@@ -560,8 +631,67 @@ public class LevelSelectCameraController : MonoBehaviour
         // The follow offset may have moved with the low-angle zoom this frame.
         _orbitPivot.position = FollowPoint(_boatTarget.position);
 
+        // The fog's Screen Circle grows as the camera comes in: Max Radius at Min Distance.
+        FogFieldManager.SetCameraDistance(_currentDistance, minDistance, maxDistance);
+
         ApplyCameraState();
         ApplyCameraInfluence();
+        ApplyAngelView();
+    }
+
+    /// <summary>
+    /// The Angel View: the camera stood above the angel (Vertical Offset) and to one side of the line
+    /// from her to the boat (Horizontal Offset), looking at the boat. Laid over whatever shot the
+    /// follow and the influences left, so pressing the key again cuts straight back to it. A screen's
+    /// picture keeps the view.
+    /// </summary>
+    private void ApplyAngelView()
+    {
+        if (!_angelView || LevelSelectScreenCamera.Live != null)
+        {
+            _angelSmoothed = false;
+            return;
+        }
+
+        if (_angel == null) _angel = Object.FindFirstObjectByType<AngelCompanion>();
+        if (_angel == null) return;
+
+        var     settings = AngelCameraPreset.Resolve(angelCameraPreset);
+        Vector3 angelPos = _angel.transform.position;
+        Vector3 boatPos  = _boatTarget.position;
+
+        Vector3 flat = boatPos - angelPos;
+        flat.y = 0f;
+        if (flat.sqrMagnitude > 0.0001f) _angelLine = flat.normalized;
+        Vector3 right = Vector3.Cross(Vector3.up, _angelLine);
+
+        // Distance Behind runs straight back along the line from the boat through the angel, height
+        // and all, so with no offsets the camera, the angel and the boat sit on one line.
+        Vector3 full = boatPos - angelPos;
+        if (full.sqrMagnitude > 0.0001f) _angelLineFull = full.normalized;
+
+        Vector3 pos = angelPos - _angelLineFull * settings.distanceBehind
+                    + Vector3.up * settings.verticalOffset + right * settings.horizontalOffset;
+
+        // Smoothing: the camera eases after where it should be, still looking at the boat. Switching the
+        // view on lands it straight there (it is a cut).
+        if (settings.smoothing > 0f && _angelSmoothed)
+            pos = Vector3.SmoothDamp(_angelCamPos, pos, ref _angelCamVelocity, settings.smoothing);
+        else
+            _angelCamVelocity = Vector3.zero;
+        _angelCamPos   = pos;
+        _angelSmoothed = true;
+
+        Vector3 look = boatPos - pos;
+        Quaternion rot = look.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(look, Vector3.up)
+                                                     : Quaternion.LookRotation(_angelLine, Vector3.up);
+        cam.transform.SetPositionAndRotation(pos, rot);
+
+        // Like a Cut camera: the fog repellers this view sees are forced on.
+        var   outCam = Camera.main;
+        float aspect = outCam != null ? outCam.aspect : cam.Lens.Aspect;
+        FogFieldManager.SetFixedView(pos, rot, cam.Lens.FieldOfView, aspect,
+                                     cam.Lens.NearClipPlane, cam.Lens.FarClipPlane);
     }
 
     /// <summary>
@@ -651,7 +781,7 @@ public class LevelSelectCameraController : MonoBehaviour
 
         // The influence's own fog distance, coming in with the pull, or with the move to a Cut camera
         // (all at once for a straight cut).
-        float pushed  = WhiteFadeSettings.PushedRadius;
+        float pushed  = DistantFadeSettings.PushedRadius;
         float shotFog = pulling != null && pulling.overrideFogDistance
             ? Mathf.Lerp(pushed, pulling.fogDistance, weight) : pushed;
         if ((pulling  != null && pulling.overrideFogDistance)  ||
@@ -659,7 +789,7 @@ public class LevelSelectCameraController : MonoBehaviour
             (_cutTo   != null && _cutTo.overrideFogDistance))
         {
             _fogWritten = Mathf.Lerp(CutFog(_cutFrom, shotFog, pushed), CutFog(_cutTo, shotFog, pushed), cutShare);
-            WhiteFadeSettings.RadiusOverride = _fogWritten;
+            DistantFadeSettings.RadiusOverride = _fogWritten;
             _fogHeld = true;
         }
         else ReleaseInfluenceFog();
@@ -670,8 +800,12 @@ public class LevelSelectCameraController : MonoBehaviour
         if (_volume == null) return;
         Transform focusOn    = null;
         float     focusShare = 1f;
+        // The Angel View stands in for whatever shot is under it, so it keeps the boat it looks at in
+        // focus as she carries the camera nearer and further.
+        bool angelView = screen == null && _angelView && _angel != null;
         if (screen != null) focusOn = screen.FocusTarget;
-        else if (_cutTo   != null && _cutTo.FocusOn(_boatTarget)   != null) { focusOn = _cutTo.FocusOn(_boatTarget);   focusShare = cutShare; }
+        else if (angelView) focusOn = _boatTarget;
+        else if (_cutTo  != null && _cutTo.FocusOn(_boatTarget)   != null) { focusOn = _cutTo.FocusOn(_boatTarget);   focusShare = cutShare; }
         else if (_cutFrom != null && _cutFrom.FocusOn(_boatTarget) != null) { focusOn = _cutFrom.FocusOn(_boatTarget); focusShare = 1f - cutShare; }
         else if (pulling  != null) { focusOn = pulling.FocusOn(_boatTarget); focusShare = weight; }
 
@@ -700,27 +834,108 @@ public class LevelSelectCameraController : MonoBehaviour
             _volume.FocusOffset   = _restFocusOffset;
             _focusHeld = false;
         }
+
+        // Blur Distance: the lens worked out so the background is fully blurred from there back, coming in with
+        // the pull and with the move to or from a Cut camera, as the focus does. A screen keeps the own lens.
+        if (screen != null || angelView || !(Blurs(pulling) || Blurs(_cutFrom) || Blurs(_cutTo)))
+        {
+            ReleaseBlur();
+            return;
+        }
+        if (!HoldBlur()) return;
+        float focus    = FocusDistance(_volume.FocusTracking, _volume.FocusTarget, _volume.FocusOffset);
+        float own      = BlurDistanceLens.Strength(_ownAperture, _ownFocal, focus);
+        float shotBlur = pulling != null ? Mathf.Lerp(own, BlurOf(pulling, own, focus), weight) : own;
+        float blur     = Mathf.Lerp(CutBlur(_cutFrom, shotBlur, own, focus), CutBlur(_cutTo, shotBlur, own, focus), cutShare);
+        BlurDistanceLens.Apply(_blurDof, blur, focus, _ownFocal);
     }
+
+    private static bool Blurs(LevelSelectCameraInfluence influence) => influence != null && influence.blurDistance > 0f;
+
+    // The blur an influence asks for at this focus: its Blur Distance's, else the own lens's.
+    private static float BlurOf(LevelSelectCameraInfluence influence, float own, float focus)
+    {
+        float wanted = influence != null ? BlurDistanceLens.Wanted(influence.blurDistance, focus) : 0f;
+        return wanted > 0f ? wanted : own;
+    }
+
+    // As CutFog: the follow shot's blur for no Cut camera, else that camera's.
+    private static float CutBlur(LevelSelectCameraInfluence cut, float shotBlur, float own, float focus)
+        => cut == null ? shotBlur : BlurOf(cut, own, focus);
+
+    // The follow camera wears a copy of its own profile while a Blur Distance holds its lens, so the asset is
+    // never written; Cinemachine takes the copy's Aperture and Focal Length every frame.
+    private bool HoldBlur()
+    {
+        if (_blurCopy != null) return _blurDof != null;
+
+        var source = _volume.Profile;
+        if (source == null || !source.TryGet(out UnityEngine.Rendering.Universal.DepthOfField own))
+        {
+            if (!_blurWarned)
+                Debug.LogWarning($"[BlurDistance] The follow camera's profile '{(source != null ? source.name : "none")}' " +
+                                 "has no Depth of Field — Blur Distance has nothing to blur with.");
+            _blurWarned = true;
+            return false;
+        }
+
+        _blurProfileWas = source;
+        _ownAperture    = own.aperture.value;
+        _ownFocal       = own.focalLength.value;
+        _blurCopy       = BlurDistanceLens.CopyProfile(source, " (blur distance)");
+        _blurCopy.TryGet(out _blurDof);
+        _volume.Profile = _blurCopy;
+        _volume.InvalidateCachedProfile();
+        Debug.Log($"[BlurDistance] Follow camera holds '{source.name}' in a copy (own lens f/{_ownAperture:0.##}, {_ownFocal:0.#} mm).");
+        return _blurDof != null;
+    }
+
+    private void ReleaseBlur()
+    {
+        if (_blurCopy == null) return;
+        if (_volume != null && _volume.Profile == _blurCopy)
+        {
+            _volume.Profile = _blurProfileWas;
+            _volume.InvalidateCachedProfile();
+        }
+        Debug.Log($"[BlurDistance] Follow camera back on '{(_blurProfileWas != null ? _blurProfileWas.name : "none")}' " +
+                  $"(last lens f/{(_blurDof != null ? _blurDof.aperture.value : 0f):0.##}, " +
+                  $"{(_blurDof != null ? _blurDof.focalLength.value : 0f):0.#} mm).");
+        BlurDistanceLens.DestroyCopy(_blurCopy);
+        _blurCopy       = null;
+        _blurDof        = null;
+        _blurProfileWas = null;
+    }
+
+    private UnityEngine.Rendering.VolumeProfile          _blurProfileWas;
+    private UnityEngine.Rendering.VolumeProfile          _blurCopy;
+    private UnityEngine.Rendering.Universal.DepthOfField _blurDof;
+    private float _ownAperture;
+    private float _ownFocal;
+    private bool  _blurWarned;
 
     // The focus distance the camera's own Focus Tracking gives, measured the way CinemachineVolumeSettings
     // measures it.
-    private float RestFocusDistance()
+    private float RestFocusDistance() => FocusDistance(_restFocus, _restFocusTarget, _restFocusOffset);
+
+    // The focus distance this Focus Tracking gives, measured the way CinemachineVolumeSettings measures it.
+    private float FocusDistance(CinemachineVolumeSettings.FocusTrackingMode tracking, Transform target, float offset)
     {
         Vector3 at = cam.transform.position;
-        switch (_restFocus)
+        switch (tracking)
         {
             case CinemachineVolumeSettings.FocusTrackingMode.LookAtTarget:
-                return _restFocusOffset + (at - cam.State.ReferenceLookAt).magnitude;
+                return offset + (at - cam.State.ReferenceLookAt).magnitude;
             case CinemachineVolumeSettings.FocusTrackingMode.FollowTarget:
-                return _restFocusOffset + (cam.Follow != null ? (at - cam.Follow.position).magnitude : 0f);
+                return offset + (cam.Follow != null ? (at - cam.Follow.position).magnitude : 0f);
             case CinemachineVolumeSettings.FocusTrackingMode.CustomTarget:
-                return _restFocusOffset + (_restFocusTarget != null ? (at - _restFocusTarget.position).magnitude : 0f);
+                return offset + (target != null ? (at - target.position).magnitude : 0f);
             case CinemachineVolumeSettings.FocusTrackingMode.Camera:
-                return _restFocusOffset;
+                return offset;
             default:   // None: the profile's own Focus Distance
                 return _volume.Profile != null &&
                        _volume.Profile.TryGet(out UnityEngine.Rendering.Universal.DepthOfField dof)
-                    ? dof.focusDistance.value : _restFocusOffset;
+                    ? dof.focusDistance.value : offset;
         }
     }
 
@@ -783,7 +998,7 @@ public class LevelSelectCameraController : MonoBehaviour
     private void ReleaseInfluenceFog()
     {
         if (!_fogHeld) return;
-        if (WhiteFadeSettings.RadiusOverride == _fogWritten) WhiteFadeSettings.RadiusOverride = null;
+        if (DistantFadeSettings.RadiusOverride == _fogWritten) DistantFadeSettings.RadiusOverride = null;
         _fogHeld = false;
     }
 
@@ -959,15 +1174,19 @@ public class LevelSelectCameraController : MonoBehaviour
     {
         if (!limitCameraHeight) return;
 
-        float distance = Mathf.Max(_currentDistance, 0.001f);
-
-        // Closer than the floor allows, no pitch can satisfy it — go fully overhead. Far enough
-        // below that no pitch reaches it, the floor asks for nothing.
-        float ratio      = Mathf.Clamp((heightFloor - CurrentFollowOffset) / distance, -1f, 1f);
-        float floorPitch = Mathf.Asin(ratio) * Mathf.Rad2Deg;
+        float floorPitch = FloorPitch(_currentDistance);
 
         if (_pitch < floorPitch)
             _pitch = Mathf.Min(floorPitch, pitchMax);
+    }
+
+    // The lowest pitch that keeps the camera on or above the Height Floor at this distance.
+    // Closer than the floor allows, no pitch can satisfy it — go fully overhead. Far enough
+    // below that no pitch reaches it, the floor asks for nothing.
+    private float FloorPitch(float distance)
+    {
+        float ratio = Mathf.Clamp((heightFloor - CurrentFollowOffset) / Mathf.Max(distance, 0.001f), -1f, 1f);
+        return Mathf.Asin(ratio) * Mathf.Rad2Deg;
     }
 
     private void Update()
@@ -978,9 +1197,17 @@ public class LevelSelectCameraController : MonoBehaviour
             return;
         }
 
+        if (angelViewKey != KeyCode.None && Input.GetKeyDown(angelViewKey))
+        {
+            _angelView     = !_angelView;
+            _angelSmoothed = false;
+            Debug.Log($"[CameraController] Angel View {(_angelView ? "on" : "off")}");
+        }
+
         // Scroll zoom. The zoom is what is kept, so the resting shot returns to it rather than to
         // a distance that has forgotten the height it was paired with.
-        float scroll = Input.GetAxis("Mouse ScrollWheel");
+        // While the Tab map is open the scroll wheel zooms the map, not the camera.
+        float scroll = LevelSelectMapUI.IsOpen ? 0f : Input.GetAxis("Mouse ScrollWheel");
         if (Mathf.Abs(scroll) >= 0.01f)
         {
             float wanted = Mathf.Clamp(RestDistance * _zoom - scroll * zoomSpeed, minDistance, maxDistance);
@@ -993,17 +1220,93 @@ public class LevelSelectCameraController : MonoBehaviour
         {
             CaptureCursor();
 
-            _yaw   += Input.GetAxis("Mouse X") * orbitSpeed * Time.deltaTime;
-            _pitch -= Input.GetAxis("Mouse Y") * orbitSpeed * Time.deltaTime;
+            float turn = orbitSpeed * orbitingMouseSensitivity * Time.deltaTime;
+            _yaw   += Input.GetAxis("Mouse X") * turn;
+            _pitch -= Input.GetAxis("Mouse Y") * turn;
             _pitch  = Mathf.Clamp(_pitch, pitchMin, pitchMax);
 
             // Let the eases go, so the swing back in behind the boat starts from rest.
             _yawVelocity = _pitchVelocity = 0f;
+
+            // Q has the angles outright; setting off again swings back in behind the stern, on
+            // the reset's time.
+            _lookYaw = _lookPitch = 0f;
+            _resettingToFollow = true;
         }
         else
         {
             ReleaseCursor();
+            NudgeLook();
         }
+    }
+
+    /// <summary>Sailing, not held by Q, a display point, the intro or a menu.</summary>
+    private bool IsUnderWay => boatControl != null && !boatControl.IsAnchored &&
+                               !boatControl.IntroMode && !boatControl.ControlsFrozen;
+
+    /// <summary>
+    /// Under way the mouse nudges the shot round the boat: Q's turning, at Q's speed, held to the
+    /// Under Way Look Share of Q's reach. Only the point the follow eases towards moves, so the
+    /// camera drifts there on the catch-up time and slows into the limits rather than stopping
+    /// dead. A second of the mouse lying still lets the nudge go, and the camera eases back in
+    /// behind the boat on Reset To Follow Default Duration. Anything that stops the boat lets it
+    /// go at once.
+    /// </summary>
+    private void NudgeLook()
+    {
+        if (!IsUnderWay || underWayLookShare <= 0f)
+        {
+            LetNudgeGo();
+            _mouseStillFor = 0f;
+            return;
+        }
+
+        // Paused, or a Cut camera or screen has the view: the follow shot is out of sight, so it
+        // is not turned where it cannot be seen. The nudge is kept for when the view comes back.
+        if (PauseManager.IsPaused || _cutTo != null || LevelSelectScreenCamera.Live != null) return;
+
+        float mouseX = Input.GetAxis("Mouse X") * orbitingMouseSensitivity;
+        float mouseY = Input.GetAxis("Mouse Y") * orbitingMouseSensitivity;
+
+        // The mouse left still: after a second the nudge lets go, and the camera swings back in
+        // behind the boat on Reset To Follow Default Duration.
+        if (Mathf.Abs(mouseX) > 0.0001f || Mathf.Abs(mouseY) > 0.0001f)
+        {
+            _mouseStillFor = 0f;
+        }
+        else
+        {
+            _mouseStillFor += Time.deltaTime;
+            if (_mouseStillFor >= MouseStillReturnDelay)
+            {
+                LetNudgeGo();
+                return;
+            }
+        }
+
+        float yawReach  = 180f * underWayLookShare;
+        float restPitch = Mathf.Clamp(FollowPitch, pitchMin, pitchMax);
+
+        _lookYaw   += mouseX * orbitSpeed * Time.deltaTime;
+        _lookPitch -= mouseY * orbitSpeed * Time.deltaTime;
+
+        // Down, the Height Floor may stop the camera before the share does; the nudge stops there
+        // too, so moving the mouse back answers at once rather than unwinding a reach unseen.
+        float lowest = Mathf.Min(0f, (pitchMin - restPitch) * underWayLookShare);
+        if (limitCameraHeight)
+            lowest = Mathf.Max(lowest, Mathf.Min(0f, FloorPitch(FollowDistance) - restPitch));
+
+        _lookYaw   = Mathf.Clamp(_lookYaw, -yawReach, yawReach);
+        _lookPitch = Mathf.Clamp(_lookPitch, lowest,
+                                 Mathf.Max(0f, (pitchMax - restPitch) * underWayLookShare));
+    }
+
+    /// <summary>Drops the under-way nudge; if there was one, the camera swings back in behind the
+    /// boat on Reset To Follow Default Duration.</summary>
+    private void LetNudgeGo()
+    {
+        if (_lookYaw != 0f || _lookPitch != 0f) _resettingToFollow = true;
+        _lookYaw = _lookPitch = 0f;
     }
 
     /// <summary>Holds the pointer in the middle of the screen and hides it, remembering how it was
@@ -1033,6 +1336,7 @@ public class LevelSelectCameraController : MonoBehaviour
     {
         ReleaseCursor();
         ReleaseInfluenceFog();
+        ReleaseBlur();
         FogFieldManager.ClearFixedView();
     }
 

@@ -137,6 +137,7 @@ public static class CameraSequenceViewTargets
         {
             var shot = sequence.shots[i];
             if (shot == null) continue;
+            if (shot.viewTargetPoint) { KeepPoint(sequence, shot, i); continue; }
 
             if (shot.viewTarget != null)
             {
@@ -166,6 +167,84 @@ public static class CameraSequenceViewTargets
             Debug.Log($"[CameraSequenceViewTargets] Shot {i + 1}: View Target was rebuilt — found it again at '{shot.viewTargetPath}'.");
             Relink(shot, found);
         }
+    }
+
+    // A View Target point: moved by hand → the shot learns where it now stands; gone → built again at the spot
+    // the shot keeps (at its old place in the hierarchy), taking back the link ID its presets know it by.
+    private static void KeepPoint(CameraSequence sequence, CameraSequence.Shot shot, int index)
+    {
+        if (shot.viewTarget != null)
+        {
+            string path = CameraSequencePresetIO.HierarchyPath(shot.viewTarget);
+            bool moved  = (shot.viewTarget.position - shot.viewTargetPointAt).sqrMagnitude > Eps * Eps;
+            if (!moved && shot.viewTargetPath == path) return;
+            Undo.RecordObject(sequence, "Move View Target");
+            shot.viewTargetPointAt = shot.viewTarget.position;
+            shot.viewTargetPath    = path;
+            MarkChanged(sequence);
+            return;
+        }
+
+        // Still there, only the reference lost (a preset Load that couldn't find its link).
+        var found = CameraSequencePresetIO.FindPath(shot.viewTargetPath);
+        if (found == null)
+        {
+            string path   = string.IsNullOrEmpty(shot.viewTargetPath) ? $"Shot {index + 1} View Target" : shot.viewTargetPath;
+            int    slash  = path.LastIndexOf('/');
+            var    parent = (slash > 0 ? CameraSequencePresetIO.FindPath(path.Substring(0, slash)) : null) ?? PointParent(sequence);
+            found = MakePoint(path.Substring(slash + 1), parent, shot.viewTargetPointAt, "Rebuild View Target");
+            Debug.Log($"[CameraSequenceViewTargets] Shot {index + 1}: View Target point was gone — built again at {shot.viewTargetPointAt}.");
+        }
+        Undo.RecordObject(sequence, "Rebuild View Target");
+        shot.viewTarget = found;
+        Relink(shot, found);   // by the old path, which the presets saved
+        shot.viewTargetPath = CameraSequencePresetIO.HierarchyPath(found);
+        MarkChanged(sequence);
+    }
+
+    /// <summary>An empty point named <paramref name="name"/> (made unique among its siblings) under <paramref name="parent"/>, at <paramref name="at"/>. Undoable.</summary>
+    public static Transform MakePoint(string name, Transform parent, Vector3 at, string undo)
+    {
+        if (parent != null) name = GameObjectUtility.GetUniqueNameForSibling(parent, name);
+        var go = new GameObject(name);
+        Undo.RegisterCreatedObjectUndo(go, undo);
+        if (parent != null) Undo.SetTransformParent(go.transform, parent, undo);
+        go.transform.position = at;
+        return go.transform;
+    }
+
+    /// <summary>
+    /// Where a View Target point is made for something clicked or dropped: the clicked spot when there is one, else
+    /// the middle of what it draws, else its pivot.
+    /// </summary>
+    public static Vector3 PointFor(Transform target, Vector3? clicked)
+    {
+        if (clicked.HasValue) return clicked.Value;
+        Bounds b = default;
+        bool any = false;
+        foreach (var r in target.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled) continue;
+            if (!any) { b = r.bounds; any = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        return any ? b.center : target.position;
+    }
+
+    /// <summary>A Sequence Character (or a part of one) moves on its own — it is linked, never made a point.</summary>
+    public static bool IsCharacter(Transform target) => target != null && target.GetComponentInParent<SequenceCharacter>(true) != null;
+
+    // New View Target points go where new shot cameras do: the sequence's child named after its preset, else the sequence.
+    private static Transform PointParent(CameraSequence sequence)
+    {
+        if (sequence.preset == null) return sequence.transform;
+        var existing = sequence.transform.Find(sequence.preset.name);
+        if (existing != null) return existing;
+        var go = new GameObject(sequence.preset.name);
+        Undo.RegisterCreatedObjectUndo(go, "Camera Sequence Preset Parent");
+        Undo.SetTransformParent(go.transform, sequence.transform, "Camera Sequence Preset Parent");
+        go.transform.localPosition = Vector3.zero;
+        return go.transform;
     }
 
     // The object at the path; else, when the path itself changed, the one object of that name in the open scenes.
@@ -261,8 +340,13 @@ public static class CameraSequenceViewTargets
     /// <summary>
     /// Gives shot <paramref name="index"/> of <paramref name="sequence"/> its View Target, its View Target Height
     /// taken from where the camera stands now (so nothing jumps). Null clears it. Undoable.
+    ///
+    /// Anything but a Sequence Character becomes an empty point — "Shot N View Target", where new shot cameras
+    /// go — standing at <paramref name="clicked"/> (the spot clicked in the Cm View), else the middle of what was
+    /// dropped. The shot keeps the point's spot and builds it again from there if it goes, so a GENERATE that
+    /// rebuilds the geometry never unlinks it. A shot that already has a point has it moved, keeping its link ID.
     /// </summary>
-    public static void SetTarget(CameraSequence sequence, int index, Transform target)
+    public static void SetTarget(CameraSequence sequence, int index, Transform target, Vector3? clicked = null)
     {
         if (sequence == null || index < 0 || index >= sequence.shots.Count) return;
         var shot = sequence.shots[index];
@@ -272,45 +356,77 @@ public static class CameraSequenceViewTargets
             return;
         }
 
+        Transform oldPoint = shot.viewTargetPoint ? shot.viewTarget : null;
+        if (target != null && target == oldPoint && !clicked.HasValue) return;   // its own point, dropped back on
+
         Undo.RecordObject(sequence, "Set View Target");
+        string picked = target != null ? target.name : null;
+        if (target != null && !IsCharacter(target))
+        {
+            Vector3 at = PointFor(target, clicked);
+            if (oldPoint != null && !UsedElsewhere(sequence, shot, oldPoint))
+            {
+                Undo.RecordObject(oldPoint, "Set View Target");
+                oldPoint.position = at;
+                target = oldPoint;
+            }
+            else
+                target = MakePoint($"Shot {index + 1} View Target", PointParent(sequence), at, "Set View Target");
+            oldPoint = null;   // kept (or never had one)
+            shot.viewTargetPoint   = true;
+            shot.viewTargetPointAt = at;
+        }
+        else
+            shot.viewTargetPoint = false;
+
+        // A point this shot no longer uses goes, unless another shot shares it.
+        if (oldPoint != null && oldPoint != target && !UsedElsewhere(sequence, shot, oldPoint))
+            Undo.DestroyObjectImmediate(oldPoint.gameObject);
+
         shot.viewTarget     = target;
         shot.viewTargetPath = target != null ? CameraSequencePresetIO.HierarchyPath(target) : null;
         if (target != null && shot.camera != null)
             shot.viewTargetHeight = shot.camera.transform.position.y - target.position.y;
         MarkChanged(sequence);
-        Debug.Log(target != null
-            ? $"[CameraSequenceViewTargets] Shot {index + 1}: View Target '{target.name}', camera {shot.viewTargetHeight:F2} above it."
-            : $"[CameraSequenceViewTargets] Shot {index + 1}: View Target cleared.");
+        Debug.Log(target == null
+            ? $"[CameraSequenceViewTargets] Shot {index + 1}: View Target cleared."
+            : shot.viewTargetPoint
+                ? $"[CameraSequenceViewTargets] Shot {index + 1}: View Target point '{target.name}' at {target.position} (picked '{picked}'), " +
+                  $"camera {shot.viewTargetHeight:F2} above it."
+                : $"[CameraSequenceViewTargets] Shot {index + 1}: View Target character '{target.name}', camera {shot.viewTargetHeight:F2} above it.");
     }
 
-    /// <summary>For the storyboard's View Target field: a newly set target learns its height from where the camera stands.</summary>
-    public static void LearnHeight(SerializedProperty shot)
+    private static bool UsedElsewhere(CameraSequence sequence, CameraSequence.Shot shot, Transform point)
     {
-        var target = shot.FindPropertyRelative("viewTarget").objectReferenceValue as Transform;
-        var cam    = shot.FindPropertyRelative("camera").objectReferenceValue as CinemachineCamera;
-        // Cleared by hand: nothing to find again after a GENERATE.
-        var path   = shot.FindPropertyRelative("viewTargetPath");
-        path.stringValue = target != null ? CameraSequencePresetIO.HierarchyPath(target) : string.Empty;
-        if (target == null || cam == null) return;
-        if (target.IsChildOf(cam.transform))
-        {
-            Debug.LogWarning($"[CameraSequenceViewTargets] '{target.name}' sits under the shot's camera — it can't be its View Target.");
-            shot.FindPropertyRelative("viewTarget").objectReferenceValue = null;
-            path.stringValue = string.Empty;
-            return;
-        }
-        shot.FindPropertyRelative("viewTargetHeight").floatValue = cam.transform.position.y - target.position.y;
+        foreach (var other in sequence.shots)
+            if (other != null && other != shot && other.viewTarget == point) return true;
+        return false;
     }
+
+    /// <summary>Shot <paramref name="index"/>'s Blur Distance (the Cm View's Set Blur Point). Undoable.</summary>
+    public static void SetBlurDistance(CameraSequence sequence, int index, float distance)
+    {
+        if (sequence == null || index < 0 || index >= sequence.shots.Count) return;
+        Undo.RecordObject(sequence, "Set Blur Point");
+        sequence.shots[index].blurDistance = Mathf.Max(0f, distance);
+        MarkChanged(sequence);
+        Debug.Log($"[BlurDistance] Shot {index + 1}: Blur Distance {sequence.shots[index].blurDistance:F2}.");
+    }
+
 
     // ── Picking what is drawn ───────────────────────────────────────────
     /// <summary>
     /// The nearest object the ray hits as it is drawn (mesh, posed skinned mesh, else colliders), on the layers
     /// the view draws. A Sequence Character's own object stands in for any part of it. Null when nothing is hit.
     /// </summary>
-    public static Transform PickDrawn(Ray ray, int cullingMask)
+    public static Transform PickDrawn(Ray ray, int cullingMask) => PickDrawn(ray, cullingMask, out _);
+
+    /// <summary>As <see cref="PickDrawn(Ray, int)"/>, with the spot on it the ray hit.</summary>
+    public static Transform PickDrawn(Ray ray, int cullingMask, out Vector3 hit)
     {
         GameObject best = null;
         float bestDistance = Mathf.Infinity;
+        hit = default;
         foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude))
         {
             if (!r.enabled || (r.hideFlags & HideFlags.HideInHierarchy) != 0) continue;
@@ -323,6 +439,7 @@ public static class CameraSequenceViewTargets
             if (distance < 0f || distance >= bestDistance) continue;
             best = r.gameObject;
             bestDistance = distance;
+            hit = point;
         }
         if (best == null) return null;
         var character = best.GetComponentInParent<SequenceCharacter>();

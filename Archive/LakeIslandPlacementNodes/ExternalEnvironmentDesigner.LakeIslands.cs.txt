@@ -1,0 +1,1076 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+#if UNITY_EDITOR
+
+/// <summary>
+/// Lake islands — banked ground inside a lake, its shoreline a ring of nodes (each with its own
+/// Curve, as the lake's are), always kept inside the lake's shoreline. Inside the island stand its
+/// placement nodes: each raises a hill as a landscape hill point does (Height, Scale, Smoothness,
+/// Noise — Height 0 leaves the ground level), and any number of pieces stand on it — trees, blobs,
+/// spikes, towers (freestanding structures, lollipop on top) and spheres — each at its own offset.
+/// Placement nodes stay inside the island; dragging the island moves its nodes and their pieces.
+///
+/// Each island has its own Height (its top above the lake's rim top); the hills stand on it.
+///
+/// Islands build apart from the lake, through GENERATE at the top: each is its own object under
+/// LAKES with its own boat banks. A new island goes on the Changes list; a built one rebuilds live
+/// (held by the Generate Lock) and is on the Regenerate ▾ panel. The lake's water still reads the
+/// islands for its rings, when the lake itself is next built. The Select tool picks islands too.
+///
+/// Lake mode: Add Island, then click in the lake to lay the island's nodes — click its first node
+/// (or Enter, or double-click) to close it, Esc cancels. Add Placement Node, then click in the
+/// island. Drag a node to move it, or drag inside the island to move the whole island.
+/// </summary>
+public partial class ExternalEnvironmentDesigner
+{
+    private string _selectedIslandId;
+    private string _selectedIslandRingNodeId;
+    private string _selectedPlacementNodeId;
+
+    private bool   _addingIsland;
+    private bool   _addingPlacementNode;
+
+    private bool   _isDrawingIsland;
+    private string _drawingIslandId;
+
+    private string  _dragIslandRingNodeId;
+    private string  _dragPlacementNodeId;
+    private bool    _dragWholeIsland;
+    private Vector2 _islandDragLast;
+
+    // What each generated island was last built from, so an edit rebuilds it once settled.
+    private readonly Dictionary<string, string> _islandBuiltFrom = new();
+    private double _islandRebuildDueAt, _islandNextCheckAt;
+
+    // Where each placement node was last seen, so a piece knows whether its node moved (it follows)
+    // or it was moved itself (its offset changes).
+    private readonly Dictionary<string, Vector2> _placementSeenAt = new();
+    private readonly HashSet<IIslandPiece> _islandPiecesToPlace = new();
+
+    // How far inside the lake's shoreline an island's nodes are held.
+    private const float IslandLakeMargin = 0.05f;
+
+    private bool IsDraggingIsland => _dragIslandRingNodeId != null || _dragPlacementNodeId != null || _dragWholeIsland;
+
+    private LevelSelectDesignerData.DesignerLakeIsland SelectedIsland
+        => SelectedLake?.islands?.Find(i => i != null && i.id == _selectedIslandId);
+
+    private void ClearIslandSelection()
+    {
+        _selectedIslandId = _selectedIslandRingNodeId = _selectedPlacementNodeId = null;
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // SHAPE
+    // ══════════════════════════════════════════════════════════════
+
+    // How far apart the island's shoreline is sampled when it is built.
+    private float IslandOutlineSpacing => MeshEdge * 2f;
+
+    /// <summary>The island's own origin: the middle of its ring nodes, on the lake's rim top.</summary>
+    private static Vector3 IslandOrigin(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        Vector2 sum = Vector2.zero;
+        int     n   = 0;
+        foreach (var r in island.ring) { if (r == null) continue; sum += r.positionXZ; n++; }
+        if (n > 0) sum /= n;
+        return new Vector3(sum.x, lake.height, sum.y);
+    }
+
+    /// <summary>One island, in the space round <paramref name="origin"/>, ready to be built or asked about.</summary>
+    private LakeShape.Island IslandShape(LevelSelectDesignerData.DesignerLake lake,
+                                         LevelSelectDesignerData.DesignerLakeIsland island,
+                                         Vector3 origin, float spacing)
+    {
+        Vector2 o = XZ(origin);
+
+        // The placement nodes' hills, as the landscape's hill points, in world X/Z (so their rocky
+        // noise stays put however the island's origin moves).
+        var hills = new List<LevelSelectDesignerData.LandscapeHillPoint>();
+        foreach (var p in island.placementNodes)
+        {
+            if (p == null || Mathf.Abs(p.height) < 1e-5f) continue;
+            hills.Add(new LevelSelectDesignerData.LandscapeHillPoint
+            {
+                positionXZ = p.positionXZ, height = p.height, scale = Mathf.Max(0.05f, p.scale),
+                smoothness = p.smoothness, noise = p.noise,
+            });
+        }
+
+        return new LakeShape.Island
+        {
+            outline         = LevelSelectDesignerData.IslandOutlineXZ(island, spacing).Select(p => p - o).ToArray(),
+            hills           = hills.Count > 0
+                            ? LandscapeHillHeight.BuildSurface(hills, 1f, _data.landscapeNoiseScale, null, null, null)
+                            : null,
+            hillOffset      = o,
+            top             = island.height,
+            bankNoise       = island.bankNoise,
+            bankNoiseLength = island.bankNoiseLength,
+            seed            = LakeShape.Seed(island.id),
+            bank            = Mathf.Max(0.05f, lake.shoreWidth),
+            floorDepth      = Mathf.Max(0.01f, lake.floorDepth),
+            basinDepth      = lake.basinRings > 0 ? Mathf.Max(0f, lake.basinDepth) : 0f,
+        };
+    }
+
+    /// <summary>The lake's islands, in its own space — what its water reads for its rings.</summary>
+    private List<LakeShape.Island> LakeIslands(LevelSelectDesignerData.DesignerLake lake, Vector3 origin)
+    {
+        var list = new List<LakeShape.Island>();
+        if (lake?.islands == null) return list;
+        foreach (var isl in lake.islands)
+            if (isl?.ring != null && isl.ring.Count >= 3)
+                list.Add(IslandShape(lake, isl, origin, IslandOutlineSpacing));
+        return list;
+    }
+
+    /// <summary>
+    /// The ground of an island at a point on the map, in world height — what spikes, trees and
+    /// structures stand on there. False when no island's ground stands above the water there.
+    /// </summary>
+    private bool LakeIslandGroundY(Vector2 xz, out float y)
+    {
+        y = float.MinValue;
+        bool found = false;
+        if (_data?.lakes == null) return false;
+        foreach (var lake in _data.lakes)
+        {
+            if (lake?.islands == null) continue;
+            foreach (var isl in lake.islands)
+            {
+                if (isl?.ring == null || isl.ring.Count < 3) continue;
+                var     origin = IslandOrigin(lake, isl);
+                var     shape  = IslandShape(lake, isl, origin, IslandOutlineSpacing);
+                Vector2 p      = xz - XZ(origin);
+                if (!shape.Bounds().Contains(p)) continue;
+                float h = shape.Height(p);
+                if (h < -_data.waterLevel) continue;
+                y = Mathf.Max(y, origin.y + h);
+                found = true;
+            }
+        }
+        return found;
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // KEEPING THINGS IN STEP — every Layout, from SyncLakes
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// An island left with fewer than three ring nodes goes; ring nodes are held inside their
+    /// lake, placement nodes inside their island; the pieces on placement nodes follow them. Then,
+    /// once nothing is being dragged, any generated island whose shape changed is rebuilt.
+    /// </summary>
+    private void SyncIslands()
+    {
+        if (_data?.lakes == null) return;
+
+        foreach (var lake in _data.lakes)
+        {
+            if (lake == null) continue;
+            lake.islands ??= new List<LevelSelectDesignerData.DesignerLakeIsland>();
+            if (lake.islands.Count == 0) continue;
+
+            var shore = lake.outline.Count >= 3 ? _data.LakeOutlineXZ(lake, CanvasLakeSpacing) : null;
+            for (int k = lake.islands.Count - 1; k >= 0; k--)
+            {
+                var island = lake.islands[k];
+                if (island == null) { lake.islands.RemoveAt(k); continue; }
+                island.ring           ??= new List<LevelSelectDesignerData.DesignerIslandRingNode>();
+                island.placementNodes ??= new List<LevelSelectDesignerData.DesignerIslandPlacementNode>();
+
+                bool drawing = _isDrawingIsland && island.id == _drawingIslandId;
+                if (!drawing && island.ring.Count < 3)
+                {
+                    RemoveIsland(lake, island);
+                    continue;
+                }
+
+                bool changed = false;
+                if (shore != null && shore.Count >= 3)
+                    foreach (var r in island.ring)
+                        changed |= HoldInside(shore, ref r.positionXZ, IslandLakeMargin);
+
+                if (!drawing)
+                {
+                    var outline = LevelSelectDesignerData.IslandOutlineXZ(island, CanvasLakeSpacing);
+                    if (outline.Count >= 3)
+                        foreach (var p in island.placementNodes)
+                            if (p != null) changed |= HoldInside(outline, ref p.positionXZ, 0.01f);
+                }
+                if (changed) { IslandEdited(); MarkDirty(); }
+            }
+        }
+
+        SyncIslandPieces();
+
+        if (IsDraggingIsland || _isDraggingLakePoint || IsSelectDragging || GUIUtility.hotControl != 0) return;
+        double now = EditorApplication.timeSinceStartup;
+        if (now < _islandRebuildDueAt || now < _islandNextCheckAt) return;
+        _islandNextCheckAt = now + 0.4;
+
+        foreach (var lake in _data.lakes)
+        {
+            if (lake?.islands == null || lake.outline.Count < 3) continue;
+            foreach (var island in lake.islands)
+            {
+                if (_isDrawingIsland && island.id == _drawingIslandId) continue;
+                string sig  = IslandSignature(lake, island);
+                bool   seen = _islandBuiltFrom.TryGetValue(island.id, out var was);
+                if (seen && was == sig) continue;
+                _islandBuiltFrom[island.id] = sig;
+                if (!seen) continue;   // first look since the window opened: as it was generated
+
+                // Built: rebuilt live, as a lake is. Not built yet: on the Changes list, for GENERATE.
+                if (FindIslandObject(island) != null) RebuildIsland(lake, island);
+                else if (island.ring.Count >= 3)      AddHeldChange("RebuildIsland", island.id);
+            }
+        }
+    }
+
+    // Pulls a point back inside a loop when it has strayed out of it. True when it moved.
+    private static bool HoldInside(List<Vector2> loop, ref Vector2 p, float margin)
+    {
+        if (LakeShape.DepthInside(loop, p) >= 0f) return false;
+        Vector2 q = p;
+        for (int i = 0; i < 4 && LakeShape.DepthInside(loop, q) < margin * 0.5f; i++)
+            q = LakeShape.ClampInside(loop, q, margin);
+        p = q;
+        return true;
+    }
+
+    // An island edit rebuilds it this long after the last change, as a lake's does.
+    private void IslandEdited() => _islandRebuildDueAt = EditorApplication.timeSinceStartup +
+                                                         Mathf.Max(0.05f, LevelSelectDesignerSettings.RebuildDelay);
+
+    private string IslandSignature(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        var sb = new System.Text.StringBuilder(JsonUtility.ToJson(island));
+        sb.Append(lake.height.ToString("F4")).Append(lake.shoreWidth.ToString("F4"))
+          .Append(lake.floorDepth.ToString("F4")).Append(lake.basinDepth.ToString("F4"))
+          .Append(lake.basinRings).Append(lake.runType)
+          .Append(MeshEdge.ToString("F4")).Append(_data.waterLevel.ToString("F4"))
+          .Append(_data.waterFilled).Append(_data.landscapeNoiseScale.ToString("F4"));
+        return sb.ToString();
+    }
+
+    // ── Pieces on placement nodes ──
+
+    private IEnumerable<IIslandPiece> AllIslandPieces()
+    {
+        IEnumerable<IIslandPiece> Of<T>(List<T> list) where T : IIslandPiece
+            => list != null ? list.Where(x => x != null).Cast<IIslandPiece>() : Enumerable.Empty<IIslandPiece>();
+        return Of(_data.nomKabarTrees).Concat(Of(_data.blobStructures)).Concat(Of(_data.spikes))
+              .Concat(Of(_data.structures)).Concat(Of(_data.structureSpheres));
+    }
+
+    private List<IIslandPiece> PiecesOn(string placementNodeId)
+        => AllIslandPieces().Where(p => p.IslandNodeId == placementNodeId).ToList();
+
+    /// <summary>
+    /// Each bound piece stands at its node plus its offset: when the node moved, the piece goes
+    /// with it; when the piece was moved by itself (dragged in its own tool), its offset changes.
+    /// A piece whose node has gone is let go where it stands.
+    /// </summary>
+    private void SyncIslandPieces()
+    {
+        bool any = false;
+        foreach (var piece in AllIslandPieces())
+        {
+            if (string.IsNullOrEmpty(piece.IslandNodeId)) continue;
+            var node = _data.IslandPlacementNode(piece.IslandNodeId);
+            if (node == null) { piece.IslandNodeId = null; MarkDirty(); continue; }
+
+            Vector2 target = node.positionXZ + piece.IslandOffset;
+            if ((piece.PositionXZ - target).sqrMagnitude < 1e-10f) continue;
+
+            bool nodeMoved = !_placementSeenAt.TryGetValue(node.id, out var seen) ||
+                             (seen - node.positionXZ).sqrMagnitude > 1e-10f;
+            if (nodeMoved) { piece.PositionXZ = target; _islandPiecesToPlace.Add(piece); }
+            else             piece.IslandOffset = piece.PositionXZ - node.positionXZ;
+            any = true;
+        }
+        if (any) MarkDirty();
+
+        foreach (var lake in _data.lakes)
+            if (lake?.islands != null)
+                foreach (var island in lake.islands)
+                    if (island?.placementNodes != null)
+                        foreach (var p in island.placementNodes)
+                            if (p != null) _placementSeenAt[p.id] = p.positionXZ;
+
+        if (_islandPiecesToPlace.Count == 0 || IsDraggingIsland) return;
+        foreach (var piece in _islandPiecesToPlace) PlaceIslandPiece(piece);
+        _islandPiecesToPlace.Clear();
+    }
+
+    // Stands a piece's object where its data now says — moved only, not rebuilt.
+    private void PlaceIslandPiece(IIslandPiece piece)
+    {
+        switch (piece)
+        {
+            case LevelSelectDesignerData.DesignerSpike s:           PlaceSpikeObject(s, recordUndo: false); break;
+            case LevelSelectDesignerData.DesignerNomKabarTree t:    PlaceNomKabarTreeObject(t, recordUndo: false); break;
+            case LevelSelectDesignerData.DesignerBlobStructure b:   PlaceBlobStructureObject(b, recordUndo: false); break;
+            case LevelSelectDesignerData.DesignerStructureSphere s: PlaceStructureSphereObject(s, recordUndo: false); break;
+            case LevelSelectDesignerData.DesignerStructure s:       PlaceStructureObject(s, recordUndo: false); break;
+        }
+    }
+
+    private string IslandPieceLabel(IIslandPiece piece) => piece switch
+    {
+        LevelSelectDesignerData.DesignerSpike s           => "Spike — " + SpikeLabel(s),
+        LevelSelectDesignerData.DesignerNomKabarTree t    => "Tree — " + NomKabarTreeLabel(t),
+        LevelSelectDesignerData.DesignerBlobStructure b   => "Blob — " + BlobStructureLabel(b),
+        LevelSelectDesignerData.DesignerStructureSphere s => "Sphere — " + StructureSphereLabel(s),
+        LevelSelectDesignerData.DesignerStructure s       => "Tower — " + StructureLabel(s),
+        _                                                 => "?",
+    };
+
+    private void DeleteIslandPiece(IIslandPiece piece)
+    {
+        Undo.RecordObject(_data, "Delete Piece");
+        switch (piece)
+        {
+            case LevelSelectDesignerData.DesignerSpike s:
+                _data.spikes.Remove(s); RemoveSpikeObject(s.spikeId);
+                if (_selectedSpikeId == s.spikeId) _selectedSpikeId = null;
+                break;
+            case LevelSelectDesignerData.DesignerNomKabarTree t:
+                _data.nomKabarTrees.Remove(t); RemoveNomKabarTreeObject(t.treeId);
+                if (_selectedNomKabarTreeId == t.treeId) _selectedNomKabarTreeId = null;
+                break;
+            case LevelSelectDesignerData.DesignerBlobStructure b:
+                _data.blobStructures.Remove(b); RemoveBlobStructureObject(b.blobId);
+                if (_selectedBlobStructureId == b.blobId) _selectedBlobStructureId = null;
+                break;
+            case LevelSelectDesignerData.DesignerStructureSphere s:
+                _data.structureSpheres.Remove(s); RemoveStructureSphereObject(s.sphereId);
+                if (_selectedStructureSphereId == s.sphereId) _selectedStructureSphereId = null;
+                break;
+            case LevelSelectDesignerData.DesignerStructure s:
+                _data.structures.Remove(s); RemoveStructureObject(s.structureId);
+                if (_selectedStructureId == s.structureId) _selectedStructureId = null;
+                break;
+        }
+        MarkDirty();
+    }
+
+    private enum IslandPieceKind { Tree, Blob, Spike, Tower, Sphere }
+
+    /// <summary>A new piece, made as its own tool makes one, standing on the placement node.</summary>
+    private void AddIslandPiece(LevelSelectDesignerData.DesignerLake lake,
+                                LevelSelectDesignerData.DesignerIslandPlacementNode node, IslandPieceKind kind)
+    {
+        Vector2      canvas = WorldToCanvas(new Vector3(node.positionXZ.x, lake.height, node.positionXZ.y));
+        IIslandPiece piece  = null;
+        switch (kind)
+        {
+            case IslandPieceKind.Tree:   AddNomKabarTree(canvas);    piece = _data.nomKabarTrees.LastOrDefault();    break;
+            case IslandPieceKind.Blob:   AddBlobStructure(canvas);   piece = _data.blobStructures.LastOrDefault();   break;
+            case IslandPieceKind.Spike:  AddSpike(canvas);           piece = _data.spikes.LastOrDefault();           break;
+            case IslandPieceKind.Sphere: AddStructureSphere(canvas); piece = _data.structureSpheres.LastOrDefault(); break;
+            case IslandPieceKind.Tower:
+                AddStructure(canvas);
+                var s = _data.structures.LastOrDefault();
+                if (s != null) { s.top = LevelSelectDesignerData.StructureTop.Lollipop; RebuildStructure(s); }
+                piece = s;
+                break;
+        }
+        if (piece == null) return;
+
+        piece.IslandNodeId = node.id;
+        piece.IslandOffset = Vector2.zero;
+        piece.PositionXZ   = node.positionXZ;
+        PlaceIslandPiece(piece);
+        MarkDirty();
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // THE MAP
+    // ══════════════════════════════════════════════════════════════
+
+    /// <summary>Lake mode's island handling, before the lake's own. True when the event was the island's.</summary>
+    private bool HandleIslandMouse(Event e)
+    {
+        if (_isDrawingIsland) return HandleIslandDrawing(e);
+
+        if (e.type == EventType.MouseDown && e.button == 0)
+        {
+            Vector2 at = XZ(CanvasToWorldPos(e.mousePosition));
+
+            if (FindIslandPointAt(e.mousePosition, out var lake, out var island, out var ring, out var placement))
+            {
+                SelectIsland(lake, island);
+                _selectedIslandRingNodeId = ring?.id;
+                _selectedPlacementNodeId  = placement?.id;
+                _addingIsland = _addingPlacementNode = false;
+                Undo.RecordObject(_data, ring != null ? "Move Island Node" : "Move Placement Node");
+                _dragIslandRingNodeId = ring?.id;
+                _dragPlacementNodeId  = placement?.id;
+                Repaint(); e.Use(); return true;
+            }
+
+            if (_addingPlacementNode && SelectedIsland != null)
+            {
+                var outline = LevelSelectDesignerData.IslandOutlineXZ(SelectedIsland, CanvasLakeSpacing);
+                if (outline.Count >= 3 && LakeShape.Contains(outline, at))
+                {
+                    Undo.RecordObject(_data, "Add Placement Node");
+                    var node = new LevelSelectDesignerData.DesignerIslandPlacementNode
+                        { id = System.Guid.NewGuid().ToString(), positionXZ = at };
+                    SelectedIsland.placementNodes.Add(node);
+                    _selectedPlacementNodeId  = node.id;
+                    _selectedIslandRingNodeId = null;
+                    _addingPlacementNode      = false;
+                    IslandEdited(); MarkDirty();
+                }
+                else _consoleStatusMsg = "A placement node goes inside the island.";
+                Repaint(); e.Use(); return true;
+            }
+
+            if (_addingIsland && SelectedLake != null)
+            {
+                var shore = _data.LakeOutlineXZ(SelectedLake, CanvasLakeSpacing);
+                if (shore.Count >= 3 && LakeShape.DepthInside(shore, at) >= IslandLakeMargin)
+                {
+                    Undo.RecordObject(_data, "Add Island");
+                    var newIsland = new LevelSelectDesignerData.DesignerLakeIsland { id = System.Guid.NewGuid().ToString() };
+                    newIsland.ring.Add(new LevelSelectDesignerData.DesignerIslandRingNode
+                        { id = System.Guid.NewGuid().ToString(), positionXZ = at });
+                    SelectedLake.islands.Add(newIsland);
+                    SelectIsland(SelectedLake, newIsland);
+                    _isDrawingIsland = true;
+                    _drawingIslandId = newIsland.id;
+                    _addingIsland    = false;
+                    MarkDirty();
+                }
+                else _consoleStatusMsg = "An island goes inside the lake.";
+                Repaint(); e.Use(); return true;
+            }
+
+            // Inside an island (and not on a lake node): pick it, and drag it whole.
+            if (FindNodeAtCanvas(e.mousePosition) == null && FindIslandAt(at, out var inLake, out var inIsland))
+            {
+                SelectIsland(inLake, inIsland);
+                Undo.RecordObject(_data, "Move Island");
+                _dragWholeIsland = true;
+                _islandDragLast  = at;
+                Repaint(); e.Use(); return true;
+            }
+            return false;
+        }
+
+        if (e.type == EventType.MouseDrag && e.button == 0 && IsDraggingIsland)
+        {
+            DragIsland(XZ(CanvasToWorldPos(e.mousePosition)));
+            IslandEdited(); MarkDirty(); Repaint(); e.Use(); return true;
+        }
+
+        if (e.type == EventType.MouseUp && e.button == 0 && IsDraggingIsland)
+        {
+            _dragIslandRingNodeId = _dragPlacementNodeId = null;
+            _dragWholeIsland      = false;
+            IslandEdited(); Repaint(); e.Use(); return true;
+        }
+
+        if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.Backspace))
+            if (DeleteSelectedIslandPoint()) { e.Use(); return true; }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape && (_addingIsland || _addingPlacementNode))
+        {
+            _addingIsland = _addingPlacementNode = false;
+            Repaint(); e.Use(); return true;
+        }
+        return false;
+    }
+
+    private void SelectIsland(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        _selectedLakeId           = lake.id;
+        _selectedIslandId         = island.id;
+        _selectedIslandRingNodeId = null;
+        _selectedPlacementNodeId  = null;
+        _selectedNodeId           = null;
+    }
+
+    // A dragged ring node is held inside the lake, a placement node inside its island; a whole
+    // island moves only as far as every ring node stays inside the lake.
+    private void DragIsland(Vector2 at)
+    {
+        var lake   = SelectedLake;
+        var island = SelectedIsland;
+        if (lake == null || island == null) return;
+        var shore = _data.LakeOutlineXZ(lake, CanvasLakeSpacing);
+        if (shore.Count < 3) return;
+
+        if (_dragIslandRingNodeId != null)
+        {
+            var r = island.ring.Find(x => x.id == _dragIslandRingNodeId);
+            if (r == null) return;
+            r.positionXZ = at;
+            HoldInside(shore, ref r.positionXZ, IslandLakeMargin);
+            return;
+        }
+
+        if (_dragPlacementNodeId != null)
+        {
+            var p = island.placementNodes.Find(x => x.id == _dragPlacementNodeId);
+            if (p == null) return;
+            p.positionXZ = at;
+            var outline = LevelSelectDesignerData.IslandOutlineXZ(island, CanvasLakeSpacing);
+            if (outline.Count >= 3) HoldInside(outline, ref p.positionXZ, 0.01f);
+            return;
+        }
+
+        Vector2 delta = at - _islandDragLast;
+        if (delta.sqrMagnitude < 1e-12f) return;
+        foreach (var r in island.ring)
+            if (LakeShape.DepthInside(shore, r.positionXZ + delta) < IslandLakeMargin) return;   // would leave the lake
+        foreach (var r in island.ring)           r.positionXZ += delta;
+        foreach (var p in island.placementNodes) p.positionXZ += delta;
+        _islandDragLast = at;
+    }
+
+    private bool HandleIslandDrawing(Event e)
+    {
+        var lake   = SelectedLake;
+        var island = lake?.islands.Find(i => i.id == _drawingIslandId);
+        if (island == null) { _isDrawingIsland = false; _drawingIslandId = null; return false; }
+
+        bool finish = (e.type == EventType.MouseDown && e.button == 0 && e.clickCount >= 2) ||
+                      (e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter));
+        if (finish) { FinishDrawingIsland(); e.Use(); return true; }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+        {
+            Undo.RecordObject(_data, "Cancel Island");
+            lake.islands.Remove(island);
+            _isDrawingIsland = false;
+            _drawingIslandId = null;
+            ClearIslandSelection();
+            MarkDirty(); Repaint(); e.Use(); return true;
+        }
+
+        if (e.type == EventType.MouseDown && e.button == 0 && e.clickCount == 1)
+        {
+            // Back on the first node closes the shoreline.
+            Vector2 first = WorldToCanvas(new Vector3(island.ring[0].positionXZ.x, lake.height, island.ring[0].positionXZ.y));
+            if (island.ring.Count >= 3 && Vector2.Distance(first, e.mousePosition) <= SNAP_RADIUS)
+            {
+                FinishDrawingIsland(); e.Use(); return true;
+            }
+
+            Undo.RecordObject(_data, "Draw Island");
+            Vector2 at    = XZ(CanvasToWorldPos(e.mousePosition));
+            var     shore = _data.LakeOutlineXZ(lake, CanvasLakeSpacing);
+            if (shore.Count >= 3) HoldInside(shore, ref at, IslandLakeMargin);
+            island.ring.Add(new LevelSelectDesignerData.DesignerIslandRingNode
+                { id = System.Guid.NewGuid().ToString(), positionXZ = at });
+            MarkDirty(); Repaint(); e.Use(); return true;
+        }
+
+        if (e.type == EventType.MouseMove || e.type == EventType.MouseDrag) Repaint();
+        return false;
+    }
+
+    private void FinishDrawingIsland()
+    {
+        var lake   = SelectedLake;
+        var island = lake?.islands.Find(i => i.id == _drawingIslandId);
+        _isDrawingIsland = false;
+        _drawingIslandId = null;
+        if (island == null) return;
+
+        if (island.ring.Count < 3)
+        {
+            lake.islands.Remove(island);
+            ClearIslandSelection();
+            _consoleStatusMsg = "An island needs at least three nodes.";
+        }
+        else
+        {
+            AddHeldChange("RebuildIsland", island.id);
+            _consoleStatusMsg = "Island drawn — GENERATE builds it.";
+        }
+        MarkDirty();
+        Repaint();
+    }
+
+    private bool FindIslandPointAt(Vector2 canvas,
+                                   out LevelSelectDesignerData.DesignerLake lake,
+                                   out LevelSelectDesignerData.DesignerLakeIsland island,
+                                   out LevelSelectDesignerData.DesignerIslandRingNode ring,
+                                   out LevelSelectDesignerData.DesignerIslandPlacementNode placement)
+    {
+        lake = null; island = null; ring = null; placement = null;
+        float reach = Mathf.Max(NODE_RADIUS, LevelSelectDesignerSettings.NodeDotSize) + 4f;
+        foreach (var l in _data.lakes)
+        {
+            if (l?.islands == null) continue;
+            foreach (var i in l.islands)
+            {
+                foreach (var p in i.placementNodes)
+                    if (Vector2.Distance(WorldToCanvas(new Vector3(p.positionXZ.x, l.height, p.positionXZ.y)), canvas) <= reach)
+                    { lake = l; island = i; placement = p; return true; }
+                foreach (var r in i.ring)
+                    if (Vector2.Distance(WorldToCanvas(new Vector3(r.positionXZ.x, l.height, r.positionXZ.y)), canvas) <= reach)
+                    { lake = l; island = i; ring = r; return true; }
+            }
+        }
+        return false;
+    }
+
+    private bool FindIslandAt(Vector2 at, out LevelSelectDesignerData.DesignerLake lake,
+                              out LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        lake = null; island = null;
+        foreach (var l in _data.lakes)
+        {
+            if (l?.islands == null) continue;
+            foreach (var i in l.islands)
+            {
+                var outline = LevelSelectDesignerData.IslandOutlineXZ(i, CanvasLakeSpacing);
+                if (outline.Count >= 3 && LakeShape.Contains(outline, at)) { lake = l; island = i; return true; }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Delete in Lake mode: the picked placement node, or the picked ring node while the
+    /// island keeps three.</summary>
+    private bool DeleteSelectedIslandPoint()
+    {
+        var lake   = SelectedLake;
+        var island = SelectedIsland;
+        if (lake == null || island == null) return false;
+
+        if (_selectedPlacementNodeId != null)
+        {
+            DeletePlacementNode(island, island.placementNodes.Find(p => p.id == _selectedPlacementNodeId));
+            return true;
+        }
+        if (_selectedIslandRingNodeId != null)
+        {
+            DeleteIslandRingNode(island, _selectedIslandRingNodeId);
+            return true;
+        }
+        return false;
+    }
+
+    private void DeleteIslandRingNode(LevelSelectDesignerData.DesignerLakeIsland island, string id)
+    {
+        if (island.ring.Count <= 3)
+        {
+            _consoleStatusMsg = "An island keeps at least three nodes — ✕ beside it removes the island.";
+            Repaint();
+            return;
+        }
+        Undo.RecordObject(_data, "Delete Island Node");
+        island.ring.RemoveAll(r => r.id == id);
+        if (_selectedIslandRingNodeId == id) _selectedIslandRingNodeId = null;
+        IslandEdited(); MarkDirty(); Repaint();
+    }
+
+    // A placement node goes; what stood on it is let go, left where it stands.
+    private void DeletePlacementNode(LevelSelectDesignerData.DesignerLakeIsland island,
+                                     LevelSelectDesignerData.DesignerIslandPlacementNode node)
+    {
+        if (node == null) return;
+        Undo.RecordObject(_data, "Delete Placement Node");
+        foreach (var piece in PiecesOn(node.id)) piece.IslandNodeId = null;
+        island.placementNodes.Remove(node);
+        if (_selectedPlacementNodeId == node.id) _selectedPlacementNodeId = null;
+        IslandEdited(); MarkDirty(); Repaint();
+    }
+
+    // An island goes, with its generated object; its pieces are let go where they stand.
+    private void RemoveIsland(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        foreach (var p in island.placementNodes)
+            if (p != null) foreach (var piece in PiecesOn(p.id)) piece.IslandNodeId = null;
+        lake.islands.Remove(island);
+        var go = FindIslandObject(island);
+        if (go != null) Undo.DestroyObjectImmediate(go);
+        _islandBuiltFrom.Remove(island.id);
+        ForgetHeldChange("RebuildIsland", island.id);
+        if (_selectedIslandId == island.id) ClearIslandSelection();
+        MarkDirty();
+    }
+
+    private void DrawIslands(LevelSelectDesignerData.DesignerLake lake)
+    {
+        if (lake.islands == null) return;
+        var green = new Color(0.55f, 0.85f, 0.45f);
+
+        foreach (var island in lake.islands)
+        {
+            if (island?.ring == null) continue;
+            bool picked = island.id == _selectedIslandId;
+            Color col   = Faded(new Color(green.r, green.g, green.b, picked ? 1f : 0.7f));
+            Vector2 C(Vector2 p) => WorldToCanvas(new Vector3(p.x, lake.height, p.y));
+
+            if (_isDrawingIsland && island.id == _drawingIslandId)
+            {
+                var pts = island.ring.Select(r => (Vector3)C(r.positionXZ)).ToList();
+                pts.Add(Event.current.mousePosition);
+                Handles.color = col;
+                if (pts.Count >= 2) DrawSolidLine(2f, pts.ToArray());
+            }
+            else
+            {
+                var outline = LevelSelectDesignerData.IslandOutlineXZ(island, CanvasLakeSpacing);
+                if (outline.Count >= 3)
+                {
+                    DrawLakeLoop(outline, 0f, col, picked ? 2.5f : 1.5f);
+                    DrawLakeLoop(outline, -Mathf.Max(0.05f, lake.shoreWidth), new Color(col.r, col.g, col.b, col.a * 0.35f), 1f);
+                }
+            }
+
+            foreach (var r in island.ring)
+            {
+                Handles.color = r.id == _selectedIslandRingNodeId ? Color.white : col;
+                DrawThickCircle(C(r.positionXZ), NODE_RADIUS * 0.6f, 3f);
+            }
+
+            foreach (var p in island.placementNodes)
+            {
+                Vector2 c = C(p.positionXZ);
+                bool    on = p.id == _selectedPlacementNodeId;
+                if (Mathf.Abs(p.height) > 1e-4f)
+                {
+                    Handles.color = Faded(new Color(1f, 0.8f, 0.4f, on ? 0.9f : 0.5f));
+                    DrawThickCircle(c, Mathf.Max(3f, p.scale * _zoom), 1.5f);
+                }
+                Handles.color = on ? Color.white : Faded(new Color(1f, 0.8f, 0.4f));
+                Handles.DrawSolidDisc(c, Vector3.forward, NODE_RADIUS * 0.45f);
+
+                int    count = PiecesOn(p.id).Count;
+                string text  = (Mathf.Abs(p.height) > 1e-4f ? $"↑{p.height:0.##} " : "") + (count > 0 ? $"×{count}" : "");
+                if (text.Length > 0) GUI.Label(new Rect(c.x + 6f, c.y - 7f, 80f, 14f), text, EditorStyles.miniLabel);
+            }
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // THE LEFT PANEL
+    // ══════════════════════════════════════════════════════════════
+
+    private bool _foldIslandRing;
+
+    private void DrawLakeIslands(LevelSelectDesignerData.DesignerLake lake)
+    {
+        EditorGUI.indentLevel++;
+
+        var prev = GUI.backgroundColor;
+        if (_addingIsland || (_isDrawingIsland && lake.id == _selectedLakeId)) GUI.backgroundColor = new Color(0.55f, 0.85f, 0.45f);
+        using (new EditorGUI.DisabledScope(_isDrawingIsland))
+        {
+            bool arm = GUILayout.Toggle(_addingIsland, new GUIContent("Add Island", "Then click in the lake to lay the island's nodes."),
+                                        GUI.skin.button);
+            if (arm != _addingIsland)
+            {
+                if (arm && _mode != DesignerMode.Lake) SetMode(DesignerMode.Lake);   // lets go of any arming
+                _addingIsland        = arm;
+                _addingPlacementNode = false;
+            }
+        }
+        GUI.backgroundColor = prev;
+        if (_addingIsland)
+            EditorGUILayout.HelpBox("Click in the lake to place the island's first node. Esc cancels.", MessageType.Info);
+
+        // A row picks its island, which then shows alone in the panel.
+        LevelSelectDesignerData.DesignerLakeIsland remove = null;
+        for (int k = 0; k < lake.islands.Count; k++)
+        {
+            var island = lake.islands[k];
+            var row = BeginPanelRow();
+            if (row.FillButton($"Island {k + 1}", EditorStyles.miniButton, reserve: 26)) SelectIsland(lake, island);
+            if (row.Button("✕", EditorStyles.miniButton, width: 22)) remove = island;
+            row.Dispose();
+        }
+
+        if (remove != null)
+        {
+            Undo.RecordObject(_data, "Delete Island");
+            RemoveIsland(lake, remove);
+        }
+        EditorGUI.indentLevel--;
+    }
+
+    /// <summary>
+    /// A picked island, alone in the left panel (Lake mode, or picked with Select): its own
+    /// settings, its nodes and its placement nodes. It builds through GENERATE at the top.
+    /// </summary>
+    private void DrawIslandPanel(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        EditorGUILayout.Space(6);
+        EditorGUILayout.LabelField($"Island {lake.islands.IndexOf(island) + 1}", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField($"In {lake.name}", EditorStyles.miniLabel);
+        if (_isDrawingIsland && island.id == _drawingIslandId)
+            EditorGUILayout.HelpBox("Click to add nodes; click the first node, Enter or double-click to close it. Esc cancels.",
+                                    MessageType.Info);
+
+        bool groupEdit = _mode == DesignerMode.Select;   // several islands picked: a change goes to them all
+        if (groupEdit) DrawPickedNote();
+        if (groupEdit) BeginGroupEdit();
+        Undo.RecordObject(_data, "Edit Island");
+        DrawIslandFields(lake, island);
+        if (groupEdit) EndGroupEdit();
+
+        if (FindIslandObject(island) == null)
+            EditorGUILayout.HelpBox("Not built yet — GENERATE builds it.", MessageType.None);
+    }
+
+    private void DrawIslandFields(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        EditorGUI.BeginChangeCheck();
+
+        island.height = EditorGUILayout.FloatField(
+            new GUIContent("Height", "How far the island's top stands above the lake's rim top (negative sinks it). " +
+                                     "The placement nodes' hills stand on top of it."), island.height);
+        island.bankNoise = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Bank Noise Amount", "How far, in world units, the island's shore wobbles in and out."), island.bankNoise));
+        using (new EditorGUI.DisabledScope(island.bankNoise <= 0f))
+            island.bankNoiseLength = Mathf.Max(0.1f, EditorGUILayout.FloatField(
+                new GUIContent("Bank Noise Length", "How far round the shore one wobble runs."), island.bankNoiseLength));
+
+        // ── The picked ring node ──
+        int at = _selectedIslandRingNodeId != null ? island.ring.FindIndex(r => r.id == _selectedIslandRingNodeId) : -1;
+        if (at >= 0)
+        {
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.LabelField($"Island Node {at + 1} of {island.ring.Count}", EditorStyles.boldLabel);
+            island.ring[at].curve = EditorGUILayout.Slider(
+                new GUIContent("Curve", "How rounded the island's shore is through this node: 0 a sharp corner, 1 fully rounded."),
+                island.ring[at].curve, 0f, 1f);
+            var row = BeginPanelRow();
+            if (row.Button("Add Node Before", EditorStyles.miniButtonLeft)) InsertIslandRingNode(lake, island, at);
+            if (row.Button("Add Node After",  EditorStyles.miniButtonMid))  InsertIslandRingNode(lake, island, at + 1);
+            using (new EditorGUI.DisabledScope(island.ring.Count <= 3))
+                if (row.Button("Delete Node", EditorStyles.miniButtonRight)) DeleteIslandRingNode(island, _selectedIslandRingNodeId);
+            row.Dispose();
+            EditorGUILayout.EndVertical();
+        }
+
+        _foldIslandRing = EditorGUILayout.Foldout(_foldIslandRing, $"Island Nodes ({island.ring.Count})", true);
+        if (_foldIslandRing)
+            for (int i = 0; i < island.ring.Count; i++)
+                using (var row = BeginPanelRow())
+                {
+                    bool on = island.ring[i].id == _selectedIslandRingNodeId;
+                    if (row.Button((on ? "● " : "  ") + $"Node {i + 1}", EditorStyles.miniButton, 70))
+                        _selectedIslandRingNodeId = on ? null : island.ring[i].id;
+                    row.Fit(100f);
+                    island.ring[i].curve = EditorGUILayout.Slider(island.ring[i].curve, 0f, 1f, GUILayout.MinWidth(100f));
+                }
+
+        // ── Placement nodes ──
+        EditorGUILayout.Space(2);
+        EditorGUILayout.LabelField($"Placement Nodes ({island.placementNodes.Count})", EditorStyles.miniBoldLabel);
+        LevelSelectDesignerData.DesignerIslandPlacementNode removeNode = null;
+        for (int i = 0; i < island.placementNodes.Count; i++)
+        {
+            var p = island.placementNodes[i];
+            using (var row = BeginPanelRow())
+            {
+                bool on = p.id == _selectedPlacementNodeId;
+                if (row.FillButton((on ? "● " : "  ") + $"Placement Node {i + 1}  ({PiecesOn(p.id).Count})",
+                                   EditorStyles.miniButton, reserve: 26))
+                {
+                    _selectedPlacementNodeId  = on ? null : p.id;
+                    _selectedIslandRingNodeId = null;
+                }
+                if (row.Button("✕", EditorStyles.miniButton, width: 22)) removeNode = p;
+            }
+            if (p.id == _selectedPlacementNodeId) DrawPlacementNodeFields(lake, p);
+        }
+        if (removeNode != null) DeletePlacementNode(island, removeNode);
+
+        var prev = GUI.backgroundColor;
+        if (_addingPlacementNode) GUI.backgroundColor = new Color(1f, 0.8f, 0.4f);
+        bool armNode = GUILayout.Toggle(_addingPlacementNode,
+            new GUIContent("Add Placement Node", "Then click inside the island where it goes."), GUI.skin.button);
+        GUI.backgroundColor = prev;
+        if (armNode != _addingPlacementNode)
+        {
+            if (armNode && _mode != DesignerMode.Lake) SetMode(DesignerMode.Lake);
+            _addingPlacementNode = armNode;
+            _addingIsland        = false;
+        }
+
+        if (EditorGUI.EndChangeCheck()) { IslandEdited(); MarkDirty(); }
+    }
+
+    private void DrawPlacementNodeFields(LevelSelectDesignerData.DesignerLake lake,
+                                         LevelSelectDesignerData.DesignerIslandPlacementNode p)
+    {
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        p.height = EditorGUILayout.FloatField(
+            new GUIContent("Height", "How high a hill this node raises on top of the island's Height. 0 leaves the island level here."), p.height);
+        using (new EditorGUI.DisabledScope(Mathf.Abs(p.height) < 1e-5f))
+        {
+            p.scale = Mathf.Max(0.05f, EditorGUILayout.FloatField(
+                new GUIContent("Scale", "How far the hill reaches out from the node."), p.scale));
+            p.smoothness = EditorGUILayout.Slider(
+                new GUIContent("Smoothness", "1 = smooth rounded hill. Lower flattens the top and steepens the sides; 0 is a plateau."),
+                p.smoothness, 0f, 1f);
+            p.noise = EditorGUILayout.Slider(new GUIContent("Rocky Noise", "Rocky noise across this hill's shape. 0 = none."),
+                                             p.noise, 0f, 1f);
+        }
+
+        // ── What stands on it ──
+        var pieces = PiecesOn(p.id);
+        EditorGUILayout.LabelField($"Pieces ({pieces.Count})", EditorStyles.miniBoldLabel);
+        IIslandPiece removePiece = null;
+        foreach (var piece in pieces)
+        {
+            EditorGUILayout.LabelField(IslandPieceLabel(piece), EditorStyles.miniLabel);
+            using (var row = BeginPanelRow())
+            {
+                row.Fit(140f);
+                Vector2 offset = EditorGUILayout.Vector2Field(GUIContent.none, piece.IslandOffset, GUILayout.MinWidth(140f));
+                if (offset != piece.IslandOffset)
+                {
+                    Undo.RecordObject(_data, "Move Piece");
+                    piece.IslandOffset = offset;
+                    piece.PositionXZ   = p.positionXZ + offset;
+                    _islandPiecesToPlace.Add(piece);
+                    MarkDirty();
+                }
+                if (row.Button("✕", EditorStyles.miniButton, 22)) removePiece = piece;
+            }
+        }
+        if (removePiece != null) DeleteIslandPiece(removePiece);
+
+        var add = BeginPanelRow();
+        IslandPieceKind? kind = null;
+        if (add.Button("+ Tree",   EditorStyles.miniButtonLeft))  kind = IslandPieceKind.Tree;
+        if (add.Button("+ Blob",   EditorStyles.miniButtonMid))   kind = IslandPieceKind.Blob;
+        if (add.Button("+ Spike",  EditorStyles.miniButtonMid))   kind = IslandPieceKind.Spike;
+        if (add.Button("+ Tower",  EditorStyles.miniButtonMid))   kind = IslandPieceKind.Tower;
+        if (add.Button("+ Sphere", EditorStyles.miniButtonRight)) kind = IslandPieceKind.Sphere;
+        add.Dispose();
+        if (kind.HasValue) AddIslandPiece(lake, p, kind.Value);
+
+        EditorGUILayout.EndVertical();
+    }
+
+    /// <summary>A ring node into the island at <paramref name="at"/>, halfway between its neighbours.</summary>
+    private void InsertIslandRingNode(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island, int at)
+    {
+        Undo.RecordObject(_data, "Add Island Node");
+        int     n = island.ring.Count;
+        Vector2 a = island.ring[(at - 1 + n) % n].positionXZ;
+        Vector2 b = island.ring[at % n].positionXZ;
+        var node  = new LevelSelectDesignerData.DesignerIslandRingNode
+            { id = System.Guid.NewGuid().ToString(), positionXZ = (a + b) * 0.5f };
+        island.ring.Insert(Mathf.Clamp(at, 0, n), node);
+        _selectedIslandRingNodeId = node.id;
+        IslandEdited(); MarkDirty();
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // GENERATE — each island on its own
+    // ══════════════════════════════════════════════════════════════
+
+    private static string IslandObjectName(LevelSelectDesignerData.DesignerLakeIsland island)
+        => $"LakeIsland_{SanitiseAssetName(island.id)}";
+
+    private static GameObject FindIslandObject(LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        var parent = GameObject.Find(LakesParent);
+        var child  = parent != null ? parent.transform.Find(IslandObjectName(island)) : null;
+        return child != null ? child.gameObject : null;
+    }
+
+    /// <summary>Every island, on GENERATE — and any island object whose island has gone, removed.</summary>
+    private void GenerateIslands(GameObject parent)
+    {
+        var keep = new HashSet<string>();
+        foreach (var lake in _data.lakes)
+        {
+            if (lake?.islands == null || lake.outline.Count < 3) continue;
+            foreach (var island in lake.islands)
+            {
+                if (island?.ring == null || island.ring.Count < 3) continue;
+                keep.Add(IslandObjectName(island));
+                BuildIsland(lake, island);
+            }
+        }
+        foreach (Transform child in parent.transform.Cast<Transform>().ToList())
+            if (child.name.StartsWith("LakeIsland_") && !keep.Contains(child.name))
+                Undo.DestroyObjectImmediate(child.gameObject);
+    }
+
+    /// <summary>A live rebuild of a generated island, unless the Generate Lock holds it.</summary>
+    private void RebuildIsland(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        if (lake == null || island == null) return;
+        if (HeldByGenerateLock("RebuildIsland", island.id)) return;
+        BuildIsland(lake, island);
+    }
+
+    /// <summary>The lake and island an island id belongs to — for the Generate Lock's replay.</summary>
+    private (LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island) IslandById(string id)
+    {
+        foreach (var lake in _data.lakes)
+        {
+            var island = lake?.islands?.Find(i => i != null && i.id == id);
+            if (island != null) return (lake, island);
+        }
+        return (null, null);
+    }
+
+    /// <summary>
+    /// Builds one island, new or in place: its ground (and collider), and its banks for the boat,
+    /// as its own object under LAKES — then stands what is on its placement nodes on the new ground.
+    /// </summary>
+    private void BuildIsland(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island)
+    {
+        if (island.ring.Count < 3) return;
+        var parent = FindOrCreateParent(LakesParent);
+        var origin = IslandOrigin(lake, island);
+        var shape  = IslandShape(lake, island, origin, IslandOutlineSpacing);
+        bool natural = IsNaturalLake(lake);
+        string name  = IslandObjectName(island);
+
+        var ground = RiverMeshBuilder.BuildLakeIsland(shape, MeshEdge);
+        var banks  = _data.waterFilled ? RiverMeshBuilder.BuildLakeIslandBanks(shape, ground, _data.waterLevel) : null;
+        var toWorld = Matrix4x4.Translate(origin);
+        if (natural) ShadeAsLake(ground, toWorld, LandscapeShadingSettings.LakeIslandMark);
+        else         ground = RiverMeshBuilder.ShadeLakeIsland(ground, StoneShadingForBuild);
+
+        var mesh = SaveGeneratedMesh(name, ground);
+        var go   = ChildMesh(parent, name, mesh);
+        Undo.RecordObject(go.transform, "Generate Island");
+        go.transform.position = origin;
+        go.transform.rotation = Quaternion.identity;
+        go.GetComponent<MeshRenderer>().sharedMaterial = LakeMaterial(lake);
+        // Not ?? — in the editor a missing component comes back as Unity's fake null.
+        if (!go.TryGetComponent<MeshCollider>(out var col)) col = go.AddComponent<MeshCollider>();
+        col.sharedMesh = null;
+        col.sharedMesh = mesh;
+
+        string banksName = name.Replace("LakeIsland_", "LakeIslandBanks_");
+        var    oldBanks  = go.transform.Find(banksName);
+        if (banks != null) EnsureCollisionChild(go.transform, banksName, SaveGeneratedMesh(banksName, banks), oldBanks);
+        else if (oldBanks != null) Undo.DestroyObjectImmediate(oldBanks.gameObject);
+
+        _islandBuiltFrom[island.id] = IslandSignature(lake, island);
+        ForgetHeldChange("RebuildIsland", island.id);
+
+        foreach (var p in island.placementNodes)
+            if (p != null) foreach (var piece in PiecesOn(p.id)) PlaceIslandPiece(piece);
+
+        Debug.Log($"[LevelSelectDesigner] Island {island.id.Substring(0, Mathf.Min(8, island.id.Length))} on lake '{lake.name}': " +
+                  $"ring={island.ring.Count} outline={shape.outline.Length} placement={island.placementNodes.Count} " +
+                  $"tris={ground.triangles.Length / 3} natural={natural}");
+    }
+}
+
+#endif

@@ -28,4 +28,30 @@ public class LevelSelectRiverWaterPreset : ScriptableObject
 
     [Tooltip("How the water darkens over deep river bed.")]
     public RiverDepthSettings depth = new RiverDepthSettings();
+
+    [Tooltip("The trail of white lines the boat leaves behind it on the water.")]
+    public BoatTrailSettings boatTrail = new BoatTrailSettings();
+
+    [Tooltip("How the baked reflections look on the water. The maps are baked onto the scene's " +
+             "Level Select Light; everything here is live.")]
+    public RiverReflectionSettings reflections = new RiverReflectionSettings();
+
+    /// <summary>
+    /// The reflections lived on the scene's light before they moved here. The first time this
+    /// preset meets a light, it takes the light's numbers so the water looks the same as before —
+    /// once only.
+    /// </summary>
+    public void TakeReflectionsFromLightOnce(LevelSelectLight light)
+    {
+        if (light == null) return;
+        reflections ??= new RiverReflectionSettings();
+        if (reflections.takenFromLight) return;
+
+        reflections.TakeFromLight(light);
+#if UNITY_EDITOR
+        UnityEditor.EditorUtility.SetDirty(this);
+#endif
+        Debug.Log($"[LevelSelectRiverWaterPreset] '{name}' took its Reflections from the light " +
+                  $"'{light.name}' (Strength {reflections.strength}, Fade Distance {reflections.fadeDistance}).", this);
+    }
 }

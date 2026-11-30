@@ -20,8 +20,8 @@ using UnityEngine;
 public static class GatePuzzleMesh
 {
     // Round shapes are cut with this many sides to the whole circle — as few as still read round.
-    private const int CircleSides = 10;
-    private const int RodSides    = 6;
+    private static int CircleSides => GeneratedMeshComplexity.Current.GatePuzzleCircleSides;   // was 10
+    private static int RodSides    => GeneratedMeshComplexity.Current.GatePuzzleRodSides;      // was 6
 
     // How far the slab stands proud of its deepest cut, in metres, so the floors are never the screen.
     private const float Backing  = 0.002f;

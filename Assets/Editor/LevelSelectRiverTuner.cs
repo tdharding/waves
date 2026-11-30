@@ -12,10 +12,29 @@ using UnityEngine;
 /// <see cref="RiverEdgeRippleSettings.Live"/>, which the push prefers over any preset. Turning the
 /// toggle off, or closing the window, gives the world straight back to its own preset.
 /// </summary>
-public class LevelSelectRiverTuner : EditorWindow
+public class LevelSelectRiverTuner : EditorWindow, ITunerFollowsLevel
 {
     [MenuItem("Tools/Tuners/Level Select River Tuner", false, 220)]
     public static void Open() => GetWindow<LevelSelectRiverTuner>("Level Select River Tuner");
+
+    /// <summary>
+    /// Opens the tuner on <paramref name="preset"/> and loads it — a preset row's Edit / New. Asks
+    /// first when the tuner holds unsaved changes to another preset.
+    /// </summary>
+    public static void Open(LevelSelectRiverWaterPreset preset)
+    {
+        var w = GetWindow<LevelSelectRiverTuner>("Level Select River Tuner");
+        bool other = preset != w.activePreset;
+        if (preset != null && (other || !TunerLoadedPreset.IsLoaded(w.activePreset, w.loadedPreset))
+            && (!other || PresetEditing.ConfirmLeave(w)))
+        {
+            w.activePreset = preset;
+            w.RememberPreset();
+            w.LoadFromPreset();
+        }
+        w.Show();
+        w.Focus();
+    }
 
     private const string PrefPreset  = "LevelSelectRiverTuner_PresetGUID";
 
@@ -26,6 +45,8 @@ public class LevelSelectRiverTuner : EditorWindow
     [SerializeField] private RiverEdgeRippleSettings edgeRipples = new RiverEdgeRippleSettings();
     [SerializeField] private RiverSoulZoneSettings   soulZone    = new RiverSoulZoneSettings();
     [SerializeField] private RiverDepthSettings      depth       = new RiverDepthSettings();
+    [SerializeField] private BoatTrailSettings       boatTrail   = new BoatTrailSettings();
+    [SerializeField] private RiverReflectionSettings reflections = new RiverReflectionSettings();
 
     // Not part of the preset and never saved with one: it is a way of READING the water, not a
     // way the water is meant to look. The world holds its own on the designer data; this is the
@@ -78,6 +99,8 @@ public class LevelSelectRiverTuner : EditorWindow
         RiverEdgeRippleSettings.Live      = applyLive ? edgeRipples : null;
         RiverSoulZoneSettings.Live        = applyLive ? soulZone    : null;
         RiverDepthSettings.Live           = applyLive ? depth       : null;
+        BoatTrailSettings.Live            = applyLive ? boatTrail   : null;
+        RiverReflectionSettings.Live      = applyLive ? reflections : null;
         RiverEdgeRippleSettings.LiveDebug = debugView;
         SceneView.RepaintAll();
     }
@@ -105,6 +128,8 @@ public class LevelSelectRiverTuner : EditorWindow
         if (RiverEdgeRippleSettings.Live == edgeRipples) RiverEdgeRippleSettings.Live = null;
         if (RiverSoulZoneSettings.Live   == soulZone)    RiverSoulZoneSettings.Live   = null;
         if (RiverDepthSettings.Live      == depth)       RiverDepthSettings.Live      = null;
+        if (BoatTrailSettings.Live       == boatTrail)   BoatTrailSettings.Live       = null;
+        if (RiverReflectionSettings.Live == reflections) RiverReflectionSettings.Live = null;
         SceneView.RepaintAll();
     }
 
@@ -116,6 +141,8 @@ public class LevelSelectRiverTuner : EditorWindow
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode) return;
 
+        CatchUpReflections();
+
         // The debug view goes over on its own so it still lands in a scene the pump cannot find,
         // and whether or not this window is driving the numbers.
         RiverEdgeRippleSettings.PushDebug(debugView);
@@ -125,6 +152,7 @@ public class LevelSelectRiverTuner : EditorWindow
         RiverEdgeRippleSettings.Push(edgeRipples);
         RiverSoulZoneSettings.Push(soulZone);
         RiverDepthSettings.Push(depth);
+        RiverReflectionSettings.Push(reflections);
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -142,6 +170,9 @@ public class LevelSelectRiverTuner : EditorWindow
 
     private void DrawTuner()
     {
+        // A preset from before Shadow Gradients shows the plain black one it draws with.
+        depth?.EnsureShadowGradient();
+
         if (_window == null) _window = new SerializedObject(this);
         _window.Update();
 
@@ -156,6 +187,9 @@ public class LevelSelectRiverTuner : EditorWindow
         // depth settings, beside the Depth Colour it is blended away from.
         EditorGUI.BeginChangeCheck();
         EditorGUILayout.PropertyField(_window.FindProperty("depth").FindPropertyRelative("waterColour"));
+        // Beside it, the water's own look in the baked shadows, and out in the light.
+        EditorGUILayout.PropertyField(_window.FindProperty("depth").FindPropertyRelative("shadowGradient"));
+        EditorGUILayout.PropertyField(_window.FindProperty("depth").FindPropertyRelative("lightGradient"));
         // Up here rather than among the lines, because it reaches past them to the Wave Bands too.
         EditorGUILayout.PropertyField(_window.FindProperty("edgeRipples").FindPropertyRelative("overallSoftness"));
         if (EditorGUI.EndChangeCheck())
@@ -176,72 +210,223 @@ public class LevelSelectRiverTuner : EditorWindow
 
         EditorGUILayout.Space();
 
-        EditorGUILayout.LabelField("Water Lines", EditorStyles.boldLabel);
-        EditorGUILayout.LabelField(
-            "Lines along a river's banks, drawn off a frame baked into the generated mesh, and " +
-            "rings out of a pool's middle, measured in world space from the pool's centre.",
-            EditorStyles.wordWrappedMiniLabel);
-
-        EditorGUI.BeginChangeCheck();
-
-        DrawChildren(_window.FindProperty("edgeRipples"), "overallSoftness");
-
-        if (EditorGUI.EndChangeCheck())
+        // Every section below is a fold out, closed until clicked, and only one is open at a time;
+        // the same goes for the fold outs inside a section. The settings' own section headings
+        // (TunerSection) become those inner fold outs, so their titles are hidden while drawing.
+        TunerSectionDrawer.Hidden = true;
+        try
         {
-            _window.ApplyModifiedProperties();
-            TakeOver();
+            DrawSection("Water Lines", "edgeRipples", typeof(RiverEdgeRippleSettings),
+                "Lines along a river's banks, drawn off a frame baked into the generated mesh, and " +
+                "rings out of a pool's middle, measured in world space from the pool's centre.",
+                "overallSoftness");
+
+            DrawSection("Depth", "depth", typeof(RiverDepthSettings),
+                "The water turns to the Depth Colour where the river bed is deep under it, measured " +
+                "straight down from the surface: from Depth Start to Depth. Over the banks and in the " +
+                "shallows it keeps its own colour. Live.",
+                "waterColour,shadowGradient,lightGradient");
+
+            DrawReflectionsSection();
+
+            DrawSection("Soul Zone", "soulZone", typeof(RiverSoulZoneSettings),
+                "The band drawn along a soul route when its souls are released. It draws out from the " +
+                "route's origin at Zone Draw Speed (on the Travelling Soul Fish Controller) and the fish " +
+                "follow behind it. Its width is each route's " +
+                "Band Width in the Level Designer. Nothing shows until the TravellingSoulZone " +
+                "subgraph is wired into the water graph.");
+
+            DrawSection("Boat Trail", "boatTrail", typeof(BoatTrailSettings),
+                "The white lines the boat leaves behind it. Drawn by the boat's Boat Wake Bands " +
+                "Controller, which takes these numbers in place of its own on the map — so they only " +
+                "show in play mode. Its Wave Band Disruption is in Water Lines ▸ Wave Bands — Boat " +
+                "Disturbance.");
         }
-
-        EditorGUILayout.Space();
-
-        EditorGUILayout.LabelField("Depth", EditorStyles.boldLabel);
-        EditorGUILayout.LabelField(
-            "The water blends towards the Depth Colour where the river bed is deep under it; over " +
-            "the banks and in the shallows it keeps its own colour. Live.",
-            EditorStyles.wordWrappedMiniLabel);
-
-        EditorGUI.BeginChangeCheck();
-        DrawChildren(_window.FindProperty("depth"), "waterColour");
-        if (EditorGUI.EndChangeCheck())
-        {
-            _window.ApplyModifiedProperties();
-            TakeOver();
-        }
-
-        EditorGUILayout.Space();
-
-        EditorGUILayout.LabelField("Soul Zone", EditorStyles.boldLabel);
-        EditorGUILayout.LabelField(
-            "The band drawn along a soul route when its souls are released. It draws out from the " +
-            "route's origin at Zone Draw Speed (on the Travelling Soul Fish Controller) and the fish " +
-            "follow behind it. Its width is each route's " +
-            "Band Width in the Level Select Designer. Nothing shows until the TravellingSoulZone " +
-            "subgraph is wired into the water graph.",
-            EditorStyles.wordWrappedMiniLabel);
-
-        EditorGUI.BeginChangeCheck();
-        DrawChildren(_window.FindProperty("soulZone"));
-        if (EditorGUI.EndChangeCheck())
-        {
-            _window.ApplyModifiedProperties();
-            TakeOver();
-        }
+        finally { TunerSectionDrawer.Hidden = false; }
 
         EditorGUILayout.EndScrollView();
 
         _window.ApplyModifiedProperties();
     }
 
-    private static void DrawChildren(SerializedProperty parent, string skip = null)
+    // Which section is open, and which fold out inside it — null for none. One at a time each.
+    [SerializeField] private string openSection;
+    [SerializeField] private string openSubsection;
+
+    private static GUIStyle _sectionStyle;
+    private static GUIStyle SectionStyle => _sectionStyle ??=
+        new GUIStyle(EditorStyles.foldout) { fontStyle = FontStyle.Bold };
+
+    /// <summary>
+    /// A fold out that closes whichever other one shares <paramref name="open"/>. Opening or closing
+    /// one is not an edit, so it is kept out of the change checks around it.
+    /// </summary>
+    private static bool Fold(ref string open, string title, GUIStyle style, out bool toggled)
     {
+        bool was     = open == title;
+        bool changed = GUI.changed;
+        bool now     = EditorGUILayout.Foldout(was, title, true, style);
+        GUI.changed  = changed;
+        toggled      = now != was;
+        if (toggled) open = now ? title : null;
+        return now;
+    }
+
+    private void DrawSection(string title, string property, System.Type type, string note, string skip = null)
+    {
+        EditorGUILayout.Space(2f);
+        bool open = Fold(ref openSection, title, SectionStyle, out bool toggled);
+        if (toggled) openSubsection = null;
+        if (!open) return;
+
+        EditorGUI.indentLevel++;
+        EditorGUILayout.LabelField(note, EditorStyles.wordWrappedMiniLabel);
+
+        EditorGUI.BeginChangeCheck();
+        DrawChildren(_window.FindProperty(property), type, skip);
+        if (EditorGUI.EndChangeCheck())
+        {
+            _window.ApplyModifiedProperties();
+            TakeOver();
+        }
+        EditorGUI.indentLevel--;
+    }
+
+    private static readonly string[] ReflectionSizeNames =
+        System.Array.ConvertAll(LevelSelectReflectionBaker.Sizes, s => $"{s} × {s}");
+
+    /// <summary>
+    /// The Reflections section: the look, from the preset like every other section, then the bake —
+    /// its resolution, whether it is up to date, and Bake Reflections. The bake and its resolution
+    /// are the scene light's, not the preset's: the maps are made from this scene's world.
+    /// </summary>
+    private void DrawReflectionsSection()
+    {
+        const string title = "Reflections";
+
+        EditorGUILayout.Space(2f);
+        bool open = Fold(ref openSection, title, SectionStyle, out bool toggled);
+        if (toggled) openSubsection = null;
+        if (!open) return;
+
+        EditorGUI.indentLevel++;
+        EditorGUILayout.LabelField(
+            "The hills, walls and structures mirrored in the river water and the wave water, seen " +
+            "from wherever the camera is. Baked from above, so the underside of a bridge or an arch " +
+            "reflects solid and a wall's side takes its top's shade. The boat and the angel move, so " +
+            "they are not in it. Everything here is live after the bake — only the Bake Resolution " +
+            "needs another one.",
+            EditorStyles.wordWrappedMiniLabel);
+
+        EditorGUI.BeginChangeCheck();
+        DrawChildren(_window.FindProperty("reflections"), typeof(RiverReflectionSettings));
+        if (EditorGUI.EndChangeCheck())
+        {
+            _window.ApplyModifiedProperties();
+            TakeOver();
+        }
+
+        EditorGUILayout.Space(4f);
+        DrawReflectionBake();
+        EditorGUI.indentLevel--;
+    }
+
+    private static void DrawReflectionBake()
+    {
+        var light = LevelSelectLight.Current;
+        if (light == null)
+        {
+            EditorGUILayout.HelpBox("No LevelSelectLight in the scene, so there is nothing to bake the " +
+                                    "reflections onto — spawn one in Tools > Tuners > Level Select Lighting.",
+                                    MessageType.Warning);
+            return;
+        }
+
+        // Edited on the light, so kept out of the preset's unsaved-changes check.
+        bool changed = GUI.changed;
+        int index  = System.Array.IndexOf(LevelSelectReflectionBaker.Sizes, LevelSelectReflectionBaker.SizeOf(light));
+        int picked = EditorGUILayout.Popup(
+            new GUIContent("Bake Resolution",
+                           "Texels along each side of the baked reflection maps, which cover the whole " +
+                           "level. Bigger is finer — and slower to bake: 4096 is about 190 MB. Kept on the " +
+                           "scene's Level Select Light. Press Bake Reflections after changing it."),
+            index, ReflectionSizeNames);
+        if (picked != index)
+        {
+            Undo.RecordObject(light, "Reflection Bake Resolution");
+            light.reflectionMapSize = LevelSelectReflectionBaker.Sizes[picked];
+            EditorUtility.SetDirty(light);
+        }
+        GUI.changed = changed;
+
+        int size = LevelSelectReflectionBaker.SizeOf(light);
+        if (light.reflectionHeightMap == null || light.reflectionShadeMap == null || light.reflectionRect.z <= 0f)
+            EditorGUILayout.HelpBox("No reflections baked yet, so the water reflects nothing.", MessageType.Info);
+        else if (Vector3.Distance(light.reflectionBakedFrom, light.transform.position) > 0.001f)
+            EditorGUILayout.HelpBox("The light has moved since the reflections were baked — they are " +
+                                    "still shaded from where it stood. Bake again to move it.",
+                                    MessageType.Warning);
+        else if (light.reflectionHeightMap.width != size)
+            EditorGUILayout.HelpBox($"The baked maps are {light.reflectionHeightMap.width} × " +
+                                    $"{light.reflectionHeightMap.height}. Bake again to make them {size} × {size}.",
+                                    MessageType.Warning);
+        else
+            EditorGUILayout.LabelField("Reflections baked. Bake again after moving anything above the water.",
+                                       EditorStyles.wordWrappedMiniLabel);
+
+        if (GUILayout.Button("Bake Reflections"))
+        {
+            changed = GUI.changed;
+            LevelSelectReflectionBaker.Bake(light);
+            GUI.changed = changed;
+        }
+    }
+
+    private const float CurveGraphHeight = 64f;
+
+    /// <summary>
+    /// The settings' fields in order. Those above the first TunerSection heading are always shown;
+    /// each heading after that becomes a fold out holding the fields under it.
+    /// </summary>
+    private void DrawChildren(SerializedProperty parent, System.Type type, string skip = null)
+    {
+        const System.Reflection.BindingFlags Fields =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+            System.Reflection.BindingFlags.NonPublic;
+
+        bool inSection = false;
+        bool open      = true;
+
         var end   = parent.GetEndProperty();
         var field = parent.Copy();
         field.NextVisible(true);
         while (!SerializedProperty.EqualContents(field, end))
         {
-            if (field.name != skip) EditorGUILayout.PropertyField(field, true);
+            var info    = type.GetField(field.name, Fields);
+            var section = info != null
+                ? (TunerSectionAttribute)System.Attribute.GetCustomAttribute(info, typeof(TunerSectionAttribute))
+                : null;
+            if (section != null)
+            {
+                if (inSection) EditorGUI.indentLevel--;
+                open      = Fold(ref openSubsection, section.title, EditorStyles.foldout, out _);
+                inSection = true;
+                EditorGUI.indentLevel++;
+            }
+
+            // skip may name several fields, comma separated.
+            if (open && (skip == null || System.Array.IndexOf(skip.Split(','), field.name) < 0))
+            {
+                // A curve gets room to read as a graph rather than a one-line swatch. Click it
+                // for Unity's curve editor.
+                bool curve = field.propertyType == SerializedPropertyType.AnimationCurve;
+                EditorGUILayout.PropertyField(field, true,
+                    curve ? new[] { GUILayout.Height(CurveGraphHeight) } : new GUILayoutOption[0]);
+            }
             if (!field.NextVisible(false)) break;
         }
+
+        if (inSection) EditorGUI.indentLevel--;
     }
 
     private void DrawToolbar()
@@ -334,7 +519,7 @@ public class LevelSelectRiverTuner : EditorWindow
         {
             EditorGUILayout.HelpBox(
                 "Assign a preset to enable Load and Save, or tune first and Save as New. " +
-                "The world reads whichever preset the Level Select Designer holds, not this one.",
+                "The world reads whichever preset the Level Designer holds, not this one.",
                 MessageType.None);
         }
     }
@@ -356,13 +541,53 @@ public class LevelSelectRiverTuner : EditorWindow
             AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(activePreset)));
     }
 
+    // Unity just opened: throw away the values the window carried over and load them fresh — the
+    // designer's water preset when it names one, otherwise the one in the Active Preset row.
+    // The level picked in the Level Designer: its water preset.
+    public Object PresetFor(LevelSelectDesignerData level) => level != null ? level.waterPreset : null;
+    public Object LoadedPreset => loadedPreset;
+
+    public void FreshLoad(LevelSelectDesignerData designer)
+    {
+        var fromDesigner = designer != null ? designer.waterPreset : null;
+        activePreset = TunerFreshLoad.Pick(fromDesigner, activePreset);
+        TunerFreshLoad.Logged(nameof(LevelSelectRiverTuner), activePreset, fromDesigner != null);
+        if (activePreset == null) return;
+
+        RememberPreset();
+        LoadFromPreset();
+    }
+
+    /// <summary>
+    /// The reflections' look lived on the scene's light until it moved onto this preset. While the
+    /// window holds a preset that has not yet taken the light's numbers — or a copy made before the
+    /// move — the preset takes them and the window follows, so neither Apply Live nor Save puts the
+    /// plain defaults over the look the water had.
+    /// </summary>
+    private void CatchUpReflections()
+    {
+        if (reflections.takenFromLight || !TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)) return;
+
+        activePreset.TakeReflectionsFromLightOnce(LevelSelectLight.Current);
+        if (!activePreset.reflections.takenFromLight) return;
+
+        reflections.CopyFrom(activePreset.reflections);
+        _window = new SerializedObject(this);
+        TakeOver();
+        Repaint();
+    }
+
     private void LoadFromPreset()
     {
         if (activePreset == null) return;
 
+        activePreset.TakeReflectionsFromLightOnce(LevelSelectLight.Current);
+
         edgeRipples.CopyFrom(activePreset.edgeRipples);
         soulZone.CopyFrom(activePreset.soulZone);
         depth.CopyFrom(activePreset.depth);
+        boatTrail.CopyFrom(activePreset.boatTrail);
+        reflections.CopyFrom(activePreset.reflections);
         loadedPreset = activePreset;
         _window = new SerializedObject(this);
         TakeOver();
@@ -373,21 +598,12 @@ public class LevelSelectRiverTuner : EditorWindow
     {
         if (!TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)) return;
 
-        if (ask && !EditorUtility.DisplayDialog(
-                "Save Level Select River Water Preset",
-                reminder +
-                $"Overwrite '{activePreset.name}' with the current tuner values?\n\n" +
-                "This cannot be undone from disk.\n\n" +
-                TunerSaveChanges.Describe(activePreset, WriteTo),
-                "Save", "Cancel"))
-            return;
-
-        Undo.RecordObject(activePreset, "Save Level Select River Water Preset");
-        WriteTo(activePreset);
-        EditorUtility.SetDirty(activePreset);
-        AssetDatabase.SaveAssetIfDirty(activePreset);
-
-        Debug.Log($"[LevelSelectRiverTuner] Saved to {activePreset.name}");
+        TunerSave.Save(nameof(LevelSelectRiverTuner), "Save Level Select River Water Preset",
+            $"Overwrite '{activePreset.name}' with the current tuner values?",
+            activePreset, WriteTo,
+            reminder != null ? TunerSave.Route.Reminder
+                : ask ? TunerSave.Route.SaveButton : TunerSave.Route.ClosePrompt,
+            reminder, ask);
     }
 
     private void WriteTo(LevelSelectRiverWaterPreset preset)
@@ -395,6 +611,8 @@ public class LevelSelectRiverTuner : EditorWindow
         preset.edgeRipples.CopyFrom(edgeRipples);
         preset.soulZone.CopyFrom(soulZone);
         preset.depth.CopyFrom(depth);
+        preset.boatTrail.CopyFrom(boatTrail);
+        preset.reflections.CopyFrom(reflections);
     }
 
     // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
@@ -416,13 +634,15 @@ public class LevelSelectRiverTuner : EditorWindow
     {
         string path = EditorUtility.SaveFilePanelInProject(
             "Save Level Select River Water Preset", "NewLevelSelectWaterPreset", "asset",
-            "Choose save location", LevelSelectRiverPresetLibrary.EnsureFolder());
+            "Choose save location", LevelSelectRiverPresetLibrary.EnsureFolder(LevelSelectRiverPresetLibrary.WaterFolder));
         if (string.IsNullOrEmpty(path)) return;
 
         var preset = CreateInstance<LevelSelectRiverWaterPreset>();
         preset.edgeRipples.CopyFrom(edgeRipples);
         preset.soulZone.CopyFrom(soulZone);
         preset.depth.CopyFrom(depth);
+        preset.boatTrail.CopyFrom(boatTrail);
+        preset.reflections.CopyFrom(reflections);
 
         AssetDatabase.CreateAsset(preset, path);
         AssetDatabase.SaveAssets();
@@ -434,6 +654,7 @@ public class LevelSelectRiverTuner : EditorWindow
         RememberPreset();
         Repaint();
 
+        TunerSave.RecordNew(preset, nameof(LevelSelectRiverTuner));
         Debug.Log($"[LevelSelectRiverTuner] Preset saved to {path}");
     }
 }

@@ -28,8 +28,9 @@ void LevelSelectLighting_float(float3 In, float3 WorldNormal, float3 WorldPos, o
     toLight = dot(toLight, toLight) > 1e-8 ? normalize(toLight) : float3(0.0, 1.0, 0.0);
 
     float ndl   = dot(n, toLight) * 0.5 + 0.5;
-    float light = lerp(1.0, saturate(ndl), saturate(_LevelSelectLightStrength))
-                * max(_LevelSelectLightStrength, 1.0);
+    // Strength multiplies: below 1 darker, past 1 brighter. Below zero is no light in the
+    // scene — flat and unlit.
+    float light = _LevelSelectLightStrength < 0.0 ? 1.0 : saturate(ndl) * _LevelSelectLightStrength;
 
     Out = In * light;
 }

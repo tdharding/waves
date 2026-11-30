@@ -22,7 +22,7 @@ public static class ArenaArchwayMesh
 {
     // Fewest segments round the crown, however coarse the detail is set — a narrow arch still
     // has to read as a curve rather than a corner.
-    private const int MinCrownSegments = 8;
+    private static int MinCrownSegments => GeneratedMeshComplexity.Current.ArenaArchwayFewestCrownSteps;   // was 8
 
     /// <summary>Which part of the arch a triangle belongs to — see the parts list on Build.</summary>
     public enum Part { Inside, Outside, Faces, Feet }

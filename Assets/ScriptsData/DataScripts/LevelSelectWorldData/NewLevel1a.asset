@@ -1,0 +1,6911 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88b6f058feac51f46a3f56ed88db9a43, type: 3}
+  m_Name: NewLevel1a
+  m_EditorClassIdentifier: 
+  lakes:
+  - id: 0887c430-f4b2-4c6f-8bbf-46935367bf1d
+    name: Lake_01
+    outline:
+    - nodeId: d9435289-c746-4cea-af98-3c95ad5b0582
+      curve: 1
+    - nodeId: 52a0e072-02f1-4924-8795-209d564a6aff
+      curve: 1
+    - nodeId: 89d7d7b2-13b5-4a9f-bc03-097de611241d
+      curve: 1
+    - nodeId: 3288ea04-a32a-47f0-ad94-6215c68032ee
+      curve: 1
+    - nodeId: ed378d32-c448-4411-ace4-09b4dc4b1911
+      curve: 1
+    - nodeId: fe71fc5e-5559-4eed-9bb8-561e0e2ea121
+      curve: 1
+    shape: 1
+    roundCentre: {x: 131.03693, y: -13.069839}
+    roundRadius: 196.9
+    roundClockwise: 0
+    height: 0
+    runType: 0
+    rimWidth: 3
+    shoreWidth: 0.05
+    floorDepth: 2
+    basinDepth: 6
+    basinRings: 6
+    rimRounding: 0
+    outerWalls: 1
+    bankNoise: 0
+    bankNoiseLength: 4
+    cutLandscape: 0
+    landscapeInfluence: 0
+    landscapeToOuterRim: 1
+    influenceDistance: 10
+    influenceStrength: 1
+    influenceVerticalOffset: 0
+    influenceSmoothFactor: 0
+    cutoutGap: -0.05
+    islands: []
+    rippleAreas:
+    - id: 34e823c6-39d1-4081-b986-4b07d36bb9f9
+      positionXZ: {x: 254.77367, y: 86.095085}
+      type: 0
+      angle: 0
+      radius: 41.8
+      fadeRadius: 24.1
+      preset: {fileID: 11400000, guid: 911f02f4a2648b94dbe329e2c8653bcc, type: 2}
+    editorColor: {r: 0.35, g: 0.7, b: 1, a: 1}
+  boatStartOnLake: 0
+  boatStartLakePosition: {x: 309.40674, y: 0, z: 20.064249}
+  boatStartLakeForward: {x: -0.9830042, y: 0, z: -0.18358289}
+  playtestBoatOnLake: 0
+  playtestLakePosition: {x: 178.13666, y: 0, z: -40.861713}
+  playtestLakeForward: {x: -0.8606184, y: 0, z: 0.5092504}
+  hillPoints: []
+  nodes:
+  - id: d9435289-c746-4cea-af98-3c95ad5b0582
+    worldPosition: {x: -52.79335, y: 0, z: -83.61088}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 52a0e072-02f1-4924-8795-209d564a6aff
+    worldPosition: {x: 101.756134, y: 0, z: -207.7805}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 89d7d7b2-13b5-4a9f-bc03-097de611241d
+    worldPosition: {x: 288.29007, y: 0, z: -131.5648}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 3288ea04-a32a-47f0-ad94-6215c68032ee
+    worldPosition: {x: 316.98425, y: 0, z: 51.685097}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: ed378d32-c448-4411-ace4-09b4dc4b1911
+    worldPosition: {x: 167.07639, y: 0, z: 180.50383}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: fe71fc5e-5559-4eed-9bb8-561e0e2ea121
+    worldPosition: {x: -17.463684, y: 0, z: 116.22508}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: b403d801-0e19-4936-8c93-5617cda38c5e
+    worldPosition: {x: 222.59009, y: -3, z: 67.058655}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: dfe329d6-6471-48bf-b9be-01bc324da51c
+    worldPosition: {x: 122.603905, y: 5, z: 58.21247}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: d8dee94a-9713-4acd-98b8-d7a4cee9175d
+    worldPosition: {x: 165.42741, y: 0, z: 64.83235}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 2e998d82-d5f8-4b6d-a00a-a627334d6a28
+    worldPosition: {x: 141.91429, y: 5, z: 58.21247}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 23459a80-879b-4efc-9c8c-54f2f8ac1539
+    worldPosition: {x: 172.3416, y: 25, z: -3.7687833}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: c615bb1f-1192-46b4-9b3d-48a88392a5f0
+    worldPosition: {x: 109.26194, y: 5, z: 31.572195}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 338f6f9c-0fd8-445b-9772-16be7b441ad9
+    worldPosition: {x: 107.24882, y: 7.6455393, z: 16.35078}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: ebefb881-3818-4baf-b1ba-04145693f3c8
+    worldPosition: {x: 121.224785, y: 15, z: -0.31822404}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 8169ceff-7073-472b-ab6a-4392a22352ae
+    worldPosition: {x: 135.30408, y: 19.665606, z: -4.126468}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 56017b76-d1de-4179-ae3b-a65a699e2f61
+    worldPosition: {x: 155.74278, y: 25, z: -3.7687833}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 0a734a69-2934-4900-b982-3154f93c782c
+    worldPosition: {x: 208.81357, y: 25, z: -46.65258}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 48225b07-ae47-43c8-bc2b-37662d83dafb
+    worldPosition: {x: 224.41803, y: 25, z: -3.6406329}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 2595c91d-37d8-4b29-8ab0-d94aef512e9d
+    worldPosition: {x: 211.7424, y: 25, z: 41.695087}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 10e4b705-606d-4e59-ac7f-7c7191c5a771
+    worldPosition: {x: 174.19371, y: 25, z: -41.51663}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: c1f2e81a-c595-4cd0-b650-a4548d3a2e2b
+    worldPosition: {x: 199.70692, y: -1.6282462, z: 72.325516}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 341a2cf5-c0e0-4759-8ea6-2109abb948aa
+    worldPosition: {x: 180.99977, y: -0.560398, z: 71.6568}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: d6b021ce-d87c-4b67-8c87-f66e8bd4f8a0
+    worldPosition: {x: 152.79417, y: 1.9468993, z: 60.168076}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 0796f42a-2e23-4408-aa5b-48855a6f2549
+    worldPosition: {x: 177.0306, y: 25, z: 27.203392}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 0ef61174-547e-4476-a8b7-a72005f5426f
+    worldPosition: {x: 190.7426, y: 25, z: 40.153942}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 95defde5-48ed-40aa-adf1-29841ffe3506
+    worldPosition: {x: 187.29897, y: 25, z: -45.81779}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 4bffe6fb-f397-4b57-be02-58922dec4a70
+    worldPosition: {x: 171.64664, y: 25, z: -28.65445}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: 113813d6-a9b1-409f-85d5-cac60e7292f7
+    worldPosition: {x: 197.43001, y: 25, z: -46.65258}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  - id: bb0e39e3-c414-4477-b9ec-e9aa14ec81de
+    worldPosition: {x: 192.48724, y: 25, z: -46.41101}
+    type: 0
+    inBetween: 0
+    musicTrigger: 0
+    musicClip: {fileID: 0}
+    musicLooped: 1
+    musicCrossfade: 4
+    cinematicTrigger: 0
+    cinematicPreset: {fileID: 0}
+    cinematicStart: 0
+    cinematicPrompt: Look
+    cinematicReach: 3
+    cinematicTriggersEvent: 
+    cinematicNeedsEvent: 
+    cinematicPinCameras: 0
+    cinematicPinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluence: 0
+    cameraInfluenceMode: 0
+    cameraInfluenceLength: 4
+    cameraInfluenceBoxHeight: 0
+    cameraInfluenceBoxWidth: 0
+    cameraInfluenceBoxDrop: 0
+    cameraInfluenceBoxOffsetAcross: 0
+    cameraInfluenceBoxOffsetAlong: 0
+    cameraInfluenceBoxRotation: {x: 0, y: 0, z: 0}
+    cameraInfluenceFade: 1
+    cameraInfluencePriority: 1
+    cameraInfluenceHeight: 1
+    cameraInfluenceAcross: 0
+    cameraInfluenceAim: 0
+    cameraInfluenceLens: 0
+    cameraInfluenceDistance: 0
+    cameraInfluenceLookAt: 0
+    cameraInfluenceBlend: 0
+    cameraInfluenceTransitionTime: 1
+    cameraInfluenceOverrideFog: 0
+    cameraInfluenceFogDistance: 0
+    cameraInfluenceFocusOnViewTarget: 0
+    cameraInfluenceFocusTrackBoat: 1
+    cameraInfluenceBlurDistance: 0
+    cameraInfluencePinnedAt: {x: 0, y: 0, z: 0}
+    cameraInfluenceViewPoint: 0
+    cameraInfluenceViewPointAt: {x: 0, y: 0, z: 0}
+  paths:
+  - pathId: d576c4b4-2c40-49b3-8793-1d9141999f39
+    segmentId: Main_00
+    loreName: 
+    nodeIds:
+    - b403d801-0e19-4936-8c93-5617cda38c5e
+    - c1f2e81a-c595-4cd0-b650-a4548d3a2e2b
+    - 341a2cf5-c0e0-4759-8ea6-2109abb948aa
+    - d8dee94a-9713-4acd-98b8-d7a4cee9175d
+    - d6b021ce-d87c-4b67-8c87-f66e8bd4f8a0
+    - 2e998d82-d5f8-4b6d-a00a-a627334d6a28
+    - dfe329d6-6471-48bf-b9be-01bc324da51c
+    isLeftPath: 0
+    isRightPath: 0
+    segmentType: 0
+    riverName: Main_00
+    leadsToArena: 0
+    arenaIsAtEnd: 0
+    tJunctionBidirectional: 0
+    arenaGridDataGuid: 
+    editorColor: {r: 0.9, g: 0.27, b: 0.27, a: 1}
+    curveStrength: 1
+    curveSubdivisions: 2
+    angularWidths: 0
+    angularHeights: 0
+    pathWalkway:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    pathWalkway2:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    landscapeInfluence: 0
+    landscapeToOuterRim: 1
+    influenceDistance: 10
+    influenceStrength: 1
+    influenceVerticalOffset: 0
+    influenceSmoothFactor: 0
+    cutoutGap: -0.05
+    influenceCancelledNodes: []
+    runType: 0
+    rimRounding: 0
+    outerWalls: 1
+    outerFlare: 0
+    bankNoise: 0
+    bankNoiseLength: 4
+    waterColourOverride: 0
+    waterColour: {r: 0.836478, g: 0.836478, b: 0.836478, a: 1}
+  - pathId: 4c36f319-de9c-401c-8f8a-58cc1d53707f
+    segmentId: Branch_00
+    loreName: 
+    nodeIds:
+    - dfe329d6-6471-48bf-b9be-01bc324da51c
+    - c615bb1f-1192-46b4-9b3d-48a88392a5f0
+    - 338f6f9c-0fd8-445b-9772-16be7b441ad9
+    - ebefb881-3818-4baf-b1ba-04145693f3c8
+    - 8169ceff-7073-472b-ab6a-4392a22352ae
+    - 56017b76-d1de-4179-ae3b-a65a699e2f61
+    - 23459a80-879b-4efc-9c8c-54f2f8ac1539
+    isLeftPath: 0
+    isRightPath: 0
+    segmentType: 1
+    riverName: Branch_00
+    leadsToArena: 0
+    arenaIsAtEnd: 0
+    tJunctionBidirectional: 0
+    arenaGridDataGuid: 
+    editorColor: {r: 0.27, g: 0.4539601, b: 0.9, a: 1}
+    curveStrength: 1
+    curveSubdivisions: 2
+    angularWidths: 0
+    angularHeights: 0
+    pathWalkway:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    pathWalkway2:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    landscapeInfluence: 0
+    landscapeToOuterRim: 1
+    influenceDistance: 10
+    influenceStrength: 1
+    influenceVerticalOffset: 0
+    influenceSmoothFactor: 0
+    cutoutGap: -0.05
+    influenceCancelledNodes: []
+    runType: 0
+    rimRounding: 0
+    outerWalls: 1
+    outerFlare: 0
+    bankNoise: 0
+    bankNoiseLength: 4
+    waterColourOverride: 0
+    waterColour: {r: 0.836478, g: 0.836478, b: 0.836478, a: 1}
+  - pathId: 21703ec0-c8bb-4c22-b2b6-173dd2bf0a99
+    segmentId: Branch_01
+    loreName: 
+    nodeIds:
+    - 23459a80-879b-4efc-9c8c-54f2f8ac1539
+    - 4bffe6fb-f397-4b57-be02-58922dec4a70
+    - 10e4b705-606d-4e59-ac7f-7c7191c5a771
+    - 95defde5-48ed-40aa-adf1-29841ffe3506
+    - bb0e39e3-c414-4477-b9ec-e9aa14ec81de
+    - 113813d6-a9b1-409f-85d5-cac60e7292f7
+    - 0a734a69-2934-4900-b982-3154f93c782c
+    isLeftPath: 0
+    isRightPath: 0
+    segmentType: 2
+    riverName: Branch_01
+    leadsToArena: 0
+    arenaIsAtEnd: 0
+    tJunctionBidirectional: 0
+    arenaGridDataGuid: 
+    editorColor: {r: 0.6379202, g: 0.9, b: 0.27, a: 1}
+    curveStrength: 1
+    curveSubdivisions: 2
+    angularWidths: 0
+    angularHeights: 0
+    pathWalkway:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    pathWalkway2:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    landscapeInfluence: 0
+    landscapeToOuterRim: 1
+    influenceDistance: 10
+    influenceStrength: 1
+    influenceVerticalOffset: 0
+    influenceSmoothFactor: 0
+    cutoutGap: -0.05
+    influenceCancelledNodes: []
+    runType: 0
+    rimRounding: 0
+    outerWalls: 1
+    outerFlare: 0
+    bankNoise: 0
+    bankNoiseLength: 4
+    waterColourOverride: 0
+    waterColour: {r: 0.836478, g: 0.836478, b: 0.836478, a: 1}
+  - pathId: d9a671fa-9019-421a-96e5-f98783317ac1
+    segmentId: Branch_02
+    loreName: 
+    nodeIds:
+    - 23459a80-879b-4efc-9c8c-54f2f8ac1539
+    - 48225b07-ae47-43c8-bc2b-37662d83dafb
+    isLeftPath: 0
+    isRightPath: 0
+    segmentType: 2
+    riverName: Branch_02
+    leadsToArena: 0
+    arenaIsAtEnd: 0
+    tJunctionBidirectional: 0
+    arenaGridDataGuid: 
+    editorColor: {r: 0.9, g: 0.27, b: 0.8218803, a: 1}
+    curveStrength: 1
+    curveSubdivisions: 2
+    angularWidths: 0
+    angularHeights: 0
+    pathWalkway:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    pathWalkway2:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    landscapeInfluence: 0
+    landscapeToOuterRim: 1
+    influenceDistance: 10
+    influenceStrength: 1
+    influenceVerticalOffset: 0
+    influenceSmoothFactor: 0
+    cutoutGap: -0.05
+    influenceCancelledNodes: []
+    runType: 0
+    rimRounding: 0
+    outerWalls: 1
+    outerFlare: 0
+    bankNoise: 0
+    bankNoiseLength: 4
+    waterColourOverride: 0
+    waterColour: {r: 0.836478, g: 0.836478, b: 0.836478, a: 1}
+  - pathId: 12cc2409-fdf6-4146-a363-48a0e692df14
+    segmentId: Branch_03
+    loreName: 
+    nodeIds:
+    - 23459a80-879b-4efc-9c8c-54f2f8ac1539
+    - 0796f42a-2e23-4408-aa5b-48855a6f2549
+    - 0ef61174-547e-4476-a8b7-a72005f5426f
+    - 2595c91d-37d8-4b29-8ab0-d94aef512e9d
+    isLeftPath: 0
+    isRightPath: 0
+    segmentType: 2
+    riverName: Branch_03
+    leadsToArena: 0
+    arenaIsAtEnd: 0
+    tJunctionBidirectional: 0
+    arenaGridDataGuid: 
+    editorColor: {r: 0.27, g: 0.9, b: 0.79415953, a: 1}
+    curveStrength: 1
+    curveSubdivisions: 2
+    angularWidths: 0
+    angularHeights: 0
+    pathWalkway:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    pathWalkway2:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 2
+      width: 0.2
+      height: 0
+      offset: 0
+      length: 0
+    landscapeInfluence: 0
+    landscapeToOuterRim: 1
+    influenceDistance: 10
+    influenceStrength: 1
+    influenceVerticalOffset: 0
+    influenceSmoothFactor: 0
+    cutoutGap: -0.05
+    influenceCancelledNodes: []
+    runType: 0
+    rimRounding: 0
+    outerWalls: 1
+    outerFlare: 0
+    bankNoise: 0
+    bankNoiseLength: 4
+    waterColourOverride: 0
+    waterColour: {r: 0.836478, g: 0.836478, b: 0.836478, a: 1}
+  junctions: []
+  riverJoins: []
+  shops: []
+  obstacles: []
+  arenas: []
+  pools:
+  - nodeId: dfe329d6-6471-48bf-b9be-01bc324da51c
+    overrideShape: 1
+    poolRadius: 16.1
+    islandRadius: 0
+    floorDepth: 0
+    editorColor: {r: 0.35, g: 0.75, b: 1, a: 1}
+    leadIns:
+    - nodeId: 2e998d82-d5f8-4b6d-a00a-a627334d6a28
+      compass: 1
+    hasTower: 0
+    occlusion: 0
+    occlusionStyle: 0
+    rimWall:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      height: 2
+      thickness: 1
+      doorways: []
+      doorHeadRadius: 0.3
+      doorBodyHeight: 0.35
+      doorNeckWidth: 0.25
+      doorShoulderWidth: 0
+      doorShoulderRoundness: 1
+      doorHeight: 0.9
+      doorwayPreset: {fileID: 0}
+    soulFishArea: 0
+    gateCamera: 0
+    gateDrop: 0.1
+    gateBlocksBoat: 0
+    gateBlocksSouls: 1
+    soulFishAreaSouls: []
+    tower:
+      stemRadius: 0.05
+      stemHeight: 0.8
+      orbRadius: 0.25
+      baseRadius: 0.12
+      baseHeight: 0.08
+      lowerRampHeight: 0
+      lowerRampRadius: 0.08
+      rampHeight: 0
+      base2Radius: 0.03
+      base2Height: 0
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    towerPreset: {fileID: 0}
+    towerKind: 0
+    turret:
+      body:
+        stemRadius: 0.05
+        stemHeight: 0.8
+        orbRadius: 0.25
+        baseRadius: 0.12
+        baseHeight: 0.08
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      noseLength: 0.3
+      noseOuterRadius: 0.075
+      noseInnerRadius: 0.045
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 1
+    towerTextureScaleOverride: 0
+    towerTextureScale: 1
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    towerPerch:
+      enabled: 0
+      perchRadius: 12
+      priority: 0
+      startPerch: 0
+      landingCurveSize: 2
+      talkEnabled: 0
+      talkRadius: 4
+      talkPrompt: Talk
+      talkText: 
+      talkBranchEvent: 
+      talkTextIfTriggered: 
+      talkTriggersEvent: 
+      talkCameraDistance: 0
+      chain: 0
+      chainGroup: 
+      chainStep: 1
+    soulJuiceTank:
+      stemRadius: 0.1
+      stemHeight: 0.8
+      orbRadius: 0.35
+      baseRadius: 0.16
+      baseHeight: 0.08
+      lowerRampHeight: 0
+      lowerRampRadius: 0.22
+      rampHeight: 0
+      base2Radius: 0.12
+      base2Height: 0
+      topHubRadius: 0.09
+      topHubThickness: 0.05
+      sideHubAround: 0
+      sideHubRadius: 0.08
+      sideHubThickness: 0.05
+      tapThickness: 0.08
+      tapReach: 0.15
+      tapDrop: 0.15
+      intakeThickness: 0.1
+      tap:
+        pourSpeed: 1
+        width: 1
+        bottomRadius: 1
+        baseColour: {r: 1, g: 1, b: 1, a: 1}
+        brightness: 1
+        grainSize: 0.1
+        grainStrength: 0.5
+        grainSpeed: 0.3
+        splashInterval: 0.4
+        splashSize: 1
+        splashHeight: 0
+        splashLifetimeMin: 0.17
+        splashLifetimeMax: 2.13
+        splashCellDensityStart: 3.13
+        splashCellDensityEnd: 73.7
+        splashMaxRadius: 0.44
+        poolFillRadius: 1
+        poolFillEdgeSoftness: 0.886
+        poolFillBrightness: 1
+        poolFillGrainSize: 0.1
+        poolFillGrainStrength: 0.5
+        poolFillGrainSpeed: 0.3
+    soulJuiceTankPreset: {fileID: 0}
+    tankHubId: 
+    soulFishBowl:
+      baseRadius: 0.16
+      baseHeight: 0.08
+      rampHeight: 0
+      base2Radius: 0.12
+      base2Height: 0
+      columnRadius: 0.1
+      columnHeight: 0.8
+      bowlRadius: 0.6
+      rimWidth: 0.08
+      bandHeight: 0.06
+      undersideDepth: 0.25
+      basinDepth: 0.18
+      waterDrop: 0.05
+      holeRadius: 0
+    soulFishBowlPreset: {fileID: 0}
+    nomKabarTree:
+      baseFootRadius: 0.24
+      baseHeight: 0.2
+      baseShoulder: 0.52
+      stemRadius: 0.06
+      stemHeight: 0.25
+      hubRadius: 0.1
+      hubSquash: 0.8
+      baseJoin: 0
+      stemJoin: 0.04
+      hubJoin: 0.03
+      endJoin: 0.03
+      armCount: 3
+      arms: []
+    nomKabarTreePreset: {fileID: 0}
+    nomKabarTreeTurn: 0
+    towerCinematic: 0
+    towerCinematicPreset: {fileID: 0}
+    towerCinematicPinCameras: 0
+    towerCinematicPinnedAt: {x: 0, y: 0, z: 0}
+    towerTriggersEvent: 
+  - nodeId: 23459a80-879b-4efc-9c8c-54f2f8ac1539
+    overrideShape: 1
+    poolRadius: 13.25
+    islandRadius: 3.82
+    floorDepth: 0
+    editorColor: {r: 0.35, g: 0.75, b: 1, a: 1}
+    leadIns:
+    - nodeId: 56017b76-d1de-4179-ae3b-a65a699e2f61
+      compass: 3
+    hasTower: 1
+    occlusion: 0
+    occlusionStyle: 0
+    rimWall:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      height: 2
+      thickness: 1
+      doorways: []
+      doorHeadRadius: 0.3
+      doorBodyHeight: 0.35
+      doorNeckWidth: 0.25
+      doorShoulderWidth: 0
+      doorShoulderRoundness: 1
+      doorHeight: 0.9
+      doorwayPreset: {fileID: 0}
+    soulFishArea: 0
+    gateCamera: 0
+    gateDrop: 0.1
+    gateBlocksBoat: 0
+    gateBlocksSouls: 1
+    soulFishAreaSouls: []
+    tower:
+      stemRadius: 0.05
+      stemHeight: 0.8
+      orbRadius: 0.25
+      baseRadius: 0.12
+      baseHeight: 0.08
+      lowerRampHeight: 0
+      lowerRampRadius: 0.08
+      rampHeight: 0
+      base2Radius: 0.03
+      base2Height: 0
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    towerPreset: {fileID: 0}
+    towerKind: 2
+    turret:
+      body:
+        stemRadius: 0.05
+        stemHeight: 0.8
+        orbRadius: 0.25
+        baseRadius: 0.12
+        baseHeight: 0.08
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      noseLength: 0.3
+      noseOuterRadius: 0.075
+      noseInnerRadius: 0.045
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 3
+    towerTextureScaleOverride: 0
+    towerTextureScale: 1
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    towerPerch:
+      enabled: 0
+      perchRadius: 12
+      priority: 0
+      startPerch: 0
+      landingCurveSize: 2
+      talkEnabled: 0
+      talkRadius: 4
+      talkPrompt: Talk
+      talkText: 
+      talkBranchEvent: 
+      talkTextIfTriggered: 
+      talkTriggersEvent: 
+      talkCameraDistance: 0
+      chain: 0
+      chainGroup: 
+      chainStep: 1
+    soulJuiceTank:
+      stemRadius: 0.55
+      stemHeight: 1
+      orbRadius: 1
+      baseRadius: 0.52
+      baseHeight: 0
+      lowerRampHeight: 0
+      lowerRampRadius: 0.22
+      rampHeight: 0
+      base2Radius: 0.1
+      base2Height: 0
+      topHubRadius: 0.4
+      topHubThickness: 0.2
+      sideHubAround: 57
+      sideHubRadius: 0.3
+      sideHubThickness: 0.4
+      tapThickness: 0.3
+      tapReach: 0.6
+      tapDrop: 0.6
+      intakeThickness: 0.5
+      tap:
+        pourSpeed: 10
+        width: 0.9
+        bottomRadius: 3.28
+        baseColour: {r: 0.46540874, g: 0.46540874, b: 0.46540874, a: 1}
+        brightness: 0.93
+        grainSize: 0.1
+        grainStrength: 0.692
+        grainSpeed: 0.84
+        splashInterval: 2.12
+        splashSize: 1.96
+        splashHeight: 0.44
+        splashLifetimeMin: 3.7
+        splashLifetimeMax: 6.1
+        splashCellDensityStart: 71.2
+        splashCellDensityEnd: 71.8
+        splashMaxRadius: 3.02
+        poolFillRadius: 0.075
+        poolFillEdgeSoftness: 0.886
+        poolFillBrightness: 1.71
+        poolFillGrainSize: 0.1
+        poolFillGrainStrength: 0.356
+        poolFillGrainSpeed: 0.3
+    soulJuiceTankPreset: {fileID: 11400000, guid: e25560bd25e129d4297a5a4135a60597, type: 2}
+    tankHubId: f132ca19-91bf-44ca-b750-10ba67ebc0b7
+    soulFishBowl:
+      baseRadius: 0.16
+      baseHeight: 0.08
+      rampHeight: 0
+      base2Radius: 0.12
+      base2Height: 0
+      columnRadius: 0.1
+      columnHeight: 0.8
+      bowlRadius: 0.6
+      rimWidth: 0.08
+      bandHeight: 0.06
+      undersideDepth: 0.25
+      basinDepth: 0.18
+      waterDrop: 0.05
+      holeRadius: 0
+    soulFishBowlPreset: {fileID: 0}
+    nomKabarTree:
+      baseFootRadius: 0.24
+      baseHeight: 0.2
+      baseShoulder: 0.52
+      stemRadius: 0.06
+      stemHeight: 0.25
+      hubRadius: 0.1
+      hubSquash: 0.8
+      baseJoin: 0
+      stemJoin: 0.04
+      hubJoin: 0.03
+      endJoin: 0.03
+      armCount: 3
+      arms: []
+    nomKabarTreePreset: {fileID: 0}
+    nomKabarTreeTurn: 0
+    towerCinematic: 0
+    towerCinematicPreset: {fileID: 0}
+    towerCinematicPinCameras: 0
+    towerCinematicPinnedAt: {x: 0, y: 0, z: 0}
+    towerTriggersEvent: adfd2fdf84324f8ba333f2929ed848a9
+  - nodeId: 0a734a69-2934-4900-b982-3154f93c782c
+    overrideShape: 1
+    poolRadius: 7.46
+    islandRadius: 2
+    floorDepth: 0
+    editorColor: {r: 0.35, g: 0.75, b: 1, a: 1}
+    leadIns:
+    - nodeId: 113813d6-a9b1-409f-85d5-cac60e7292f7
+      compass: 3
+    hasTower: 1
+    occlusion: 0
+    occlusionStyle: 0
+    rimWall:
+      enabled: 1
+      occlusion: 0
+      occlusionStyle: 0
+      height: 12
+      thickness: 1
+      doorways:
+      - 113813d6-a9b1-409f-85d5-cac60e7292f7
+      doorHeadRadius: 0.3
+      doorBodyHeight: 0.35
+      doorNeckWidth: 0.25
+      doorShoulderWidth: 0
+      doorShoulderRoundness: 1
+      doorHeight: 0.9
+      doorwayPreset: {fileID: 11400000, guid: 99be5064fb621a1489450261e4d2dc43, type: 2}
+    soulFishArea: 1
+    gateCamera: 0
+    gateDrop: 0.1
+    gateBlocksBoat: 0
+    gateBlocksSouls: 1
+    soulFishAreaSouls:
+    - {fileID: 11400000, guid: 0219c67b8fcf38c4dbda9668a9b9aea6, type: 2}
+    - {fileID: 11400000, guid: 4b7fa0fa01fa14e47ad1ff389ebac37c, type: 2}
+    - {fileID: 11400000, guid: 202f359e43cb10e4eb16a5d06122181b, type: 2}
+    tower:
+      stemRadius: 0.3
+      stemHeight: 7
+      orbRadius: 0.7
+      baseRadius: 0.62
+      baseHeight: 0.3
+      lowerRampHeight: 0.68
+      lowerRampRadius: 1
+      rampHeight: 0.56
+      base2Radius: 0.3
+      base2Height: 0.17
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes:
+      - around: 0
+        upDown: 20
+        size: 35
+        edgeComplexity: 5
+        edgeDepth: 0.35
+        edgeUnevenness: 0.6
+        edgeRoundness: 0.5
+      holesInList: 1
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    towerPreset: {fileID: 11400000, guid: 56f80acdd2f1fb747be0058a3dda0bb7, type: 2}
+    towerKind: 0
+    turret:
+      body:
+        stemRadius: 0.05
+        stemHeight: 0.8
+        orbRadius: 0.25
+        baseRadius: 0.12
+        baseHeight: 0.08
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      noseLength: 0.3
+      noseOuterRadius: 0.075
+      noseInnerRadius: 0.045
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 2.5
+    towerTextureScaleOverride: 0
+    towerTextureScale: 1
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    towerPerch:
+      enabled: 0
+      perchRadius: 12
+      priority: 0
+      startPerch: 0
+      landingCurveSize: 2
+      talkEnabled: 0
+      talkRadius: 4
+      talkPrompt: Talk
+      talkText: 
+      talkBranchEvent: 
+      talkTextIfTriggered: 
+      talkTriggersEvent: 
+      talkCameraDistance: 0
+      chain: 0
+      chainGroup: 
+      chainStep: 1
+    soulJuiceTank:
+      stemRadius: 0.1
+      stemHeight: 0.8
+      orbRadius: 0.35
+      baseRadius: 0.16
+      baseHeight: 0.08
+      lowerRampHeight: 0
+      lowerRampRadius: 0.22
+      rampHeight: 0
+      base2Radius: 0.12
+      base2Height: 0
+      topHubRadius: 0.09
+      topHubThickness: 0.05
+      sideHubAround: 0
+      sideHubRadius: 0.08
+      sideHubThickness: 0.05
+      tapThickness: 0.08
+      tapReach: 0.15
+      tapDrop: 0.15
+      intakeThickness: 0.1
+      tap:
+        pourSpeed: 1
+        width: 1
+        bottomRadius: 1
+        baseColour: {r: 1, g: 1, b: 1, a: 1}
+        brightness: 1
+        grainSize: 0.1
+        grainStrength: 0.5
+        grainSpeed: 0.3
+        splashInterval: 0.4
+        splashSize: 1
+        splashHeight: 0
+        splashLifetimeMin: 0.17
+        splashLifetimeMax: 2.13
+        splashCellDensityStart: 3.13
+        splashCellDensityEnd: 73.7
+        splashMaxRadius: 0.44
+        poolFillRadius: 1
+        poolFillEdgeSoftness: 0.886
+        poolFillBrightness: 1
+        poolFillGrainSize: 0.1
+        poolFillGrainStrength: 0.5
+        poolFillGrainSpeed: 0.3
+    soulJuiceTankPreset: {fileID: 0}
+    tankHubId: 
+    soulFishBowl:
+      baseRadius: 0.16
+      baseHeight: 0.08
+      rampHeight: 0
+      base2Radius: 0.12
+      base2Height: 0
+      columnRadius: 0.1
+      columnHeight: 0.8
+      bowlRadius: 0.6
+      rimWidth: 0.08
+      bandHeight: 0.06
+      undersideDepth: 0.25
+      basinDepth: 0.18
+      waterDrop: 0.05
+      holeRadius: 0
+    soulFishBowlPreset: {fileID: 0}
+    nomKabarTree:
+      baseFootRadius: 0.24
+      baseHeight: 0.2
+      baseShoulder: 0.52
+      stemRadius: 0.06
+      stemHeight: 0.25
+      hubRadius: 0.1
+      hubSquash: 0.8
+      baseJoin: 0
+      stemJoin: 0.04
+      hubJoin: 0.03
+      endJoin: 0.03
+      armCount: 3
+      arms: []
+    nomKabarTreePreset: {fileID: 0}
+    nomKabarTreeTurn: 0
+    towerCinematic: 0
+    towerCinematicPreset: {fileID: 0}
+    towerCinematicPinCameras: 0
+    towerCinematicPinnedAt: {x: 0, y: 0, z: 0}
+    towerTriggersEvent: 
+  outposts: []
+  rimNodes:
+  - nodeId: bb0e39e3-c414-4477-b9ec-e9aa14ec81de
+    occlusion: 0
+    occlusionStyle: 0
+    side: 1
+    radius: 1.177
+    height: 0.97
+    shape: 1
+    width: 0.45
+    plinthRadius: 0
+    plinthHeight: 0.01
+    topper: 1
+    tower:
+      stemRadius: 0.3
+      stemHeight: 1.74
+      orbRadius: 0.7
+      baseRadius: 0.62
+      baseHeight: 0.3
+      lowerRampHeight: 0.68
+      lowerRampRadius: 1
+      rampHeight: 0.56
+      base2Radius: 0.3
+      base2Height: 0.17
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    towerPreset: {fileID: 11400000, guid: 0a1c112bc156f29458ea6445903d0069, type: 2}
+    turret:
+      body:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      noseLength: 0.12
+      noseOuterRadius: 0.03
+      noseInnerRadius: 0.018
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 0.5
+    towerTextureScaleOverride: 1
+    towerTextureScale: 0.03
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    displayHeight: 0.15
+    screen: 1
+    screenSize: 0.6
+    screenHeight: 1
+    screenDepth: 0
+    screenDepthSet: 1
+    screenFadeTime: 0.5
+    screenCamera: 1
+    screenShows: 1
+    gatePuzzlePreset: {fileID: 11400000, guid: 5cfda347f43fffc4293ca22a58f52a71, type: 2}
+    opensGate: 0a734a69-2934-4900-b982-3154f93c782c
+    interact:
+      enabled: 1
+      prompt: Look
+      radius: 3
+      posterName: 
+      triggersEvent: 
+    bothLeft:
+      topper: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      displayHeight: 0.15
+      screen: 0
+      screenSize: 0.06
+      screenHeight: -1
+      screenDepth: -1
+      screenDepthSet: 0
+      screenFadeTime: 0.5
+      screenCamera: 0
+      screenShows: 0
+      gatePuzzlePreset: {fileID: 0}
+      opensGate: 
+      interact:
+        enabled: 0
+        prompt: Look
+        radius: 3
+        posterName: 
+        triggersEvent: 
+      perch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+    preset: {fileID: 11400000, guid: fcda7dc3d521c2945abf22d047e3a57e, type: 2}
+  walkways: []
+  walkways2: []
+  rimWalls: []
+  bridges: []
+  archways: []
+  riverWidths: []
+  riverPortholes: []
+  riverCarvings: []
+  pipes:
+  - pipeId: 77e2e489-28a7-4eb5-a669-d72855d42741
+    nodes:
+    - positionXZ: {x: 185.63116, y: -205.24162}
+      overrideHeight: 0
+      height: 0.5
+      socketKey: 
+      overrideThickness: 0
+      thickness: 0.2
+      hub: 0
+      hubId: 
+      hubLeadIns: 0
+      hubLeadInDistance: 0.3
+      hubSleeveRadius: 0.13
+      hubSleeveThickness: 0.14
+      hubRingRadius: 0.06
+      hubRingThickness: 0.05
+      hubFlip: 0
+    - positionXZ: {x: 119.37356, y: -152.23553}
+      overrideHeight: 0
+      height: 0.5
+      socketKey: 
+      overrideThickness: 0
+      thickness: 0.2
+      hub: 0
+      hubId: 
+      hubLeadIns: 0
+      hubLeadInDistance: 0.3
+      hubSleeveRadius: 0.13
+      hubSleeveThickness: 0.14
+      hubRingRadius: 0.06
+      hubRingThickness: 0.05
+      hubFlip: 0
+    - positionXZ: {x: 93.107635, y: -70.546326}
+      overrideHeight: 0
+      height: 0.5
+      socketKey: 
+      overrideThickness: 0
+      thickness: 0.2
+      hub: 0
+      hubId: 
+      hubLeadIns: 0
+      hubLeadInDistance: 0.3
+      hubSleeveRadius: 0.13
+      hubSleeveThickness: 0.14
+      hubRingRadius: 0.06
+      hubRingThickness: 0.05
+      hubFlip: 0
+    - positionXZ: {x: 93.84047, y: -57.037613}
+      overrideHeight: 0
+      height: 0.5
+      socketKey: 
+      overrideThickness: 0
+      thickness: 0.2
+      hub: 0
+      hubId: 
+      hubLeadIns: 0
+      hubLeadInDistance: 0.3
+      hubSleeveRadius: 0.13
+      hubSleeveThickness: 0.14
+      hubRingRadius: 0.06
+      hubRingThickness: 0.05
+      hubFlip: 0
+    - positionXZ: {x: 104.11934, y: -44.902737}
+      overrideHeight: 0
+      height: 0.5
+      socketKey: 
+      overrideThickness: 0
+      thickness: 0.2
+      hub: 0
+      hubId: 
+      hubLeadIns: 0
+      hubLeadInDistance: 0.3
+      hubSleeveRadius: 0.13
+      hubSleeveThickness: 0.14
+      hubRingRadius: 0.06
+      hubRingThickness: 0.05
+      hubFlip: 0
+    - positionXZ: {x: 131.11028, y: -28.258392}
+      overrideHeight: 0
+      height: 0.5
+      socketKey: 
+      overrideThickness: 0
+      thickness: 0.2
+      hub: 0
+      hubId: 
+      hubLeadIns: 0
+      hubLeadInDistance: 0.3
+      hubSleeveRadius: 0.13
+      hubSleeveThickness: 0.14
+      hubRingRadius: 0.06
+      hubRingThickness: 0.05
+      hubFlip: 0
+    - positionXZ: {x: 151.73138, y: -17.96277}
+      overrideHeight: 0
+      height: 0.5
+      socketKey: 
+      overrideThickness: 0
+      thickness: 0.2
+      hub: 0
+      hubId: 
+      hubLeadIns: 0
+      hubLeadInDistance: 0.3
+      hubSleeveRadius: 0.13
+      hubSleeveThickness: 0.14
+      hubRingRadius: 0.06
+      hubRingThickness: 0.05
+      hubFlip: 0
+    - positionXZ: {x: 171.77875, y: -18.461767}
+      overrideHeight: 0
+      height: 0.5
+      socketKey: 
+      overrideThickness: 0
+      thickness: 0.2
+      hub: 1
+      hubId: f132ca19-91bf-44ca-b750-10ba67ebc0b7
+      hubLeadIns: 0
+      hubLeadInDistance: 0.3
+      hubSleeveRadius: 2.72
+      hubSleeveThickness: 3.51
+      hubRingRadius: 1.28
+      hubRingThickness: 0.99
+      hubFlip: 0
+    supports:
+    - leg: 5
+      along: 0.48813155
+    - leg: 4
+      along: 0.4684675
+    - leg: 3
+      along: 0.4499961
+    - leg: 2
+      along: 0.3962999
+    - leg: 1
+      along: 0.81324977
+    pipePreset: {fileID: 0}
+    height: 40
+    pipeThickness: 3
+    wallThickness: 0.03
+    supportThickness: 3
+    ringOverhang: 2
+    occlusion: 1
+    occlusionStyle: 0
+    soulJuicePipe: 1
+  walls:
+  - wallId: 3296077b-6d32-45db-bc42-a5ae62c047dc
+    nodes:
+    - nodeId: ff4d184f-f813-422b-843b-ef09291d4452
+      positionXZ: {x: 250.05902, y: 140.28891}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: 22eef711-6777-4d14-ba85-ec8ac6458ca9
+      positionXZ: {x: 316.74652, y: 46.209152}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 1
+      archWidth: 3.52
+      archHeight: 3.73
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 1
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 11400000, guid: 9bc97e060fa74df4cafaf857020cdc16, type: 2}
+        arenaNodeId: edfdd305-ee3a-4542-ba2e-05f1dc9a9fb9
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 1
+      boatSpawnDistance: 3.91
+      doorPreset: {fileID: 11400000, guid: 6b7325486d0e83b4c8a13303177b0117, type: 2}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: c7854b03-0325-43bc-a2fc-2dc160564853
+      positionXZ: {x: 319.40985, y: 37.290073}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 1
+      portholeRadius: 2.93
+      portholeHeight: 11.32
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: a1bb6ce4-c88b-4160-aedf-40345c1194dd
+      positionXZ: {x: 302.44092, y: -106.59964}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: 7b2e12d2-515d-479c-b8e0-c0c9262a53dc
+      positionXZ: {x: 157.6173, y: -205.608}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: af4af911-ec05-4d6d-a2a8-eda19ce2e3a5
+      positionXZ: {x: 24.367157, y: -174.13037}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: b1e08db6-cf0c-4ae7-ae66-56f971d762d9
+      positionXZ: {x: -53.721115, y: -66.12392}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: 73dbebcc-160d-4a3b-a286-f45ad597d763
+      positionXZ: {x: -50.503387, y: 49.179066}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: 6fe9f1ff-1497-4ce4-95cc-2c0712df529d
+      positionXZ: {x: 63.842064, y: 167.34114}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    closed: 1
+    scale: 1
+    shape: 1
+    roundCentre: {x: 132.62567, y: -13.627857}
+    roundRadius: 193.6
+    roundClockwise: 1
+    occlusion: 1
+    occlusionStyle: 0
+    height: 50
+    thickness: 4
+    hasLip: 1
+    lip:
+      height: 3
+      thickness: 5.48
+      columnRing: 2.22
+      columnSleeve: 1
+    wallPreset: {fileID: 11400000, guid: d9f52fdfa9c8ad84181abfaa1eaec6ce, type: 2}
+    removedSeams: []
+    faceGroups: []
+  - wallId: 5249aa6a-05f8-4af1-a237-59b1b6fb5d9a
+    nodes:
+    - nodeId: fea92d25-f35f-405c-9e67-ce5b5e64428a
+      positionXZ: {x: 294.60663, y: 33.663635}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 1
+      columnRadius: 3
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 1
+      carvingName: PawnRight
+      carvingSide: 0
+      carvingHeight: 3.38
+      carvingOffsetAlong: 7.22
+      carvingScale: 6.89
+      carvingStrength: 12.36
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: 53576137-3e1d-4261-a801-228fb413e971
+      positionXZ: {x: 319.17007, y: 37.51728}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    closed: 0
+    scale: 1
+    shape: 0
+    roundCentre: {x: 0, y: 0}
+    roundRadius: 1
+    roundClockwise: 0
+    occlusion: 1
+    occlusionStyle: 0
+    height: 8
+    thickness: 4
+    hasLip: 0
+    lip:
+      height: 5
+      thickness: 5.48
+      columnRing: 2.22
+      columnSleeve: 1
+    wallPreset: {fileID: 11400000, guid: add4bc5743ae11f4da56a75eac5f0ab5, type: 2}
+    removedSeams: []
+    faceGroups: []
+  - wallId: 1af1654d-1eca-46db-8c4d-13851f871e01
+    nodes:
+    - nodeId: 55788456-bcb0-4c84-8107-d28bda01823e
+      positionXZ: {x: 314.16702, y: 53.796936}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 0
+      columnRadius: 0.08
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    - nodeId: 173c68fc-fbbc-4fb6-8fc9-ba097dff21c8
+      positionXZ: {x: 291.6046, y: 51.51665}
+      overrideHeight: 0
+      height: 0.3
+      curvedToNext: 1
+      gapToNext: 0
+      hasColumn: 1
+      columnRadius: 3.02
+      columnHeight: 0.05
+      hasTower: 0
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      hasArchway: 0
+      archWidth: 0.1
+      archHeight: 0.2
+      hasPorthole: 0
+      portholeRadius: 0.08
+      portholeHeight: 0.2
+      hasCarving: 0
+      carvingName: 
+      carvingSide: 0
+      carvingHeight: 0.15
+      carvingOffsetAlong: 0
+      carvingScale: 0.15
+      carvingStrength: 1
+      carvingRotation: 0
+      hasFace: 0
+      faceSide: 0
+      faceHeight: 15
+      faceOffsetAlong: 0
+      faceScale: 1
+      faceTextureScaleOverride: 0
+      faceTextureScale: 1
+      destruction: 0
+      holeOffset: 0
+      holeWidth: 0.15
+      holeHeight: 0.12
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeCornerCurve: 0
+      holeGrid: 0
+      holeGridSpacing: 0.03
+      holeGridThickness: 0.005
+      holeGridReach: 0.04
+      holeGridReachUnevenness: 0.5
+      hasEntrance: 0
+      entranceGridData: {fileID: 0}
+      entranceIndex: 0
+      doorLink:
+        level: {fileID: 0}
+        arenaNodeId: 
+        entrance: 0
+        wallId: 
+        wallNodeId: 
+      enterPrompt: 
+      enterReach: 2.87
+      boatExitSide: 0
+      boatSpawnDistance: 3
+      doorPreset: {fileID: 0}
+      doorLock:
+        entranceIndex: -1
+        locked: 0
+        prompt: Unlock the door
+        radius: 3
+        unlockCinematic: 0
+        unlockCinematicPreset: {fileID: 0}
+        unlockCinematicPinCameras: 0
+        unlockCinematicPinnedAt: {x: 0, y: 0, z: 0}
+        needsEvent: 
+        triggersEvent: 
+    closed: 0
+    scale: 1
+    shape: 0
+    roundCentre: {x: 0, y: 0}
+    roundRadius: 1
+    roundClockwise: 0
+    occlusion: 1
+    occlusionStyle: 0
+    height: 8
+    thickness: 4
+    hasLip: 0
+    lip:
+      height: 5
+      thickness: 5.48
+      columnRing: 2.22
+      columnSleeve: 1
+    wallPreset: {fileID: 11400000, guid: add4bc5743ae11f4da56a75eac5f0ab5, type: 2}
+    removedSeams: []
+    faceGroups: []
+  wallOpeningsFromBaseline: 1
+  perchMarkers: []
+  orbsOfOmalon: []
+  orbOfOmalonPrefab: {fileID: 13745983444609949, guid: e2b3e951ca33a014d9a69c133d4e4c2e, type: 3}
+  spikes: []
+  spikeMaterial: {fileID: 0}
+  nomKabarTrees: []
+  blobStructures: []
+  structureSpheres: []
+  structures:
+  - structureId: acae2b40-bbd9-49d6-8012-5987b6046948
+    positionXZ: {x: 92.217186, y: 87.580666}
+    islandId: 
+    islandPointId: 
+    islandPointScale: 1
+    structurePreset: {fileID: 11400000, guid: 893047c5f5556a844879d193ab20fedf, type: 2}
+    shape: 1
+    width: 0.8
+    depth: 0.8
+    radius: 3
+    height: 40
+    turn: 0
+    top: 1
+    tower:
+      stemRadius: 0.3
+      stemHeight: 7
+      orbRadius: 0.7
+      baseRadius: 0.62
+      baseHeight: 0.3
+      lowerRampHeight: 0.68
+      lowerRampRadius: 1
+      rampHeight: 0.56
+      base2Radius: 0.3
+      base2Height: 0.17
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes:
+      - around: 0
+        upDown: 20
+        size: 35
+        edgeComplexity: 5
+        edgeDepth: 0.35
+        edgeUnevenness: 0.6
+        edgeRoundness: 0.5
+      holesInList: 1
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    towerPreset: {fileID: 11400000, guid: 56f80acdd2f1fb747be0058a3dda0bb7, type: 2}
+    turret:
+      body:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      noseLength: 0.12
+      noseOuterRadius: 0.03
+      noseInnerRadius: 0.018
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 3
+    towerTextureScaleOverride: 0
+    towerTextureScale: 1
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    perch:
+      enabled: 0
+      perchRadius: 12
+      priority: 0
+      startPerch: 0
+      landingCurveSize: 2
+      talkEnabled: 0
+      talkRadius: 4
+      talkPrompt: Talk
+      talkText: 
+      talkBranchEvent: 
+      talkTextIfTriggered: 
+      talkTriggersEvent: 
+      talkCameraDistance: 0
+      chain: 0
+      chainGroup: 
+      chainStep: 1
+    occlusion: 1
+    occlusionStyle: 1
+    fogRepel: 1
+    fogRepelOverride: 1
+    fogRepelRadius: 2
+    outpost:
+      outpostId: 
+      pathId: 
+      pathT: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 1
+      width: 0.8
+      depth: 0.8
+      height: 40
+      wallThickness: 0.05
+      wallHeight: 0.1
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerOffset: {x: 0, y: 0}
+      columnDownstream: 0
+      towerOnDownstream: 1
+      columnUpstream: 0
+      towerOnUpstream: 1
+      columnHeight: 0.2
+      columnRadius: 0.1
+      portholes: []
+      carvings: []
+      opening: 0
+      openingWidth: 0.3
+      openingOffset: 0
+      slope: 0
+      slopeWay: 0
+      landingLength: 0.3
+      slopeLength: 1
+      slopeWidth: 0.2
+      preset: {fileID: 0}
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      bothLeft:
+        rid: -2
+  - structureId: 48e9cd2f-ff24-43c4-a2ad-91fd02f22f15
+    positionXZ: {x: 6.5110574, y: -25.859358}
+    islandId: 
+    islandPointId: 
+    islandPointScale: 1
+    structurePreset: {fileID: 0}
+    shape: 0
+    width: 43.3
+    depth: 66.8
+    radius: 0.4
+    height: 19.9
+    turn: 0
+    top: 3
+    tower:
+      stemRadius: 0.02
+      stemHeight: 0.35
+      orbRadius: 0.1
+      baseRadius: 0.05
+      baseHeight: 0.03
+      lowerRampHeight: 0
+      lowerRampRadius: 0.08
+      rampHeight: 0
+      base2Radius: 0.03
+      base2Height: 0
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    towerPreset: {fileID: 0}
+    turret:
+      body:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      noseLength: 0.12
+      noseOuterRadius: 0.03
+      noseInnerRadius: 0.018
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 1
+    towerTextureScaleOverride: 0
+    towerTextureScale: 1
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    perch:
+      enabled: 0
+      perchRadius: 12
+      priority: 0
+      startPerch: 0
+      landingCurveSize: 2
+      talkEnabled: 0
+      talkRadius: 4
+      talkPrompt: Talk
+      talkText: 
+      talkBranchEvent: 
+      talkTextIfTriggered: 
+      talkTriggersEvent: 
+      talkCameraDistance: 0
+      chain: 0
+      chainGroup: 
+      chainStep: 1
+    occlusion: 0
+    occlusionStyle: 0
+    fogRepel: 1
+    fogRepelOverride: 0
+    fogRepelRadius: 0.5
+    outpost:
+      outpostId: 
+      pathId: 
+      pathT: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 1
+      width: 43.3
+      depth: 66.8
+      height: 19.9
+      wallThickness: 0.44
+      wallHeight: 0.6
+      tower:
+        stemRadius: 0.3
+        stemHeight: 1.74
+        orbRadius: 0.7
+        baseRadius: 0.62
+        baseHeight: 0.3
+        lowerRampHeight: 0.68
+        lowerRampRadius: 1
+        rampHeight: 0.56
+        base2Radius: 0.3
+        base2Height: 0.17
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerOffset: {x: 0.62, y: 0}
+      columnDownstream: 1
+      towerOnDownstream: 1
+      columnUpstream: 1
+      towerOnUpstream: 1
+      columnHeight: 2
+      columnRadius: 0.8
+      portholes:
+      - enabled: 1
+        face: 0
+        radius: 0.6
+        height: 1.6326846
+        offsetAlong: 3.403414
+        boreDepth: 2
+      - enabled: 1
+        face: 0
+        radius: 0.6
+        height: 1.6481192
+        offsetAlong: -3.5284352
+        boreDepth: 2
+      carvings:
+      - enabled: 1
+        carvingName: PawnRight
+        face: 0
+        height: 1.6551106
+        offsetAlong: -5.841347
+        scale: 1.86
+        strength: 0.46
+        rotation: -89.65
+      - enabled: 1
+        carvingName: PawnRight
+        face: 1
+        height: 0.2
+        offsetAlong: 0
+        scale: 9.83
+        strength: 6.46
+        rotation: -179.84
+      opening: 0
+      openingWidth: 0.3
+      openingOffset: 0
+      slope: 0
+      slopeWay: 0
+      landingLength: 0.3
+      slopeLength: 1
+      slopeWidth: 0.2
+      preset: {fileID: 11400000, guid: 1073862e2dbbd474d89dbf74b5ea079b, type: 2}
+      towerPreset: {fileID: 11400000, guid: 0a1c112bc156f29458ea6445903d0069, type: 2}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 0.6
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      bothLeft:
+        rid: -2
+  - structureId: 22f437f0-8ac5-4374-8d5c-a4636d2d9ee5
+    positionXZ: {x: 6.3991013, y: -27.243748}
+    islandId: 
+    islandPointId: 
+    islandPointScale: 1
+    structurePreset: {fileID: 0}
+    shape: 0
+    width: 30.4
+    depth: 44.7
+    radius: 0.4
+    height: 62.8
+    turn: 0
+    top: 3
+    tower:
+      stemRadius: 0.02
+      stemHeight: 0.35
+      orbRadius: 0.1
+      baseRadius: 0.05
+      baseHeight: 0.03
+      lowerRampHeight: 0
+      lowerRampRadius: 0.08
+      rampHeight: 0
+      base2Radius: 0.03
+      base2Height: 0
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    towerPreset: {fileID: 0}
+    turret:
+      body:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      noseLength: 0.12
+      noseOuterRadius: 0.03
+      noseInnerRadius: 0.018
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 1
+    towerTextureScaleOverride: 0
+    towerTextureScale: 1
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    perch:
+      enabled: 0
+      perchRadius: 12
+      priority: 0
+      startPerch: 0
+      landingCurveSize: 2
+      talkEnabled: 0
+      talkRadius: 4
+      talkPrompt: Talk
+      talkText: 
+      talkBranchEvent: 
+      talkTextIfTriggered: 
+      talkTriggersEvent: 
+      talkCameraDistance: 0
+      chain: 0
+      chainGroup: 
+      chainStep: 1
+    occlusion: 0
+    occlusionStyle: 0
+    fogRepel: 1
+    fogRepelOverride: 0
+    fogRepelRadius: 0.5
+    outpost:
+      outpostId: 
+      pathId: 
+      pathT: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 1
+      width: 30.4
+      depth: 44.7
+      height: 62.8
+      wallThickness: 0.44
+      wallHeight: 0.6
+      tower:
+        stemRadius: 0.3
+        stemHeight: 1.74
+        orbRadius: 0.7
+        baseRadius: 0.62
+        baseHeight: 0.3
+        lowerRampHeight: 0.68
+        lowerRampRadius: 1
+        rampHeight: 0.56
+        base2Radius: 0.3
+        base2Height: 0.17
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerOffset: {x: 0.62, y: 0}
+      columnDownstream: 1
+      towerOnDownstream: 1
+      columnUpstream: 1
+      towerOnUpstream: 1
+      columnHeight: 2
+      columnRadius: 0.8
+      portholes:
+      - enabled: 1
+        face: 0
+        radius: 0.6
+        height: 1.6326846
+        offsetAlong: 3.403414
+        boreDepth: 2
+      - enabled: 1
+        face: 0
+        radius: 0.6
+        height: 1.6481192
+        offsetAlong: -3.5284352
+        boreDepth: 2
+      carvings:
+      - enabled: 1
+        carvingName: PawnRight
+        face: 0
+        height: 1.6551106
+        offsetAlong: -5.841347
+        scale: 1.86
+        strength: 0.46
+        rotation: -89.65
+      - enabled: 1
+        carvingName: PawnRight
+        face: 1
+        height: 0.2
+        offsetAlong: 0
+        scale: 9.83
+        strength: 6.46
+        rotation: -179.84
+      opening: 0
+      openingWidth: 0.3
+      openingOffset: 0
+      slope: 0
+      slopeWay: 0
+      landingLength: 0.3
+      slopeLength: 1
+      slopeWidth: 0.2
+      preset: {fileID: 11400000, guid: 302bb00dfb8f4614c9458e0ef505df2f, type: 2}
+      towerPreset: {fileID: 11400000, guid: 0a1c112bc156f29458ea6445903d0069, type: 2}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 0.6
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      bothLeft:
+        rid: -2
+  - structureId: 6d34f56d-1062-4880-86e2-4e5c8c1f4443
+    positionXZ: {x: 24.909184, y: -191.15976}
+    islandId: 
+    islandPointId: 
+    islandPointScale: 1
+    structurePreset: {fileID: 0}
+    shape: 0
+    width: 0.8
+    depth: 0.8
+    radius: 0.4
+    height: 0.6
+    turn: 0
+    top: 0
+    tower:
+      stemRadius: 0.02
+      stemHeight: 0.35
+      orbRadius: 0.1
+      baseRadius: 0.05
+      baseHeight: 0.03
+      lowerRampHeight: 0
+      lowerRampRadius: 0.08
+      rampHeight: 0
+      base2Radius: 0.03
+      base2Height: 0
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    towerPreset: {fileID: 0}
+    turret:
+      body:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      noseLength: 0.12
+      noseOuterRadius: 0.03
+      noseInnerRadius: 0.018
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 1
+    towerTextureScaleOverride: 0
+    towerTextureScale: 1
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    perch:
+      enabled: 0
+      perchRadius: 12
+      priority: 0
+      startPerch: 0
+      landingCurveSize: 2
+      talkEnabled: 0
+      talkRadius: 4
+      talkPrompt: Talk
+      talkText: 
+      talkBranchEvent: 
+      talkTextIfTriggered: 
+      talkTriggersEvent: 
+      talkCameraDistance: 0
+      chain: 0
+      chainGroup: 
+      chainStep: 1
+    occlusion: 0
+    occlusionStyle: 0
+    fogRepel: 1
+    fogRepelOverride: 0
+    fogRepelRadius: 0.5
+    outpost:
+      outpostId: 
+      pathId: 
+      pathT: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 1
+      width: 0.8
+      depth: 0.8
+      height: 0.6
+      wallThickness: 0.05
+      wallHeight: 0.1
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerOffset: {x: 0, y: 0}
+      columnDownstream: 0
+      towerOnDownstream: 1
+      columnUpstream: 0
+      towerOnUpstream: 1
+      columnHeight: 0.2
+      columnRadius: 0.1
+      portholes: []
+      carvings: []
+      opening: 0
+      openingWidth: 0.3
+      openingOffset: 0
+      slope: 0
+      slopeWay: 0
+      landingLength: 0.3
+      slopeLength: 1
+      slopeWidth: 0.2
+      preset: {fileID: 0}
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      bothLeft:
+        rid: -2
+  - structureId: f0313425-4aa6-4b6e-8f2d-aaf17e64c1a5
+    positionXZ: {x: 312.9137, y: 39.706528}
+    islandId: 
+    islandPointId: 
+    islandPointScale: 1
+    structurePreset: {fileID: 0}
+    shape: 0
+    width: 8.41
+    depth: 4.08
+    radius: 0.4
+    height: 4.76
+    turn: -10
+    top: 3
+    tower:
+      stemRadius: 0.02
+      stemHeight: 0.35
+      orbRadius: 0.1
+      baseRadius: 0.05
+      baseHeight: 0.03
+      lowerRampHeight: 0
+      lowerRampRadius: 0.08
+      rampHeight: 0
+      base2Radius: 0.03
+      base2Height: 0
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    towerPreset: {fileID: 0}
+    turret:
+      body:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      noseLength: 0.12
+      noseOuterRadius: 0.03
+      noseInnerRadius: 0.018
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 1
+    towerTextureScaleOverride: 0
+    towerTextureScale: 1
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    perch:
+      enabled: 0
+      perchRadius: 12
+      priority: 0
+      startPerch: 0
+      landingCurveSize: 2
+      talkEnabled: 0
+      talkRadius: 4
+      talkPrompt: Talk
+      talkText: 
+      talkBranchEvent: 
+      talkTextIfTriggered: 
+      talkTriggersEvent: 
+      talkCameraDistance: 0
+      chain: 0
+      chainGroup: 
+      chainStep: 1
+    occlusion: 0
+    occlusionStyle: 0
+    fogRepel: 1
+    fogRepelOverride: 0
+    fogRepelRadius: 0.5
+    outpost:
+      outpostId: 
+      pathId: 
+      pathT: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 1
+      width: 8.41
+      depth: 4.08
+      height: 4.76
+      wallThickness: 1
+      wallHeight: 4.06
+      tower:
+        stemRadius: 0.3
+        stemHeight: 7
+        orbRadius: 0.7
+        baseRadius: 0.62
+        baseHeight: 0.3
+        lowerRampHeight: 0.68
+        lowerRampRadius: 1
+        rampHeight: 0.56
+        base2Radius: 0.3
+        base2Height: 0.17
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes:
+        - around: 0
+          upDown: 20
+          size: 35
+          edgeComplexity: 5
+          edgeDepth: 0.35
+          edgeUnevenness: 0.6
+          edgeRoundness: 0.5
+        holesInList: 1
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+        pipeConnectors: []
+      towerOffset: {x: 0, y: 0}
+      columnDownstream: 0
+      towerOnDownstream: 1
+      columnUpstream: 0
+      towerOnUpstream: 1
+      columnHeight: 0.2
+      columnRadius: 0.1
+      portholes:
+      - enabled: 1
+        face: 1
+        radius: 1
+        height: 4.65
+        offsetAlong: -0.8031254
+        boreDepth: 1.45
+      carvings:
+      - enabled: 1
+        carvingName: PawnRight
+        face: 1
+        height: 6.64
+        offsetAlong: 0
+        scale: 3.77
+        strength: 27.16
+        rotation: 0
+      opening: 0
+      openingWidth: 0.3
+      openingOffset: 0
+      slope: 0
+      slopeWay: 0
+      landingLength: 0.3
+      slopeLength: 1
+      slopeWidth: 0.2
+      preset: {fileID: 11400000, guid: ca13bf101d864164a82c093ec5be4c3d, type: 2}
+      towerPreset: {fileID: 11400000, guid: 56f80acdd2f1fb747be0058a3dda0bb7, type: 2}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+          pipeConnectors: []
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 1
+      towerTextureScale: 0.1
+      towerPowerWarpEffect: 0
+      towerPowerWarpPreset: {fileID: 0}
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      bothLeft:
+        rid: -2
+  cameraClamps: []
+  junctionScriptObject: {fileID: 3543737601092306643, guid: cdc03d5a67a4c8a4ca447c17a1a65a6b, type: 3}
+  arenaPrefab: {fileID: 6685816687890925279, guid: 1f8a1bc0973719f48851a1d2efa25504, type: 3}
+  arenaEntrancePrefab: {fileID: 3190444306040296516, guid: fb37ce94a14f8f24a9a64d50b2d45a57, type: 3}
+  arenaDoorScene: Waves1
+  obstaclePrefab: {fileID: 5547052044951733551, guid: 343705c9ba8011941978eabad3d8f143, type: 3}
+  shopPrefab: {fileID: 5139625902506829726, guid: 4cf4b2f660ffe3a47a1134471c985525, type: 3}
+  riverMaterial: {fileID: 2100000, guid: df48e831018dc444dbc6635b9fe63f5c, type: 2}
+  waterMaterial: {fileID: 2100000, guid: 23355fb4d7f054041b2040aaa843e46d, type: 2}
+  arenaWallMaterial: {fileID: 2100000, guid: df48e831018dc444dbc6635b9fe63f5c, type: 2}
+  arenaDoorMaterial: {fileID: 0}
+  arenaNumeralMaterial: {fileID: 2100000, guid: e959b24ea75b7b341ab2eb10b2379272, type: 2}
+  posterLibrary: {fileID: 11400000, guid: 88679f7c1c224b544ac2e67fd09d49c1, type: 2}
+  waterFilled: 1
+  waterLevel: 0.48
+  waterMouths:
+  - a: {x: 122.603905, y: 58.21247, z: 0.99126476, w: 0.1318872}
+    b: {x: 138.31572, y: 60.24203, z: 138.16855, w: 55.259106}
+    c: {x: 15.842361, y: 15.930395, z: 2, w: 0}
+    d: {x: 0, y: 0, z: 0, w: 0}
+  - a: {x: 122.603905, y: 58.21247, z: -0.44072512, w: -0.89764214}
+    b: {x: 117.18431, y: 43.325954, z: 112.8739, w: 45.710175}
+    c: {x: 15.842361, y: 16.08448, z: 2, w: 0}
+    d: {x: 0, y: 0, z: 0, w: 0}
+  - a: {x: 172.3416, y: -3.7687833, z: -0.9995477, w: -0.03007395}
+    b: {x: 159.38065, y: -6.1314836, z: 159.41829, w: -1.2081363}
+    c: {x: 13.174549, y: 13.242582, z: 2, w: 0}
+    d: {x: 0, y: 0, z: 0, w: 0}
+  - a: {x: 172.3416, y: -3.7687833, z: -0.024292689, w: -0.9997049}
+    b: {x: 174.07643, y: -16.828611, z: 169.16167, w: -16.553804}
+    c: {x: 13.174549, y: 13.244819, z: 2, w: 0}
+    d: {x: 0, y: 0, z: 0, w: 0}
+  - a: {x: 172.3416, y: -3.7687833, z: 0.99999696, w: 0.0024607684}
+    b: {x: 185.27835, y: -1.2769468, z: 185.29045, w: -6.1969194}
+    c: {x: 13.174549, y: 13.250002, z: 2, w: 0}
+    d: {x: 0, y: 0, z: 0, w: 0}
+  - a: {x: 172.3416, y: -3.7687833, z: 0.14949974, w: 0.9887618}
+    b: {x: 170.65788, y: 9.297733, z: 175.58868, w: 8.999349}
+    c: {x: 13.174549, y: 13.20828, z: 2, w: 0}
+    d: {x: 0, y: 0, z: 0, w: 0}
+  - a: {x: 208.81357, y: -46.65258, z: -0.9994813, w: 0.032204006}
+    b: {x: 201.86734, y: -49.250984, z: 201.77185, w: -44.325367}
+    c: {x: 7.416313, y: 7.454026, z: 2, w: 0}
+    d: {x: 0, y: 0, z: 0, w: 0}
+  generatedDrop: 80
+  complexity:
+    riverRingSpacing: 0.7
+    riverFewestChannelColumns: 6
+    riverFewestRimCornerSteps: 3
+    riverNaturalRingSpacing: 0
+    riverRingSpacingMax: 3
+    riverRingSpacingDiversity: 0.68
+    riverNaturalRingSpacingMax: 0
+    riverNaturalRingSpacingDiversity: 0.9
+    riverRingBendAngle: 5
+    riverWaterSmoothStep: 0.1
+    riverPortholeSteps: 16
+    riverArchwaySteps: 5
+    riverArchwayCornerSteps: 4
+    riverFewestPoolMiddleColumns: 8
+    lakeWaterCellSize: 2
+    lakeNaturalShorelineSpacing: 5
+    lakeBankRingSpacing: 5
+    lakeFloorPointSpacing: 5
+    lakeIslandGroundCellSize: 0.2
+    lakeIslandShorelineSpacing: 0.2
+    lakeIslandLowerCellSize: 2
+    landscapeEdgeSplit: 4
+    wallCurveSteps: 12
+    wallColumnSides: 32
+    wallArchSteps: 12
+    wallPortholeSteps: 16
+    wallHoleSteps: 64
+    wallHoleCornerSteps: 32
+    wallHoleSpikeSteps: 16
+    pipeSides: 16
+    pipeStemSides: 12
+    pipeBendSteps: 4
+    pipeHubSides: 12
+    pipeTaperSteps: 8
+    tankFlowSides: 16
+    towerSides: 16
+    towerOrbRings: 12
+    towerDoughnutSides: 20
+    towerDoughnutTubeSides: 10
+    towerBrokenOrbSides: 64
+    towerBrokenOrbRings: 32
+    towerHoleEdgeSteps: 256
+    turretNoseSides: 24
+    roundStructureSides: 24
+    outpostColumnSides: 24
+    treeSides: 7
+    treeArmSides: 4
+    treeBellRings: 2
+    treeHubRings: 4
+    treeArmSteps: 2
+    treeArmRingSpacing: 0.8
+    treeJoinRows: 3
+    blobCellScale: 1.4907
+    blobFewestCells: 32
+    blobMostCells: 32
+    arenaWallSegments: 96
+    arenaArchwayFewestCrownSteps: 8
+    fishBowlSides: 48
+    fishBowlUndersideRings: 10
+    fishBowlBasinRings: 8
+    gatePuzzleCircleSides: 10
+    gatePuzzleRodSides: 6
+  defaultRiverProfile:
+    riverName: 
+    innerWidth: 1.69
+    rimWidth: 0.43
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0
+  riverProfiles:
+  - riverName: MainRiver
+    innerWidth: 3
+    rimWidth: 0.86
+    riverDepth: 1
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0
+  - riverName: Branch_04
+    innerWidth: 1.69
+    rimWidth: 0.43
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0
+  - riverName: Branch_08
+    innerWidth: 1.02
+    rimWidth: 0.31
+    riverDepth: 0.69
+    depth: 42.98
+    jointGroove: 0
+    rimHeight: 0
+  - riverName: starting river
+    innerWidth: 1.7
+    rimWidth: 2.45
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0
+  - riverName: Branch_10
+    innerWidth: 2
+    rimWidth: 0.5
+    riverDepth: 1
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: -0.25
+  - riverName: starting river2
+    innerWidth: 1.69
+    rimWidth: 1
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: -0.25
+  - riverName: Branch_14
+    innerWidth: 1.7
+    rimWidth: 2.45
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0
+  - riverName: Branch_10a
+    innerWidth: 1.69
+    rimWidth: 1
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: -0.25
+  - riverName: Branch_16
+    innerWidth: 1.5
+    rimWidth: 0.43
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: -0.3
+  - riverName: Branch_18
+    innerWidth: 2
+    rimWidth: 1
+    riverDepth: 1.3
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0
+  - riverName: SoulPoolPath2
+    innerWidth: 0.9
+    rimWidth: 0.43
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0
+  - riverName: Branch_19
+    innerWidth: 0.9
+    rimWidth: 0.43
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: -0.25
+  - riverName: SoulPoolPath4
+    innerWidth: 1.5
+    rimWidth: 0.43
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: -0.3
+  - riverName: SoulPoolPath3
+    innerWidth: 1.5
+    rimWidth: 0.43
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: -0.25
+  - riverName: Branch_07
+    innerWidth: 1.69
+    rimWidth: 0.43
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: -0.25
+  - riverName: Branch_21
+    innerWidth: 1.5
+    rimWidth: 0.43
+    riverDepth: 0.69
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: -0.3
+  - riverName: Main_00
+    innerWidth: 5
+    rimWidth: 2
+    riverDepth: 5
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0.5
+  - riverName: Branch_00
+    innerWidth: 5
+    rimWidth: 2
+    riverDepth: 5
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0.5
+  - riverName: Branch_03
+    innerWidth: 5
+    rimWidth: 2
+    riverDepth: 5
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0.5
+  - riverName: Branch_01
+    innerWidth: 5
+    rimWidth: 2
+    riverDepth: 5
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0.5
+  - riverName: Branch_02
+    innerWidth: 5
+    rimWidth: 2
+    riverDepth: 5
+    depth: 80.48
+    jointGroove: 0
+    rimHeight: 0.5
+  defaultPoolShape:
+    poolRadius: 3
+    islandRadius: 1
+    floorDepth: 0
+  poolLeadInDistance: 0.5
+  arenaLeadInDistance: 2
+  junctionLeadInDistance: 1
+  defaultArenaWall:
+    radius: 0
+    thickness: 1
+    height: 4
+    drop: 80
+  defaultArchway:
+    openingWidth: 0
+    thickness: 0
+    legHeight: 0.97
+    archHeight: 0.97
+    depth: 3.25
+  defaultDoor:
+    height: 2
+    baseWidth: 1
+    bulbRadius: 0.5
+    waistWidth: 0.6
+    waistHeight: 1
+    baseCurve: 0.4
+    frameWidth: 0.1
+    frameDepth: 0.3
+    flapRimWidth: 0.1
+    panelDepth: 0.2
+    flapWidth: 0.3
+    flapLegHeight: 0.3
+    flapCrownHeight: 0.2
+    flapCurve: 0.1
+    discRadius: 0
+    discDepth: 0.01
+    discRise: 0
+    discSideSteps: 3
+    numeralSize: 0.71
+    numeralRise: -0.025
+    numeralLift: 0.004
+  defaultDoorPreset: {fileID: 11400000, guid: 6b7325486d0e83b4c8a13303177b0117, type: 2}
+  defaultEntranceAlignment:
+    across: 0
+    up: -0.5
+    along: 0
+  arenaRunOverlap: 0
+  splineInstantiateSpacing: 0.5
+  arenaHeadOffset: 5
+  shopHeadOffset: 5
+  landscapeTilePrefab: {fileID: 849136606222838744, guid: 78fcaaa5184a3c2448e4c351b4ed9e79, type: 3}
+  landscapeTileSize: 55
+  landscapeTilesX: 14
+  landscapeTilesZ: 14
+  landscapeTileSubdivisions: 20
+  landscapeOffset: {x: -257.3, y: -353.2}
+  landscapeWorldY: 0
+  landscapeHeightOffset: -5
+  landscapeNoiseScale: 0.25
+  hillPointsOn: 0
+  landscapeMapsPreset: {fileID: 11400000, guid: 6ea8a6c66f295e04d9d091223144b9ca, type: 2}
+  fogEnabled: 1
+  fogMap: {fileID: 11400000, guid: 4062942389ca8354dbda8fa65eabcd24, type: 2}
+  fogHeightOffset: 40.5
+  fogPlaneMode: 1
+  fogZoneFadeTime: 1
+  fogZones:
+  - zoneId: 2351b95f-b773-4166-bb03-47b0680ca611
+    centreXZ: {x: 125.65937, y: -20.267138}
+    shape: 0
+    size: 402.55
+    rotation: 0
+    height: 40.5
+    edgeFade: 1
+    subdivisions: 6
+    landscapeInfluence: 1
+    riverInfluence: 0
+    smoothing: 1
+    fogLiftOffWater: 0
+    blobCount: 0
+    boundsCentreXZ: {x: 125.65937, y: -20.267138}
+    boundsSizeXZ: {x: 10, y: 10}
+  whiteGradientPos: -43.13
+  waterPreset: {fileID: 11400000, guid: 38916a31cbc5d7d438f08567bcb938f4, type: 2}
+  structurePreset: {fileID: 11400000, guid: e3582475ca772694a812ee4950de603f, type: 2}
+  landscapePreset: {fileID: 11400000, guid: 95d605fb91aefe242aa309cb4cfe1a0f, type: 2}
+  lightingPreset: {fileID: 11400000, guid: 5d4938086248cfb4fb74da04d4ca11e3, type: 2}
+  boatControlPreset: {fileID: 11400000, guid: 68414cb1f21863d419a01ca7665ba8c9, type: 2}
+  skyboxPreset: {fileID: 11400000, guid: 56518caa499bae44eb939cbca67e0924, type: 2}
+  effectsPreset: {fileID: 11400000, guid: 25fb8d37f66f5ac4698d59314a107447, type: 2}
+  lightPosition: {x: 362.3, y: 259.8, z: -7.75}
+  rippleDebugView: 0
+  distanceFadeRadius: 105.15
+  landscapeTool: {fileID: 0}
+  dataController: {fileID: 0}
+  fogFieldManager: {fileID: 0}
+  boatControl: {fileID: 0}
+  cameraController: {fileID: 0}
+  soulDisplaySlotManager: {fileID: 0}
+  pauseManager: {fileID: 0}
+  pauseMenuUI: {fileID: 0}
+  portalConfirmUI: {fileID: 0}
+  soulsOnBoatDisplayManager: {fileID: 0}
+  videoPlayerController: {fileID: 0}
+  cameraPrefab: {fileID: 5450230635296789988, guid: fe8178a8b0cae4447b5ffd9ae4e14c6d, type: 3}
+  dataControllerPrefab: {fileID: 3035356737094321521, guid: 6b22932c3e7b0874081f1cf19cb45440, type: 3}
+  pauseManagerScriptPrefab: {fileID: 6401531644574261173, guid: bbbf8fae451ede54099f8b840c7f35f3, type: 3}
+  portalConfirmUIScriptPrefab: {fileID: 2016724640348184634, guid: 50d0c938afb39ff46804f74b97ba6334, type: 3}
+  soulsOnBoatDisplayScriptPrefab: {fileID: 6589475697257968682, guid: 9848bdf02a10a194e94177b011aa6f0e, type: 3}
+  arenaSoulsWindowPrefab: {fileID: 2675583118917958499, guid: 088dabe833b2e2840b3fd741cc7e2c0e, type: 3}
+  videoPlayerControllerPrefab: {fileID: 1767529683728726655, guid: 91ac232e9d3af38488cc6119a5e54bc8, type: 3}
+  canvasParentPrefab: {fileID: 6421436115045962104, guid: 101379c0820e7ea4482066818e3876df, type: 3}
+  pauseMenuPrefab: {fileID: 6766265105239688246, guid: 8789cad67eb9fa74592325b13b52c09d, type: 3}
+  boatHUDPrefab: {fileID: 1594418580111063344, guid: 7cd1490137fabfd4592c5b30018d5f4c, type: 3}
+  soulsOnBoatDisplayPrefab: {fileID: 119181983208249819, guid: c491e8905455bae4a9e9846dc5636c90, type: 3}
+  orbsCounterPrefab: {fileID: 6410123795611025558, guid: f7834076e3f155f479d6773e68cb88a6, type: 3}
+  shopTooltipPrefab: {fileID: 3280615064872562827, guid: 98f47fd9a15190a4ba4ad6d946e45e4c, type: 3}
+  startingAudio: {fileID: 8300000, guid: f730c15c560286f48a7842f306ddc412, type: 3}
+  startingAudioLooped: 1
+  startingAudioFadeIn: 2
+  musicController: {fileID: 0}
+  targetScenePath: Assets/Scenes/LevelSelectWorlds/NewLevel1a.unity
+  openingSequenceStartPos: {x: 143.3325, y: 0, z: -12.623}
+  boatStartNodeId: 
+  boatStartDoorArena: 
+  boatStartDoorEntrance: 0
+  boatStartDoorWall: 3296077b-6d32-45db-bc42-a5ae62c047dc
+  boatStartDoorWallNode: 22eef711-6777-4d14-ba85-ec8ac6458ca9
+  boatStartFacing: 11
+  boatDesignPreset: {fileID: 11400000, guid: bb4eb0ee1961e514fb90680d01841dd3, type: 2}
+  playtestBoatNodeId: 10e4b705-606d-4e59-ac7f-7c7191c5a771
+  canvasOriginX: 0
+  canvasOriginZ: 0
+  canvasUnitsPerPixel: 0.1
+  canvasWorldY: 0
+  soulRoutes:
+  - routeId: b6ea679c
+    displayName: Route 1
+    originNodeId: 23459a80-879b-4efc-9c8c-54f2f8ac1539
+    originRadius: 2
+    bandWidth: 0.6
+    editorColor: {r: 0.45, g: 0.85, b: 1, a: 1}
+    souls: []
+    points:
+    - kind: 0
+      nodeId: dfe329d6-6471-48bf-b9be-01bc324da51c
+      lakePositionXZ: {x: 0, y: 0}
+      lakeId: 
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: adfd2fdf84324f8ba333f2929ed848a9
+      triggersEvent: 
+  - routeId: 287ea172
+    displayName: Pool at Branch_01 node 5
+    originNodeId: 0a734a69-2934-4900-b982-3154f93c782c
+    originRadius: 2
+    bandWidth: 0.6
+    editorColor: {r: 0.45, g: 0.85, b: 1, a: 1}
+    souls: []
+    points:
+    - kind: 0
+      nodeId: 0a734a69-2934-4900-b982-3154f93c782c
+      lakePositionXZ: {x: 0, y: 0}
+      lakeId: 
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+    - kind: 0
+      nodeId: 23459a80-879b-4efc-9c8c-54f2f8ac1539
+      lakePositionXZ: {x: 0, y: 0}
+      lakeId: 
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }

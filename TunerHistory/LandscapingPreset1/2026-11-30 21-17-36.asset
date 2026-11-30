@@ -1,0 +1,608 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63b5e58646243ab499dcd12e819a9a15, type: 3}
+  m_Name: LandscapingPreset1
+  m_EditorClassIdentifier: Assembly-CSharp::LevelSelectLandscapePreset
+  landscapeShading:
+    baseColour: {r: 0.13363297, g: 0.31132078, b: 0.16396993, a: 1}
+    variants:
+    - colour: {r: 0.23874155, g: 0.3490566, b: 0.25488523, a: 1}
+      grainSize: 0.31
+      grainStrength: 0.192
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 0, g: 0, b: 0, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 1, g: 1, b: 1, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+    - colour: {r: 0.22467962, g: 0.31132078, b: 0.23735882, a: 1}
+      grainSize: 0.54
+      grainStrength: 0.23
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0.08182034, g: 0.13207549, b: 0.08638899, a: 1}
+        key1: {r: 0.10980392, g: 0.15294118, b: 0.11372549, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 8888
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0.10679956, g: 0.1509434, b: 0.11019524, a: 1}
+        key1: {r: 0.37170565, g: 0.54088044, b: 0.31806487, a: 1}
+        key2: {r: 0.37254903, g: 0.5411765, b: 0.31764707, a: 0}
+        key3: {r: 0.6745463, g: 1, b: 0.5707547, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 1329
+        ctime1: 12874
+        ctime2: 17775
+        ctime3: 24254
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 4
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+    - colour: {r: 0.6792453, g: 0.6011481, b: 0.47098613, a: 1}
+      grainSize: 0.1
+      grainStrength: 0.529
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0.19496846, g: 0.18774597, b: 0.1833194, a: 1}
+        key1: {r: 0.2201653, g: 0.2286611, b: 0.27672952, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0.21960784, g: 0.22745098, b: 0.27655149, a: 1}
+        key1: {r: 0.37106913, g: 0.34136358, b: 0.27655149, a: 1}
+        key2: {r: 0.7924528, g: 0.7512716, b: 0.63047343, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 7143
+        ctime1: 11712
+        ctime2: 26787
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 3
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+    - colour: {r: 0.24528301, g: 0.22615401, b: 0.20941615, a: 1}
+      grainSize: 0.74
+      grainStrength: 0.234
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0.12578613, g: 0.11668838, b: 0.11820467, a: 1}
+        key1: {r: 0.12578613, g: 0.11668838, b: 0.11820467, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0.1254902, g: 0.11764706, b: 0.11764706, a: 1}
+        key1: {r: 0.34117648, g: 0.29411766, b: 0.29411766, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 14785
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+    - colour: {r: 0.27006942, g: 0.4811321, b: 0.29979655, a: 1}
+      grainSize: 0.2
+      grainStrength: 0.3
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 0, g: 0, b: 0, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 1, g: 1, b: 1, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+    - colour: {r: 0.786, g: 0.786, b: 0.786, a: 1}
+      grainSize: 0.2
+      grainStrength: 0.26
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0.012165591, b: 0.1509434, a: 1}
+        key1: {r: 0.20155443, g: 0.20981455, b: 0.27044016, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 27825
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0.20392157, g: 0.21176471, b: 0.27058825, a: 1}
+        key1: {r: 0.36404803, g: 0.46083975, b: 0.49685526, a: 1}
+        key2: {r: 0.9840708, g: 0.9864952, b: 0.9873973, a: 0}
+        key3: {r: 1, g: 1, b: 1, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 7226
+        ctime1: 26164
+        ctime2: 37627
+        ctime3: 60884
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 4
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+    colourA: {r: 0.14901961, g: 0.30980393, b: 0.17254902, a: 1}
+    grainSizeA: 0.31
+    grainStrengthA: 0.192
+    colourB: {r: 0.14831792, g: 0.31132078, b: 0.17160402, a: 1}
+    grainSizeB: 0.54
+    grainStrengthB: 0.23
+    colourC: {r: 0, g: 0.5377358, b: 0.3581865, a: 1}
+    grainSizeC: 0.2
+    grainStrengthC: 0.285
+    colourD: {r: 0.031772878, g: 0.3962264, b: 0.12925969, a: 1}
+    grainSizeD: 0.2
+    grainStrengthD: 0.3
+    landscapeVariant: 1
+    redVariant: 3
+    blueVariant: 5
+    yellowVariant: 2
+    paintDesignationsSeeded: 1
+    variantTicksSeeded: 1
+    spikes: 1
+    spikeGrooveSoftness: 0.5
+    spikeGrooveDarkness: 0.35
+    spikeGrooveResolution: 256
+    naturalRunVariant: 1
+    naturalRunOuterFacesVariant: 1
+    naturalRunOuterFacesSeeded: 1
+    basinVariant: 2
+    basinReach: 0.31
+    basinFade: 0.19
+    basinDesignationSeeded: 1
+    treeVariant: 1
+    blobStructureVariant: 1
+    lakeVariant: 1
+    lakeBasinVariant: 2
+    lakeBasinReach: 0.27
+    lakeBasinFade: 0.23
+    lakeIslandVariant: 1
+    lakeIslandBasinVariant: 2
+    lakeIslandBasinReach: 0.73
+    lakeIslandBasinFade: 1.14
+    lakeBasinsSeeded: 1
+    treeBlobDesignationsSeeded: 1
+    decalSheet: {fileID: 2800000, guid: 6de4274286365c041ae50acfb5fe69c7, type: 2}
+    decalSheetColumns: 2
+    decalSheetRows: 2
+    decalSheetHeld: 3
+    decalSheetCellPixels: 256
+    decalSheetDrawings:
+    - 386bebbe8d9c7a44183051e467721775
+    - 78e80040c4b1b8a498b5e4bf6f14b99f
+    - ffde89787101be24a8242bd08a453d3c
+    decalGroups:
+    - name: Decal Group 1
+      variantTicks: 19
+      onVariantA: 0
+      onVariantB: 0
+      onVariantC: 0
+      onVariantD: 0
+      onLandscape: 1
+      onSpikes: 1
+      onTrees: 1
+      onRed: 1
+      onBlue: 1
+      onYellow: 1
+      amount: 0.722
+      opacity: 0.572
+      spacing: 6.46
+      tiled: 1
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 0.04
+      scaleMax: 0.09
+      rotate: 0
+      rotateAmount: 0.5
+      blendMode: 5
+      drawings:
+      - 78e80040c4b1b8a498b5e4bf6f14b99f
+      seed: 1
+    - name: Decal Group 2
+      variantTicks: 8
+      onVariantA: 0
+      onVariantB: 0
+      onVariantC: 0
+      onVariantD: 0
+      onLandscape: 1
+      onSpikes: 0
+      onTrees: 0
+      onRed: 1
+      onBlue: 1
+      onYellow: 1
+      amount: 0.689
+      opacity: 0.563
+      spacing: 2.37
+      tiled: 1
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 0.04
+      scaleMax: 0.09
+      rotate: 0
+      rotateAmount: 0.5
+      blendMode: 5
+      drawings:
+      - 386bebbe8d9c7a44183051e467721775
+      seed: 2
+    - name: RockTexturing
+      variantTicks: 32
+      onVariantA: 0
+      onVariantB: 0
+      onVariantC: 0
+      onVariantD: 0
+      onLandscape: 1
+      onSpikes: 0
+      onTrees: 0
+      onRed: 1
+      onBlue: 1
+      onYellow: 1
+      amount: 0
+      opacity: 0.897
+      spacing: 8.37
+      tiled: 1
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 0.04
+      scaleMax: 0.09
+      rotate: 0
+      rotateAmount: 0.5
+      blendMode: 5
+      drawings:
+      - ffde89787101be24a8242bd08a453d3c
+      seed: 3
+    normalDecalSheet: {fileID: 2800000, guid: 87566e6c6b08bbe4e9c32a42362e06cb, type: 2}
+    normalDecalSheetColumns: 2
+    normalDecalSheetRows: 1
+    normalDecalSheetHeld: 2
+    normalDecalSheetCellPixels: 256
+    normalDecalSheetDrawings:
+    - 51c6e6a0661a1754b9a0d70b36ebcf4b
+    - 27113de85fdb57e4c8e22139b92a0fb5
+    normalDecalGroups:
+    - name: Normal Map Group 1
+      variantTicks: 3
+      onVariantA: 0
+      onVariantB: 0
+      onVariantC: 0
+      onVariantD: 0
+      onLandscape: 1
+      onSpikes: 0
+      onTrees: 0
+      onRed: 1
+      onBlue: 1
+      onYellow: 1
+      strength: 30.4
+      spacing: 52
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      seed: 1
+      drawings:
+      - 51c6e6a0661a1754b9a0d70b36ebcf4b
+    - name: Normal Map Group 2
+      variantTicks: 12
+      onVariantA: 0
+      onVariantB: 0
+      onVariantC: 0
+      onVariantD: 0
+      onLandscape: 1
+      onSpikes: 0
+      onTrees: 0
+      onRed: 1
+      onBlue: 1
+      onYellow: 1
+      strength: 4.8
+      spacing: 1.2
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      seed: 2
+      drawings:
+      - 51c6e6a0661a1754b9a0d70b36ebcf4b
+    - name: RocksNormals
+      variantTicks: 32
+      onVariantA: 0
+      onVariantB: 0
+      onVariantC: 0
+      onVariantD: 0
+      onLandscape: 1
+      onSpikes: 0
+      onTrees: 0
+      onRed: 1
+      onBlue: 1
+      onYellow: 1
+      strength: 33.6
+      spacing: 26.5
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      seed: 3
+      drawings:
+      - 27113de85fdb57e4c8e22139b92a0fb5

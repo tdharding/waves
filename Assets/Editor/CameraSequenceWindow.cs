@@ -48,6 +48,7 @@ public class CameraSequenceWindow : EditorWindow
 
     // Set while a shot card is drawn in the Cm View: its Set View Target button.
     private System.Action _cmViewSetTarget;
+    private System.Action _cmViewSetBlurPoint;
 
     // The Cm View card's Volume foldout: the shot's own profile, drawn by Unity's Volume Profile editor.
     private const string VolumeOpenKey = "CameraSequenceWindow_VolumeOpen";
@@ -291,13 +292,54 @@ public class CameraSequenceWindow : EditorWindow
                 $"Overwrite '{p.name}' with the storyboard and its cameras as they are now?", "Save", "Cancel"))
             return;
 
+        WritePreset(_sequence);
+        _nextDirtyCheck = 0;
+        RedrawPreviews();
+    }
+
+    // The storyboard and its cameras as they are now, into its preset — with or without a storyboard window open.
+    private static void WritePreset(CameraSequence sequence)
+    {
+        var p = sequence.preset;
         Undo.RecordObject(p, "Save Camera Sequence Preset");
-        CameraSequencePresetIO.Capture(_sequence, p, true);
+        CameraSequencePresetIO.Capture(sequence, p, true);
         EditorUtility.SetDirty(p);
         AssetDatabase.SaveAssetIfDirty(p);
         // The links it may just have added live in the scene.
-        MarkSequenceChanged();
+        EditorUtility.SetDirty(sequence);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(sequence);
+        if (!Application.isPlaying) UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(sequence.gameObject.scene);
         Debug.Log($"[CameraSequenceWindow] Saved to '{p.name}': {p.shots.Count} shots, {p.storedObjects.Count} linked objects.");
+    }
+
+    // ── Play ────────────────────────────────────────────────────────────
+    // The game plays the saved preset, never the storyboard as it stands — so pressing Play with changes not yet
+    // saved shows something other than the Cm View and the thumbnails do (a Blur Distance set here, an old one
+    // played there). Asked about as Play is pressed, whether or not a storyboard window is open.
+    [InitializeOnLoadMethod]
+    private static void AskToSaveBeforePlay()
+    {
+        EditorApplication.playModeStateChanged += change =>
+        {
+            if (change != PlayModeStateChange.ExitingEditMode) return;
+
+            // A camera mid-preview isn't where it was placed — put back first, or it reads as a change.
+            foreach (var w in Resources.FindObjectsOfTypeAll<CameraSequenceWindow>()) w.StopPreview();
+
+            foreach (var sequence in FindObjectsByType<CameraSequence>(FindObjectsInactive.Include))
+            {
+                var p = sequence.preset;
+                if (p == null || !CameraSequencePresetIO.Differs(sequence, p)) continue;
+
+                bool save = EditorUtility.DisplayDialog("Unsaved storyboard",
+                    $"The storyboard has changes not saved to the preset '{p.name}'.\n\n" +
+                    "The game plays the saved preset, so it will not match the Cm View until they are saved.",
+                    "Save", "Play Without Saving");
+                if (save) WritePreset(sequence);
+                Debug.Log($"[CameraSequenceWindow] Play with unsaved storyboard changes to '{p.name}': " +
+                          (save ? "saved first." : "played without saving — the game plays the preset as last saved."));
+            }
+        };
     }
 
     private void SaveAsNewPreset()
@@ -678,6 +720,7 @@ public class CameraSequenceWindow : EditorWindow
         shot.FindPropertyRelative("endCamera").objectReferenceValue = null;
         shot.FindPropertyRelative("viewTarget").objectReferenceValue = null;
         shot.FindPropertyRelative("viewTargetPath").stringValue = string.Empty;
+        shot.FindPropertyRelative("viewTargetPoint").boolValue  = false;
         shot.FindPropertyRelative("characterAnimations").ClearArray();
         // Its own Volume, made fresh from the Level Select profile — never the shot before's.
         shot.FindPropertyRelative("volumeProfile").objectReferenceValue = null;
@@ -843,7 +886,7 @@ public class CameraSequenceWindow : EditorWindow
         EditorGUI.DrawRect(new Rect(card.xMax - k, card.y, k, card.height), c);
     }
 
-    // The shot's own fog distance, in place of the world's White Fade Radius. Ticking it starts from the
+    // The shot's own fog distance, in place of the world's Plane 2 Distant Fade Radius. Ticking it starts from the
     // Radius the world is showing.
     private static void DrawFogDistance(SerializedProperty shot)
     {
@@ -852,15 +895,23 @@ public class CameraSequenceWindow : EditorWindow
 
         EditorGUI.BeginChangeCheck();
         EditorGUILayout.PropertyField(on, new GUIContent("Fog Distance Override",
-            "On: for this shot the fog is full at Fog Distance from its centre, instead of the world's White Fade Radius. " +
+            "On: for this shot the fog is full at Fog Distance from its centre, instead of the world's Plane 2 Distant Fade Radius. " +
             "Shown live in the Cm View."));
         if (EditorGUI.EndChangeCheck() && on.boolValue && distance.floatValue <= 0f)
-            distance.floatValue = Shader.GetGlobalFloat("_WhiteFadeRadius");
+            distance.floatValue = Shader.GetGlobalFloat("_DistantFadeRadius2");
 
         if (!on.boolValue) return;
         using (new EditorGUI.IndentLevelScope())
             EditorGUILayout.PropertyField(distance, new GUIContent("Fog Distance",
                 "Metres from the fog's centre to where it is full, for this shot."));
+    }
+
+    // "shots.Array.data[3]" → 3.
+    private static int ShotIndexOf(SerializedProperty shot)
+    {
+        string path = shot.propertyPath;
+        int open = path.LastIndexOf('[');
+        return open >= 0 && int.TryParse(path.Substring(open + 1, path.Length - open - 2), out int i) ? i : -1;
     }
 
     // What the camera keeps its height to. Picked by clicking it in the Cm View; the height is learned from
@@ -869,10 +920,18 @@ public class CameraSequenceWindow : EditorWindow
     {
         var target = shot.FindPropertyRelative("viewTarget");
         EditorGUI.BeginChangeCheck();
-        EditorGUILayout.PropertyField(target, new GUIContent("View Target",
+        var dropped = (Transform)EditorGUILayout.ObjectField(new GUIContent("View Target",
             "Optional. What the camera keeps its height to: as the shot starts the camera stands its height above it, " +
-            "and its whole movement goes with it. Pick it by clicking it in the Cm View (Set View Target)."));
-        if (EditorGUI.EndChangeCheck()) CameraSequenceViewTargets.LearnHeight(shot);
+            "and its whole movement goes with it. Pick it by clicking it in the Cm View (Set View Target). Anything but " +
+            "a Sequence Character becomes an empty point there, kept with the shot, so rebuilt geometry never unlinks it."),
+            target.objectReferenceValue, typeof(Transform), true);
+        if (EditorGUI.EndChangeCheck())
+        {
+            // Made after this GUI pass, straight on the sequence (as Set View Target in the Cm View is).
+            var sequence = shot.serializedObject.targetObject as CameraSequence;
+            int index    = ShotIndexOf(shot);
+            EditorApplication.delayCall += () => CameraSequenceViewTargets.SetTarget(sequence, index, dropped);
+        }
 
         if (inCmView && _cmViewSetTarget != null)
         {
@@ -883,6 +942,10 @@ public class CameraSequenceWindow : EditorWindow
                     if (GUILayout.Button(new GUIContent("Set View Target",
                             "Then click what the camera should keep its height to, in the view on the left. Esc cancels.")))
                         _cmViewSetTarget();
+                using (new EditorGUI.DisabledScope(cam == null || target.objectReferenceValue == null || Application.isPlaying))
+                    if (GUILayout.Button(new GUIContent("Look at View Target",
+                            "Turns the camera to face its View Target, where it stands. For a camera that has lost its view.")))
+                        LookAtViewTarget(cam, target.objectReferenceValue as Transform);
             }
         }
 
@@ -893,11 +956,72 @@ public class CameraSequenceWindow : EditorWindow
                                            EditorStyles.miniLabel);
         }
 
-        var focus = shot.FindPropertyRelative("focusViewTarget");
+        // The two focus toggles are one or the other: turning one on turns the other off.
+        var focus     = shot.FindPropertyRelative("focusViewTarget");
+        var focusBoat = shot.FindPropertyRelative("focusTrackBoat");
         using (new EditorGUI.DisabledScope(target.objectReferenceValue == null))
+        {
+            EditorGUI.BeginChangeCheck();
             EditorGUILayout.PropertyField(focus, new GUIContent("Focus On View Target",
                 "On: the Volume's Depth of Field Focus Distance is kept at how far the camera stands from the View " +
-                "Target, every frame — an animated camera stays focused on it as it moves. Off: the Volume's own Focus Distance."));
+                "Target, every frame — an animated camera stays focused on it as it moves. Turns Focus Track Boat off. " +
+                "Off: the Volume's own Focus Distance."));
+            if (EditorGUI.EndChangeCheck() && focus.boolValue) focusBoat.boolValue = false;
+        }
+
+        EditorGUI.BeginChangeCheck();
+        EditorGUILayout.PropertyField(focusBoat, new GUIContent("Focus Track Boat",
+            "On: the Volume's Depth of Field Focus Distance is kept at how far the camera stands from the boat, every " +
+            "frame — kept on it as it moves. Turns Focus On View Target off. Off: the Volume's own Focus Distance. " +
+            "Shown in the Cm View with the boat where it stands in the scene."));
+        if (EditorGUI.EndChangeCheck() && focusBoat.boolValue) focus.boolValue = false;
+
+        var blur = shot.FindPropertyRelative("blurDistance");
+        EditorGUI.BeginChangeCheck();
+        float blurDistance = EditorGUILayout.FloatField(new GUIContent("Blur Distance",
+            "The background is fully blurred from this far in front of the camera back, the focus kept sharp — the " +
+            "Volume's Depth of Field Aperture and Focal Length are worked out to do it. 0: off, the Volume's own lens. " +
+            (inCmView && _cmViewSetBlurPoint != null ? "Pick it by clicking in the view (Set Blur Point)."
+                                                      : "Set Blur Point in the Cm View picks it.") +
+            " Shown in the Cm View."), blur.floatValue);
+        if (EditorGUI.EndChangeCheck()) blur.floatValue = Mathf.Max(0f, blurDistance);
+
+        if (inCmView && _cmViewSetBlurPoint != null)
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Space(EditorGUIUtility.labelWidth);
+                using (new EditorGUI.DisabledScope(cam == null || Application.isPlaying))
+                    if (GUILayout.Button(new GUIContent("Set Blur Point",
+                            "Then click what should be fully blurred, from there back, in the view on the left. Esc cancels.")))
+                        _cmViewSetBlurPoint();
+            }
+    }
+
+    // Turns the camera (not its position) to face the middle of what the View Target draws — its pivot when it
+    // draws nothing — level, no roll. Undoable.
+    private static void LookAtViewTarget(CinemachineCamera cam, Transform target)
+    {
+        if (cam == null || target == null) return;
+        Vector3 aim = target.position;
+        var renderers = target.GetComponentsInChildren<Renderer>();
+        if (renderers.Length > 0)
+        {
+            var bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            aim = bounds.center;
+        }
+
+        var t = cam.transform;
+        Vector3 to = aim - t.position;
+        if (to.sqrMagnitude < 1e-8f)
+        {
+            Debug.LogWarning($"[CameraSequenceWindow] Look at View Target: '{cam.name}' stands on '{target.name}' — nothing to turn to.");
+            return;
+        }
+        Vector3 up = Mathf.Abs(Vector3.Dot(to.normalized, Vector3.up)) > 0.999f ? t.forward : Vector3.up;
+        Undo.RecordObject(t, "Look at View Target");
+        t.rotation = Quaternion.LookRotation(to, up);
+        Debug.Log($"[CameraSequenceWindow] Look at View Target: '{cam.name}' turned to face '{target.name}' at {aim}.");
     }
 
     // In the Cm View only: the shot's own Volume, its overrides edited in place — no other shot shares it.
@@ -1073,7 +1197,8 @@ public class CameraSequenceWindow : EditorWindow
     /// For the Cm View: draws shot <paramref name="index"/>'s card (as in the storyboard, less the reorder buttons and
     /// thumbnail) through the open storyboard showing <paramref name="sequence"/>. False when no storyboard shows it.
     /// </summary>
-    public static bool DrawShotInCmView(CameraSequence sequence, int index, System.Action setViewTarget)
+    public static bool DrawShotInCmView(CameraSequence sequence, int index, System.Action setViewTarget,
+                                        System.Action setBlurPoint)
     {
         if (sequence == null) return false;
         var w = Resources.FindObjectsOfTypeAll<CameraSequenceWindow>().FirstOrDefault(x => x._sequence == sequence);
@@ -1085,14 +1210,16 @@ public class CameraSequenceWindow : EditorWindow
         if (index < 0 || index >= shots.arraySize) return false;
 
         w._characters      = FindObjectsByType<SequenceCharacter>(FindObjectsInactive.Exclude);
-        w._cmViewSetTarget = setViewTarget;
+        w._cmViewSetTarget    = setViewTarget;
+        w._cmViewSetBlurPoint = setBlurPoint;
         try
         {
             w.DrawShot(shots, index, DialogueTiming.Read(), true);
         }
         finally
         {
-            w._cmViewSetTarget = null;
+            w._cmViewSetTarget    = null;
+            w._cmViewSetBlurPoint = null;
         }
         so.ApplyModifiedProperties();
         return true;
@@ -1520,7 +1647,7 @@ public class CameraSequenceWindow : EditorWindow
         _previewRig ??= new CinemachinePreviewRig();
         var shot    = i < _sequence.shots.Count ? _sequence.shots[i] : null;
         var focusOn = CameraSequenceFogPreview.FocusFor(shot);
-        if (_previewRig.Render(cam, target, null, focusOn, null, shot?.volumeProfile))
+        if (_previewRig.Render(cam, target, null, focusOn, null, shot?.volumeProfile, shot != null ? shot.blurDistance : 0f))
             GUI.DrawTexture(rect, target, ScaleMode.StretchToFill, false);
     }
 

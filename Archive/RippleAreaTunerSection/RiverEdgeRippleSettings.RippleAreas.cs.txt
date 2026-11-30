@@ -1,0 +1,68 @@
+// Slices of Assets/ScriptsData/LevelSelectScripts/RiverEdgeRippleSettings.cs as of 2026-11-15,
+// before the Ripple Areas section moved to RippleAreaPreset. Not compiled (outside Assets/).
+
+// ── The fields ──
+    [Header("Ripple Areas")]
+
+    [Tooltip("How much lighter the water goes on the crest of a Ripple Area's wave (the up " +
+             "waves). Ripple Areas are placed in a lake in the External Environment Designer " +
+             "(Add ▾ > Ripple Area). 0 = no lightening.")]
+    [Min(0f)] public float rippleAreaUpBrightness = 0.06f;
+
+    [Tooltip("How much darker the water goes in the trough of a Ripple Area's wave (the down " +
+             "waves). 0 = no darkening.")]
+    [Min(0f)] public float rippleAreaDownBrightness = 0.06f;
+
+    [Tooltip("Metres from one wave's crest to the next.")]
+    [Min(0.001f)] public float rippleAreaSpacing = 0.3f;
+
+    [Tooltip("Metres per second the waves travel — out from the middle on a Radial area, along " +
+             "its Angle on a Linear one. Negative runs them the other way; 0 holds them still.")]
+    public float rippleAreaSpeed = 0.06f;
+
+    [Tooltip("How far the waves are bent out of true, in wave spacings, so they aren't uniform. " +
+             "0 = perfect rings and straight lines.")]
+    public float rippleAreaDistortStrength = 1.5f;
+
+    [Tooltip("How fine that bending's noise is, in world space. Small numbers are long slow " +
+             "wanders.")]
+    public float rippleAreaDistortScale = 0.8f;
+
+    [Tooltip("How far the lake's water rises on a crest and sinks in a trough, in metres — and the " +
+             "boat with it. How smooth the waves come out is the lake water's grid (Complexity > " +
+             "Lakes > Water Cell Size), which wants to be a quarter of the Spacing or finer. The " +
+             "world is small (the boat is about 0.4 across). 0 = the water stays flat.")]
+    public float rippleAreaWaveHeight = 0.02f;
+
+// ── In None ──
+357:            rippleAreaUpBrightness = 0f, rippleAreaDownBrightness = 0f, rippleAreaWaveHeight = 0f,
+
+// ── The ids ──
+    private static readonly int RippleAreaUpId              = Shader.PropertyToID("_RiverRippleAreaUp");
+    private static readonly int RippleAreaDownId            = Shader.PropertyToID("_RiverRippleAreaDown");
+    private static readonly int RippleAreaSpacingId         = Shader.PropertyToID("_RiverRippleAreaSpacing");
+    private static readonly int RippleAreaSpeedId           = Shader.PropertyToID("_RiverRippleAreaSpeed");
+    private static readonly int RippleAreaDistortStrengthId = Shader.PropertyToID("_RiverRippleAreaDistortStrength");
+    private static readonly int RippleAreaDistortScaleId    = Shader.PropertyToID("_RiverRippleAreaDistortScale");
+    private static readonly int RippleAreaWaveHeightId      = Shader.PropertyToID("_RiverRippleAreaWaveHeight");
+
+// ── In Apply() ──
+        Shader.SetGlobalFloat(RippleAreaUpId,              rippleAreaUpBrightness);
+        Shader.SetGlobalFloat(RippleAreaDownId,            rippleAreaDownBrightness);
+        Shader.SetGlobalFloat(RippleAreaSpacingId,         rippleAreaSpacing);
+        Shader.SetGlobalFloat(RippleAreaSpeedId,           rippleAreaSpeed);
+        Shader.SetGlobalFloat(RippleAreaDistortStrengthId, rippleAreaDistortStrength);
+        Shader.SetGlobalFloat(RippleAreaDistortScaleId,    rippleAreaDistortScale);
+        Shader.SetGlobalFloat(RippleAreaWaveHeightId,      rippleAreaWaveHeight);
+        // The boat works the same wave out on the CPU, so it is handed the same numbers.
+        RippleAreas.TakeSettings(rippleAreaSpacing, rippleAreaSpeed, rippleAreaDistortStrength,
+                                 rippleAreaDistortScale, rippleAreaWaveHeight);
+
+// ── In CopyFrom() ──
+        rippleAreaUpBrightness    = other.rippleAreaUpBrightness;
+        rippleAreaDownBrightness  = other.rippleAreaDownBrightness;
+        rippleAreaSpacing         = other.rippleAreaSpacing;
+        rippleAreaSpeed           = other.rippleAreaSpeed;
+        rippleAreaDistortStrength = other.rippleAreaDistortStrength;
+        rippleAreaDistortScale    = other.rippleAreaDistortScale;
+        rippleAreaWaveHeight      = other.rippleAreaWaveHeight;

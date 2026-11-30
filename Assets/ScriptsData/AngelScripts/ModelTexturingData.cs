@@ -55,6 +55,59 @@ public class ModelTexturingData : ScriptableObject
         // only paints this group's faces.
         public List<Decal> decals = new List<Decal>();
 
+        // NomKabar Stone: the group takes one of the NomKabar Structure Material Tuner's stone types
+        // (0 = A … 3 = D …) instead of its Colour Fill — its colour or gradient, grain and stone
+        // decals, baked into the shade map at Bake. Laid off the model's own rest pose rather than
+        // the world, like the gate puzzle's handle, so the stone goes with the model. stoneSource is
+        // the structure preset whose stone types are read. Scaling multiplies every size the stone
+        // type has (grain, decal spacing and sizes), in the model's own units.
+        public bool stoneOn;
+        public int stoneType = 3;
+        public LevelSelectRiverStructurePreset stoneSource;
+        public float stoneScaling = 1f;
+
+        // Tiled Texture: an image repeated over the group's faces, laid from the three sides of the
+        // rest pose (the model's own UVs are unusable), over the colour and noise and under the
+        // gradients and decals. Tile Scale = how many times it repeats across the model's longest
+        // side; Rotation in degrees.
+        public bool tiledOn;
+        public Texture2D tiledTexture;
+        public float tileScale = 4f;
+        public float tileRotation;
+        [Range(0f, 1f)] public float tileOpacity = 1f;
+
+        // The group's preset (a Model Texturing Group Preset), linked: its look is the preset's, and it
+        // takes the preset's values again whenever the preset is saved (presetVersion = the save it last
+        // took). Faces, hand-made gradients and decals are the group's own and never in the preset.
+        public ModelTexturingGroupPreset preset;
+        public int presetVersion;
+
+        // Everything a group preset holds, copied from another group.
+        public void CopyLookFrom(Fill o)
+        {
+            colour = o.colour;
+            opacityOff = o.opacityOff;
+            noiseStrength = o.noiseStrength;
+            noiseScale = o.noiseScale;
+            noiseOff = o.noiseOff;
+            stoneOn = o.stoneOn;
+            stoneType = o.stoneType;
+            stoneSource = o.stoneSource;
+            stoneScaling = o.stoneScaling;
+            tiledOn = o.tiledOn;
+            tiledTexture = o.tiledTexture;
+            tileScale = o.tileScale;
+            tileRotation = o.tileRotation;
+            tileOpacity = o.tileOpacity;
+            gradientOuterLines = o.gradientOuterLines;
+            outerLinesGradient ??= new LineGradient { name = "Outer Lines" };
+            if (o.outerLinesGradient != null)
+            {
+                outerLinesGradient.colour = o.outerLinesGradient.colour;
+                outerLinesGradient.length = o.outerLinesGradient.length;
+            }
+        }
+
         // Gradient settings from the first pass, before gradients had their own lines (see gradients).
         // Not shown in the window and not used by the bake.
         public List<Vector3> startEdges = new List<Vector3>();
@@ -155,6 +208,10 @@ public class ModelTexturingData : ScriptableObject
     public int triangleCount;
     public int textureSize = 1024;
     public Texture2D shadeMap;
+    // The NomKabar Stone groups' normal map groups, baked beside the shade map on the same layout
+    // (linear; flat everywhere else). Null while no stone group ticks any. The materials read it as
+    // _StoneNormalMap and light off it (see ModelStoneNormal.hlsl).
+    public Texture2D stoneNormalMap;
     // The materials are named from the title: "<title>Opaque" and "<title>Transparent", saved next to
     // this data. Empty = the mesh's name.
     public string materialTitle = "";

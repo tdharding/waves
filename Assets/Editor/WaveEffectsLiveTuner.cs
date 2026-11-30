@@ -4,11 +4,31 @@ using UnityEditor.SceneManagement;
 using System.Collections.Generic;
 using System.Reflection;
 
-public class WaveEffectsLiveTuner : EditorWindow
+public class WaveEffectsLiveTuner : EditorWindow, ITunerFreshLoad
 {
     // Shift+3 shortcut
     [MenuItem("Tools/Tuners/Wave Effects Tuner #3", false, 200)]
     public static void Open() => GetWindow<WaveEffectsLiveTuner>("Wave Effects Tuner");
+
+    /// <summary>
+    /// Opens the tuner on <paramref name="preset"/> with its values loaded — a preset row's Edit /
+    /// New. Asks first when the tuner holds unsaved changes to another preset. As at Unity's open,
+    /// only the values: Load/Preview still turns the tuner on.
+    /// </summary>
+    public static void Open(WavePreset preset)
+    {
+        var w = GetWindow<WaveEffectsLiveTuner>("Wave Effects Tuner");
+        bool other = preset != w.activePreset;
+        if (preset != null && (other || !TunerLoadedPreset.IsLoaded(w.activePreset, w.loadedPreset))
+            && (!other || PresetEditing.ConfirmLeave(w)))
+        {
+            w.activePreset = preset;
+            w.SaveToPrefs();
+            w.LoadFromPreset(preset);
+        }
+        w.Show();
+        w.Focus();
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // SERIALIZED STATE
@@ -1110,6 +1130,17 @@ public class WaveEffectsLiveTuner : EditorWindow
     // LOAD / SAVE
     // ─────────────────────────────────────────────────────────────────────────
 
+    // Unity just opened: throw away the values the window carried over and load them fresh from
+    // the preset in the Active Preset row (the designer names none for the waves). Only the
+    // tuner's values — it does not turn the tuner on or open Waves1.
+    public void FreshLoad(LevelSelectDesignerData designer)
+    {
+        TunerFreshLoad.Logged(nameof(WaveEffectsLiveTuner), activePreset, false);
+        if (activePreset == null) return;
+
+        LoadFromPreset(activePreset);
+    }
+
     void LoadFromPreset(WavePreset preset)
     {
         if (preset == null) return;
@@ -1273,7 +1304,10 @@ public class WaveEffectsLiveTuner : EditorWindow
     {
         if (activePreset == null) return;
 
-        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Waves1")
+        // Waves1 or an interior scene (any scene with an Interior Data Controller) — both carry the
+        // wave plane, so the preset loads in place rather than asking to open Waves1.
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Waves1"
+            || Object.FindFirstObjectByType<InteriorDataController>() != null)
         {
             LoadFromPreset(activePreset);
             tunerActive = true;
@@ -1283,7 +1317,7 @@ public class WaveEffectsLiveTuner : EditorWindow
 
         bool open = EditorUtility.DisplayDialog(
             "Open Waves1?",
-            $"You are not in the Waves1 scene.\n\nOpen Waves1 and load preset '{activePreset.name}'?",
+            $"You are not in the Waves1 scene or an interior scene.\n\nOpen Waves1 and load preset '{activePreset.name}'?",
             "Open Scene", "Cancel");
 
         if (!open) return;
@@ -1302,6 +1336,16 @@ public class WaveEffectsLiveTuner : EditorWindow
     {
         SceneView sv = SceneView.lastActiveSceneView;
         if (sv == null) return;
+
+        // Interiors: frame the wave plane itself (laid over the water by GENERATE), not the controller.
+        var interior = Object.FindFirstObjectByType<InteriorDataController>();
+        var interiorWave = interior != null ? interior.GetWaveTransform() : null;
+        var interiorRend = interiorWave != null ? interiorWave.GetComponent<Renderer>() : null;
+        if (interiorRend != null)
+        {
+            sv.Frame(interiorRend.bounds, false);
+            return;
+        }
 
         var controller = Object.FindFirstObjectByType<WaveMaterialController>();
         if (controller != null)

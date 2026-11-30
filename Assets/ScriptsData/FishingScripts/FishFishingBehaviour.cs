@@ -105,9 +105,9 @@ public class FishFishingBehaviour : MonoBehaviour
 
     void Start()
     {
-        if (LevelDataController.Instance == null) return;
-        _waterTransform = LevelDataController.Instance.GetWaveTransform();
-        _boatRoot       = LevelDataController.Instance.GetBoatRoot();
+        if (LevelScene.Current == null) return;
+        _waterTransform = LevelScene.Current.GetWaveTransform();
+        _boatRoot       = LevelScene.Current.GetBoatRoot();
         if (_waterTransform != null)
             _waterMat = _waterTransform.GetComponent<MeshRenderer>().sharedMaterial;
     }

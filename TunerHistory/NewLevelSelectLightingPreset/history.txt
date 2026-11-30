@@ -1,0 +1,86 @@
+=== 2026-11-22 20:23:44  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-22 20-23-44.asset
+2 changes (old → new):
+  • Distant Fade › Plane 1 › Gradient Map: edited
+  • Distant Fade › Plane 2 › Gradient Map: edited
+
+=== 2026-11-22 20:24:41  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-22 20-24-40.asset
+3 changes (old → new):
+  • Distant Fade › Plane 1 › Wave Size: 0.43 → 0.99
+  • Distant Fade › Plane 1 › Wave Strength: 0.14 → 1.11
+  • Distant Fade › Plane 1 › Wave Speed: 0 → 0.01
+
+=== 2026-11-22 20:27:25  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-22 20-27-25.asset
+5 changes (old → new):
+  • Distant Fade › Plane 2 › Radius: 388.8 → 310.8
+  • Distant Fade › Plane 2 › Grain Size: 0.3 → 0.001
+  • Distant Fade › Plane 2 › Grain Amount: 0.53 → 0.31
+  • Distant Fade › Plane 2 › Wave Strength: 0.1 → 0.24
+  • Distant Fade › Plane 2 › Wave Speed: 0 → 0.01
+
+=== 2026-11-22 20:28:20  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-22 20-28-20.asset
+1 change (old → new):
+  • Distant Fade › Plane 2 › Wave Speed: 0.01 → 0.002
+
+=== 2026-11-22 20:31:38  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-22 20-31-38.asset
+1 change (old → new):
+  • Distant Fade › Plane 1 › Gradient Map: edited
+
+=== 2026-11-22 21:59:32  ·  LevelSelectLightingWindow  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-22 21-59-30.asset
+1 change (old → new):
+  • Distant Fade › Rising Ramp: edited
+
+=== 2026-11-22 22:33:04  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-22 22-33-03.asset
+1 change (old → new):
+  • Distant Fade › Plane 1 › Gradient Map: edited
+
+=== 2026-11-22 22:33:28  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-22 22-33-28.asset
+1 change (old → new):
+  • Distant Fade › Plane 1 › Opacity: 1 → 0.814
+
+=== 2026-11-22 22:35:47  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-22 22-35-47.asset
+1 change (old → new):
+  • Distant Fade › Plane 1 › Wave Size: 0.99 → 1.3
+
+=== 2026-11-25 21:15:59  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-25 21-15-59.asset
+4 changes (old → new):
+  • Distant Fade › Plane 1 › Opacity: 0.814 → 0.76
+  • Distant Fade › Plane 1 › Gradient Map: edited
+  • Distant Fade › Plane 2 › Radius: 310.8 → 297.5
+  • Distant Fade › Plane 2 › Gradient Map: edited
+
+=== 2026-11-25 21:26:01  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-25 21-26-01.asset
+4 changes (old → new):
+  • Distant Fade › Plane 1 › Overlay: edited
+  • Distant Fade › Plane 1 › Overlay Opacity: 0 → 0.717
+  • Distant Fade › Plane 2 › Overlay: edited
+  • Distant Fade › Plane 2 › Overlay Opacity: 0 → 1
+
+=== 2026-11-29 14:22:38  ·  LevelSelectLightingWindow  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-11-29 14-22-38.asset
+2 changes (old → new):
+  • Reflection Gradient: edited
+  • Reflection Gradient Set: Off → On
+

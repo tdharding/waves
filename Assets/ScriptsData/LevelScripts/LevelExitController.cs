@@ -33,8 +33,8 @@ public class LevelExitController : MonoBehaviour
 
     void Start()
     {
-        if (LevelDataController.Instance != null)
-            boat = LevelDataController.Instance.GetBoatRoot();
+        if (LevelScene.Current != null)
+            boat = LevelScene.Current.GetBoatRoot();
     }
 
     // ─────────────────────────────────────────────
@@ -48,7 +48,7 @@ public class LevelExitController : MonoBehaviour
         if (boat == null || string.IsNullOrEmpty(sceneToLoad)) return;
         if (other.transform != boat) return;
 
-        BoatMovement bm = LevelDataController.Instance?.GetBoatMovement();
+        BoatMovement bm = LevelScene.Current?.GetBoatMovement();
 
         PortalConfirmUI.Instance?.Show(
             "EXIT?",

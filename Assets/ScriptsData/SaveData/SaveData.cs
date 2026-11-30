@@ -15,6 +15,10 @@ public float   boatPoseY;
 public float   boatPoseZ;
 public float   boatPoseHeading;
 
+// The level (its level select scene) the boat is in — where the pose above was taken, and the
+// scene Load Game opens. Empty on a save from before levels were linked by doors.
+public string  boatScene = string.Empty;
+
 // The door the boat last came out of a level by — that level's GridData.levelID and the index
 // into its GridData.entrances. The level select finds that door when it loads and puts the boat
 // out in front of it. Whichever of this and the pose was written last wins: writing a pose clears
@@ -94,6 +98,17 @@ public float ui3DCameraX = float.MaxValue; // sentinel — slider reads camera p
     /// The pool node of every Soul Fish Area whose gate the player has opened — it stays open.
     /// </summary>
     public List<string> openedSoulFishGates = new List<string>();
+
+    /// <summary>
+    /// Every locked level select arena door the player has unlocked ("levelID#entranceIndex") —
+    /// it stays unlocked.
+    /// </summary>
+    public List<string> unlockedDoors = new List<string>();
+
+    /// <summary>
+    /// The id of every Event the player has triggered (see EventLibrary) — it stays triggered.
+    /// </summary>
+    public List<string> triggeredEvents = new List<string>();
 
     // ─────────────────────────────────────────────
     // CAMERA SEQUENCES

@@ -36,6 +36,21 @@ public static class TunerSaveChanges
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Each setting that differs between two copies of the same kind of asset, as "saved → edited".
+    /// For windows that edit the asset itself (the Fog Map) and keep the last-saved state apart.
+    /// </summary>
+    public static List<string> Between(Object saved, Object edited)
+    {
+        var changes = new List<string>();
+        if (saved == null || edited == null) return changes;
+        var a = new SerializedObject(saved);
+        var b = new SerializedObject(edited);
+        Walk(a, b, true,  changes);
+        Walk(b, a, false, changes);
+        return changes;
+    }
+
     /// <summary>Each setting <paramref name="write"/> would change on <paramref name="preset"/>.</summary>
     public static List<string> List<T>(T preset, System.Action<T> write) where T : ScriptableObject
     {
@@ -61,19 +76,30 @@ public static class TunerSaveChanges
 
     // ─────────────────────────────────────────────────────────────
 
+    // Steps through every setting, hidden ones included: Save copies [HideInInspector] fields too
+    // (the landscape's variants and decal groups are all hidden), so the list must see them.
     private static void Walk(SerializedObject from, SerializedObject to, bool fromIsSaved,
                              List<string> changes)
     {
         var it = from.GetIterator();
-        if (!it.NextVisible(true)) return;
+        if (!it.Next(true)) return;
 
         do
         {
             bool enter = false;
             string path = it.propertyPath;
 
-            if (path != "m_Script" && path != "m_Name" &&
-                it.propertyType != SerializedPropertyType.ArraySize)
+            // Unity's own bookkeeping (m_Script, m_Name, hide flags …) is not a setting, and the
+            // scratch copy's hide flags always differ from the preset's.
+            if (it.depth == 0 && path.StartsWith("m_"))
+            {
+            }
+            // A list's inner "Array" holds its entries; the list itself is compared above it.
+            else if (it.name == "Array")
+            {
+                enter = true;
+            }
+            else if (it.propertyType != SerializedPropertyType.ArraySize)
             {
                 var other = to.FindProperty(path);
 
@@ -99,7 +125,7 @@ public static class TunerSaveChanges
                 }
             }
 
-            if (!it.NextVisible(enter)) break;
+            if (!it.Next(enter)) break;
         }
         while (true);
     }

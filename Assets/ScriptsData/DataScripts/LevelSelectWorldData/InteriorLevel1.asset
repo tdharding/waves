@@ -1,0 +1,472 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88b6f058feac51f46a3f56ed88db9a43, type: 3}
+  m_Name: InteriorLevel1
+  m_EditorClassIdentifier: Assembly-CSharp::LevelSelectDesignerData
+  lakes: []
+  boatStartOnLake: 0
+  boatStartLakePosition: {x: 0, y: 0, z: 0}
+  boatStartLakeForward: {x: 0, y: 0, z: 1}
+  playtestBoatOnLake: 0
+  playtestLakePosition: {x: 0, y: 0, z: 0}
+  playtestLakeForward: {x: 0, y: 0, z: 1}
+  hillPoints: []
+  nodes: []
+  paths: []
+  junctions: []
+  riverJoins: []
+  shops: []
+  obstacles: []
+  arenas: []
+  pools:
+  - nodeId: 
+    overrideShape: 0
+    poolRadius: 3
+    islandRadius: 1
+    floorDepth: 0
+    editorColor: {r: 0.35, g: 0.75, b: 1, a: 1}
+    leadIns: []
+    hasTower: 0
+    occlusion: 0
+    occlusionStyle: 0
+    rimWall:
+      enabled: 0
+      occlusion: 0
+      occlusionStyle: 0
+      height: 2
+      thickness: 1
+      doorways: []
+      doorHeadRadius: 0.3
+      doorBodyHeight: 0.35
+      doorNeckWidth: 0.25
+      doorShoulderWidth: 0
+      doorShoulderRoundness: 1
+      doorHeight: 0.9
+      doorwayPreset: {fileID: 0}
+    soulFishArea: 0
+    gateCamera: 0
+    gateDrop: 0.1
+    gateBlocksBoat: 0
+    gateBlocksSouls: 1
+    soulFishAreaSouls: []
+    tower:
+      stemRadius: 0.05
+      stemHeight: 0.8
+      orbRadius: 0.25
+      baseRadius: 0.12
+      baseHeight: 0.08
+      lowerRampHeight: 0
+      lowerRampRadius: 0.08
+      rampHeight: 0
+      base2Radius: 0.03
+      base2Height: 0
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+    towerPreset: {fileID: 0}
+    towerKind: 0
+    turret:
+      body:
+        stemRadius: 0.05
+        stemHeight: 0.8
+        orbRadius: 0.25
+        baseRadius: 0.12
+        baseHeight: 0.08
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+      noseLength: 0.3
+      noseOuterRadius: 0.075
+      noseInnerRadius: 0.045
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 1
+    towerTextureScaleOverride: 0
+    towerTextureScale: 1
+    towerPowerWarpEffect: 0
+    towerPowerWarpPreset: {fileID: 0}
+    towerPerch:
+      enabled: 0
+      perchRadius: 12
+      priority: 0
+      startPerch: 0
+      landingCurveSize: 2
+      talkEnabled: 0
+      talkRadius: 4
+      talkPrompt: Talk
+      talkText: 
+      talkBranchEvent: 
+      talkTextIfTriggered: 
+      talkTriggersEvent: 
+      talkCameraDistance: 0
+      chain: 0
+      chainGroup: 
+      chainStep: 1
+    soulJuiceTank:
+      stemRadius: 0.1
+      stemHeight: 0.8
+      orbRadius: 0.35
+      baseRadius: 0.16
+      baseHeight: 0.08
+      lowerRampHeight: 0
+      lowerRampRadius: 0.22
+      rampHeight: 0
+      base2Radius: 0.12
+      base2Height: 0
+      topHubRadius: 0.09
+      topHubThickness: 0.05
+      sideHubAround: 0
+      sideHubRadius: 0.08
+      sideHubThickness: 0.05
+      tapThickness: 0.08
+      tapReach: 0.15
+      tapDrop: 0.15
+      intakeThickness: 0.1
+      tap:
+        pourSpeed: 1
+        width: 1
+        bottomRadius: 1
+        baseColour: {r: 1, g: 1, b: 1, a: 1}
+        brightness: 1
+        grainSize: 0.1
+        grainStrength: 0.5
+        grainSpeed: 0.3
+        splashInterval: 0.4
+        splashSize: 1
+        splashHeight: 0
+        splashLifetimeMin: 0.17
+        splashLifetimeMax: 2.13
+        splashCellDensityStart: 3.13
+        splashCellDensityEnd: 73.7
+        splashMaxRadius: 0.44
+        poolFillRadius: 1
+        poolFillEdgeSoftness: 0.886
+        poolFillBrightness: 1
+        poolFillGrainSize: 0.1
+        poolFillGrainStrength: 0.5
+        poolFillGrainSpeed: 0.3
+    soulJuiceTankPreset: {fileID: 0}
+    tankHubId: 
+    soulFishBowl:
+      baseRadius: 0.16
+      baseHeight: 0.08
+      rampHeight: 0
+      base2Radius: 0.12
+      base2Height: 0
+      columnRadius: 0.1
+      columnHeight: 0.8
+      bowlRadius: 0.6
+      rimWidth: 0.08
+      bandHeight: 0.06
+      undersideDepth: 0.25
+      basinDepth: 0.18
+      waterDrop: 0.05
+      holeRadius: 0
+    soulFishBowlPreset: {fileID: 0}
+    nomKabarTree:
+      baseFootRadius: 0.24
+      baseHeight: 0.2
+      baseShoulder: 0.52
+      stemRadius: 0.06
+      stemHeight: 0.25
+      hubRadius: 0.1
+      hubSquash: 0.8
+      baseJoin: 0
+      stemJoin: 0.04
+      hubJoin: 0.03
+      endJoin: 0.03
+      armCount: 3
+      arms: []
+    nomKabarTreePreset: {fileID: 0}
+    nomKabarTreeTurn: 0
+    towerCinematic: 0
+    towerCinematicPreset: {fileID: 0}
+    towerCinematicPinCameras: 0
+    towerCinematicPinnedAt: {x: 0, y: 0, z: 0}
+    towerTriggersEvent: 
+  outposts: []
+  rimNodes: []
+  walkways: []
+  walkways2: []
+  rimWalls: []
+  bridges: []
+  archways: []
+  riverWidths: []
+  riverPortholes: []
+  riverCarvings: []
+  pipes: []
+  walls: []
+  wallOpeningsFromBaseline: 1
+  perchMarkers: []
+  orbsOfOmalon: []
+  orbOfOmalonPrefab: {fileID: 13745983444609949, guid: e2b3e951ca33a014d9a69c133d4e4c2e, type: 3}
+  spikes: []
+  spikeMaterial: {fileID: 0}
+  nomKabarTrees: []
+  blobStructures: []
+  structureSpheres: []
+  structures: []
+  cameraClamps: []
+  junctionScriptObject: {fileID: 0}
+  arenaPrefab: {fileID: 0}
+  arenaEntrancePrefab: {fileID: 0}
+  arenaDoorScene: Waves1
+  obstaclePrefab: {fileID: 5547052044951733551, guid: 343705c9ba8011941978eabad3d8f143, type: 3}
+  shopPrefab: {fileID: 5139625902506829726, guid: 4cf4b2f660ffe3a47a1134471c985525, type: 3}
+  riverMaterial: {fileID: 2100000, guid: df48e831018dc444dbc6635b9fe63f5c, type: 2}
+  waterMaterial: {fileID: 0}
+  arenaWallMaterial: {fileID: 0}
+  arenaDoorMaterial: {fileID: 0}
+  arenaNumeralMaterial: {fileID: 0}
+  posterLibrary: {fileID: 0}
+  waterFilled: 1
+  waterLevel: 0
+  waterMouths: []
+  generatedDrop: 8
+  complexity:
+    riverRingSpacing: 0
+    riverFewestChannelColumns: 6
+    riverFewestRimCornerSteps: 3
+    riverNaturalRingSpacing: 0
+    riverRingSpacingMax: 0
+    riverRingSpacingDiversity: 0
+    riverNaturalRingSpacingMax: 0
+    riverNaturalRingSpacingDiversity: 0
+    riverRingBendAngle: 5
+    riverWaterSmoothStep: 0.1
+    riverPortholeSteps: 16
+    riverArchwaySteps: 5
+    riverArchwayCornerSteps: 4
+    riverFewestPoolMiddleColumns: 8
+    lakeWaterCellSize: 0
+    lakeNaturalShorelineSpacing: 0
+    lakeIslandGroundCellSize: 0
+    lakeIslandShorelineSpacing: 0
+    lakeIslandLowerCellSize: 0
+    landscapeEdgeSplit: 4
+    wallCurveSteps: 12
+    wallColumnSides: 32
+    wallArchSteps: 12
+    wallPortholeSteps: 16
+    wallHoleSteps: 64
+    wallHoleCornerSteps: 32
+    wallHoleSpikeSteps: 16
+    pipeSides: 16
+    pipeStemSides: 12
+    pipeBendSteps: 4
+    pipeHubSides: 12
+    pipeTaperSteps: 8
+    tankFlowSides: 16
+    towerSides: 24
+    towerOrbRings: 16
+    towerDoughnutSides: 20
+    towerDoughnutTubeSides: 10
+    towerBrokenOrbSides: 96
+    towerBrokenOrbRings: 48
+    towerHoleEdgeSteps: 256
+    turretNoseSides: 24
+    roundStructureSides: 48
+    outpostColumnSides: 24
+    treeSides: 18
+    treeArmSides: 14
+    treeBellRings: 11
+    treeHubRings: 11
+    treeArmSteps: 42
+    treeArmRingSpacing: 0.8
+    treeJoinRows: 6
+    blobCellScale: 1.4907
+    blobFewestCells: 32
+    blobMostCells: 148
+    arenaWallSegments: 96
+    arenaArchwayFewestCrownSteps: 8
+    fishBowlSides: 48
+    fishBowlUndersideRings: 10
+    fishBowlBasinRings: 8
+    gatePuzzleCircleSides: 10
+    gatePuzzleRodSides: 6
+  defaultRiverProfile:
+    riverName: 
+    innerWidth: 0.42
+    rimWidth: 0.06
+    riverDepth: 0.16
+    depth: 8
+    jointGroove: 0
+    rimHeight: 0
+  riverProfiles: []
+  defaultPoolShape:
+    poolRadius: 3
+    islandRadius: 1
+    floorDepth: 0
+  poolLeadInDistance: 0.5
+  arenaLeadInDistance: 0.5
+  junctionLeadInDistance: 0.5
+  defaultArenaWall:
+    radius: 0
+    thickness: 1
+    height: 4
+    drop: 8
+  defaultArchway:
+    openingWidth: 0
+    thickness: 0
+    legHeight: 0.35
+    archHeight: 0.4
+    depth: 0
+  defaultDoor:
+    height: 2
+    baseWidth: 1
+    bulbRadius: 0.5
+    waistWidth: 0.6
+    waistHeight: 1
+    baseCurve: 0.4
+    frameWidth: 0.1
+    frameDepth: 0.3
+    flapRimWidth: 0.1
+    panelDepth: 0.2
+    flapWidth: 0.3
+    flapLegHeight: 0.3
+    flapCrownHeight: 0.2
+    flapCurve: 0.1
+    discRadius: 0
+    discDepth: 0.01
+    discRise: 0
+    discSideSteps: 3
+    numeralSize: 0.71
+    numeralRise: -0.025
+    numeralLift: 0.004
+  defaultDoorPreset: {fileID: 11400000, guid: 6b7325486d0e83b4c8a13303177b0117, type: 2}
+  defaultEntranceAlignment:
+    across: 0
+    up: 0
+    along: 0
+  arenaRunOverlap: 0
+  splineInstantiateSpacing: 0.15
+  arenaHeadOffset: 5
+  shopHeadOffset: 5
+  landscapeTilePrefab: {fileID: 0}
+  landscapeTileSize: 69.2
+  landscapeTilesX: 5
+  landscapeTilesZ: 5
+  landscapeTileSubdivisions: 20
+  landscapeOffset: {x: -97.9, y: -130.9}
+  landscapeWorldY: -1.65
+  landscapeHeightOffset: 0
+  landscapeNoiseScale: 0.25
+  hillPointsOn: 1
+  landscapeMapsPreset: {fileID: 11400000, guid: 8a0f4a502d2ff554b9c019ff504e7185, type: 2}
+  fogEnabled: 0
+  fogMap: {fileID: 0}
+  fogHeightOffset: 2
+  fogPlaneMode: 0
+  fogZoneFadeTime: 1
+  fogZones: []
+  whiteGradientPos: 0
+  waterPreset: {fileID: 0}
+  structurePreset: {fileID: 0}
+  landscapePreset: {fileID: 0}
+  skyboxPreset: {fileID: 0}
+  effectsPreset: {fileID: 0}
+  lightPosition: {x: 362.3, y: 259.8, z: -3.2}
+  rippleDebugView: 0
+  distanceFadeRadius: 10
+  landscapeTool: {fileID: 0}
+  dataController: {fileID: 0}
+  fogFieldManager: {fileID: 0}
+  boatControl: {fileID: 0}
+  cameraController: {fileID: 0}
+  soulDisplaySlotManager: {fileID: 0}
+  pauseManager: {fileID: 0}
+  pauseMenuUI: {fileID: 0}
+  portalConfirmUI: {fileID: 0}
+  soulsOnBoatDisplayManager: {fileID: 0}
+  videoPlayerController: {fileID: 0}
+  cameraPrefab: {fileID: 0}
+  dataControllerPrefab: {fileID: 0}
+  pauseManagerScriptPrefab: {fileID: 0}
+  portalConfirmUIScriptPrefab: {fileID: 0}
+  soulsOnBoatDisplayScriptPrefab: {fileID: 0}
+  arenaSoulsWindowPrefab: {fileID: 0}
+  videoPlayerControllerPrefab: {fileID: 6706821160067242053, guid: 85f6f56b1998e71438041ced42bf1486, type: 3}
+  canvasParentPrefab: {fileID: 0}
+  pauseMenuPrefab: {fileID: 0}
+  boatHUDPrefab: {fileID: 0}
+  soulsOnBoatDisplayPrefab: {fileID: 0}
+  orbsCounterPrefab: {fileID: 0}
+  shopTooltipPrefab: {fileID: 0}
+  startingAudio: {fileID: 0}
+  startingAudioLooped: 1
+  startingAudioFadeIn: 0
+  musicController: {fileID: 0}
+  targetScenePath: Assets/Scenes/LevelSelectWorlds/InteriorLevel1.unity
+  openingSequenceStartPos: {x: 143.3325, y: 0, z: -12.623}
+  boatStartNodeId: 
+  boatStartFacing: 0
+  boatDesignPreset: {fileID: 0}
+  playtestBoatNodeId: 
+  canvasOriginX: 0
+  canvasOriginZ: 0
+  canvasUnitsPerPixel: 0.1
+  canvasWorldY: 0.21
+  soulRoutes: []
+  references:
+    version: 2
+    RefIds: []

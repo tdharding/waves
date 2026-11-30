@@ -1,5 +1,22 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-3269501834985093213
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83931b66b1514b7428d9e37ba9a4cf4a, type: 3}
+  m_Name: Spike_7fa34544-7bb6-4f97-8df8-b6419d920a18 Labels
+  m_EditorClassIdentifier: Assembly-CSharp::GeneratedPartLabelSet
+  labels: []
+  presets:
+  - BallTop127092026
+  presetAssets:
+  - {fileID: 11400000, guid: edb1c2e55cd4cfa41afcfc4818420b4d, type: 2}
 --- !u!43 &4300000
 Mesh:
   m_ObjectHideFlags: 0

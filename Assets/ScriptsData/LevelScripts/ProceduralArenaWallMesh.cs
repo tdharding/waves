@@ -21,9 +21,9 @@ public static class ProceduralArenaWallMesh
     /// <summary>Which part of the wall a triangle belongs to — see the parts list on Build.</summary>
     public enum Part { InnerFace, OuterFace, Top }
 
-    // Circle resolution. Fixed rather than exposed — 96 segments is smooth at every arena
-    // size the game uses, and the wall is a few hundred verts either way.
-    const int CircleSegments = 96;
+    // Circle resolution — Procedural Generation > Complexity (GeneratedMeshComplexity), was fixed
+    // at 96. Fewer than about 11 and each step is sharper than SharpCornerDegrees, so it creases.
+    static int CircleSegments => GeneratedMeshComplexity.Current.ArenaWallSegments;
 
     // Joins sharper than this get their own edge normal (a crease); gentler ones share an
     // averaged normal so the circle reads as smooth. Circle steps are 3.75°, square corners 90°.

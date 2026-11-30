@@ -104,13 +104,13 @@ private SnakeState previousState;
 
     void ResolveSceneReferences()
     {
-        if (LevelDataController.Instance == null) return;
+        if (LevelScene.Current == null) return;
 
         if (boat == null)
-            boat = LevelDataController.Instance.GetBoatRoot();
+            boat = LevelScene.Current.GetBoatRoot();
 
         if (waterTransform == null)
-            waterTransform = LevelDataController.Instance.GetWaveTransform();
+            waterTransform = LevelScene.Current.GetWaveTransform();
     }
 
     void Update()

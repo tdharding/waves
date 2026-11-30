@@ -18,8 +18,6 @@ using UnityEngine.Rendering;
 /// </summary>
 public static class LandscapeTileBaker
 {
-    const int Split = 4;   // a split triangle becomes a 4×4 lattice of small ones
-
     struct Corner
     {
         public Vector3 position;   // local, raised
@@ -30,11 +28,15 @@ public static class LandscapeTileBaker
 
     enum Kind { Keep, Split_, Drop }
 
-    /// <summary>Rebuilds <paramref name="mesh"/> as the tile at <paramref name="tile"/>.</summary>
+    /// <summary>
+    /// Rebuilds <paramref name="mesh"/> as the tile at <paramref name="tile"/>. A grid triangle
+    /// near an edge becomes a <paramref name="split"/> × <paramref name="split"/> lattice of small
+    /// ones (the tile's Edge Split — was fixed at 4).
+    /// </summary>
     public static void Bake(Mesh mesh, LandscapeHillHeight.Surface surface, Transform tile,
-                            float width, float depth, int cellsX, int cellsZ)
+                            float width, float depth, int cellsX, int cellsZ, int split = 4)
     {
-        var bake = new Baking(surface, tile, width, depth, cellsX, cellsZ);
+        var bake = new Baking(surface, tile, width, depth, cellsX, cellsZ, split);
         bake.Run();
         bake.Write(mesh);
     }
@@ -45,6 +47,7 @@ public static class LandscapeTileBaker
         readonly Matrix4x4 _toWorld, _toLocal;
         readonly float _width, _depth, _stepX, _stepZ, _cellReach;
         readonly int   _cellsX, _cellsZ;
+        readonly int   Split;   // a split triangle becomes a Split × Split lattice of small ones
         readonly bool  _cuts;
 
         readonly Dictionary<long, Corner>  _corners  = new();
@@ -60,8 +63,9 @@ public static class LandscapeTileBaker
         readonly List<int>     _triangles = new();
 
         public Baking(LandscapeHillHeight.Surface s, Transform tile, float width, float depth,
-                      int cellsX, int cellsZ)
+                      int cellsX, int cellsZ, int split)
         {
+            Split    = Mathf.Clamp(split, 1, 16);
             _s       = s;
             _toWorld = tile.localToWorldMatrix;
             _toLocal = tile.worldToLocalMatrix;
@@ -71,7 +75,8 @@ public static class LandscapeTileBaker
             _cellsZ  = Mathf.Max(1, cellsZ);
             _stepX   = width / _cellsX;
             _stepZ   = depth / _cellsZ;
-            _cuts    = s.nearCuts == null ? s.edgeCount > 0 : s.nearCuts.Count > 0;
+            _cuts    = (s.nearCuts  == null ? s.edgeCount > 0 : s.nearCuts.Count  > 0) ||
+                       (s.nearLakes == null ? s.LakeCount > 0 : s.nearLakes.Count > 0);
 
             // No point of a grid triangle is further than this from one of its corners.
             Vector3 cell = tile.TransformVector(new Vector3(_stepX, 0f, _stepZ));
@@ -126,7 +131,7 @@ public static class LandscapeTileBaker
         // ── Grid triangles, as the flat tile always laid them out ──
 
         // Corners of triangle t (0 or 1) of cell (ci, cj), in lattice coordinates.
-        static void TriangleCorners(int ci, int cj, int t, out Vector2Int a, out Vector2Int b, out Vector2Int c)
+        void TriangleCorners(int ci, int cj, int t, out Vector2Int a, out Vector2Int b, out Vector2Int c)
         {
             int x = ci * Split, z = cj * Split;
             if (t == 0) { a = new(x, z);         b = new(x, z + Split); c = new(x + Split, z); }

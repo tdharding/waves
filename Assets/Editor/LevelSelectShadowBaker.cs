@@ -21,8 +21,9 @@ using UnityEngine.SceneManagement;
 /// so the ground below the light sits in the middle of the map, away from the folds.
 /// <c>LevelSelectShadow.hlsl</c> folds directions the same way — the two must agree.
 ///
-/// What casts: every drawn mesh under the containers in <see cref="CasterParents"/> (the landscape
-/// tiles too, so the hills shadow themselves), except the river water — it is on the Water layer.
+/// What casts: every drawn mesh in the scene (the landscape tiles too, so the hills shadow
+/// themselves), except under the roots in <see cref="NotCasterRoots"/> and the water — it is on
+/// the Water layer. Each mesh shadows itself as well as everything else.
 /// A renderer's Cast Shadows setting is NOT read: that is for Unity's own shadows, and the
 /// landscape tile prefab has it Off, which would leave every hill out. The rays are cast against
 /// copies of those meshes in a preview scene of their own, so nothing in the open scene is touched.
@@ -52,22 +53,50 @@ public static class LevelSelectShadowBaker
     {
         "LANDSCAPETILES", "MAINRIVERVISUALS", "RIVERBRANCHES", "RIVERJUNCTIONS", "RIVERGATEsobstacles",
         "RIVERPOOLS", "OUTPOSTS", "PIPES", "WALLS", "ARENAS", "SHOPS", "SPIKES", "FREESTANDINGSTRUCTURES",
-        "BLOBSTRUCTURES", "NOMKABARTREES", "STRUCTURESPHERES"
+        "BLOBSTRUCTURES", "NOMKABARTREES", "STRUCTURESPHERES",
+        // The Interior Designer builds everything under one root (walls, pipes, structures,
+        // outposts, fish bowl towers; its whirlpools are triggers with nothing drawn).
+        "INTERIOR"
     };
+
+    // Everything in the scene casts EXCEPT what is under these roots: the things that move or are
+    // never seen as the world (boat, angel, camera, canvas, scripts, fog, triggers, markers).
+    // New geometry is in the bake by default — only add a root here when the user says it should
+    // not cast. (CasterParents above is now only where the River Glow looks for its water.)
+    internal static readonly string[] NotCasterRoots =
+    {
+        "PlayerBoat", "BOAT", "AngelPrefab", "CAMERA", "LevelSelectCamera", "CANVAS", "EventSystem",
+        "LEVELSELECT_SCRIPTS", "INTERIOR_SCRIPTS", "SCRIPTS2",
+        "FOG_ZONES", "CINEMATICTRIGGERS", "MUSICTRIGGERS", "CAMERAINFLUENCES", "GATECAMERAS", "ANGELPERCHES"
+    };
+
+    /// <summary>
+    /// Every mesh renderer counted as the world's: those under every scene root except
+    /// <see cref="NotCasterRoots"/> — each with its root's name, as counted in the bake logs.
+    /// </summary>
+    internal static IEnumerable<(string group, MeshRenderer renderer)> WorldRenderers(Scene scene)
+    {
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            if (System.Array.IndexOf(NotCasterRoots, root.name) >= 0 || !root.activeInHierarchy) continue;
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(false))
+                yield return (root.name, r);
+        }
+    }
 
     // Rays per batch — enough to keep the job system busy without holding all 4 million hits at once.
     private const int BatchRows = 128;
 
-    public static void Bake(LevelSelectLight light)
+    public static bool Bake(LevelSelectLight light)
     {
-        if (light == null) return;
+        if (light == null) return false;
 
         var casters = FindCasters(light.gameObject.scene, out string summary);
         if (casters.Count == 0)
         {
             Debug.LogWarning("[LevelSelectShadow] Nothing to cast shadows — none of the world's " +
                              "containers has a drawn mesh. No shadow map baked.");
-            return;
+            return false;
         }
 
         Vector3 from = light.transform.position;
@@ -83,12 +112,12 @@ public static class LevelSelectShadowBaker
             {
                 Debug.LogError("[LevelSelectShadow] The preview scene has no physics of its own, so " +
                                "the rays would hit the open scene's colliders. No shadow map baked.");
-                return;
+                return false;
             }
 
             BuildColliders(casters, preview, meshes);
             distances = CastRays(physics, from, size);
-            if (distances == null) return;   // cancelled
+            if (distances == null) return false;   // cancelled
         }
         finally
         {
@@ -110,32 +139,29 @@ public static class LevelSelectShadowBaker
 
         Debug.Log($"[LevelSelectShadow] Baked {size}×{size} from {from} — " +
                   $"{casters.Count} casters ({summary}). Saved to {AssetDatabase.GetAssetPath(map)}.", map);
+
+        return true;
     }
 
     internal static List<(Mesh mesh, Matrix4x4 toWorld)> FindCasters(Scene scene, out string summary)
     {
         var casters = new List<(Mesh, Matrix4x4)>();
-        var counts  = new List<string>();
+        var counts  = new Dictionary<string, int>();
+        var order   = new List<string>();
         int water   = LayerMask.NameToLayer("Water");
 
-        foreach (var root in scene.GetRootGameObjects())
+        foreach (var (group, r) in WorldRenderers(scene))
         {
-            if (System.Array.IndexOf(CasterParents, root.name) < 0) continue;
+            if (!r.enabled) continue;
+            if (water >= 0 && r.gameObject.layer == water) continue;
+            if (!r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
 
-            int n = 0;
-            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(false))
-            {
-                if (!r.enabled) continue;
-                if (water >= 0 && r.gameObject.layer == water) continue;
-                if (!r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
-
-                casters.Add((mf.sharedMesh, r.localToWorldMatrix));
-                n++;
-            }
-            if (n > 0) counts.Add($"{root.name} {n}");
+            casters.Add((mf.sharedMesh, r.localToWorldMatrix));
+            if (!counts.ContainsKey(group)) { counts[group] = 0; order.Add(group); }
+            counts[group]++;
         }
 
-        summary = string.Join(", ", counts);
+        summary = string.Join(", ", order.ConvertAll(g => $"{g} {counts[g]}"));
         return casters;
     }
 

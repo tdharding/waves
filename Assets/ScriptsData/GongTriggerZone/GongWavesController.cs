@@ -118,7 +118,7 @@ public class GongWavesController : MonoBehaviour
 
         if (gongWavePreset != null)
         {
-            LevelDataController.Instance?.SetActiveWavePreset(gongWavePreset);
+            LevelScene.Current?.SetActiveWavePreset(gongWavePreset);
             StartCoroutine(waveController.TransitionToPreset(gongWavePreset));
         }
         else
@@ -127,7 +127,7 @@ public class GongWavesController : MonoBehaviour
         boatFollowCam.gameObject.SetActive(false);
         gongCam.gameObject.SetActive(true);
         gongCamAnimatorGO.SetActive(true);
-        LevelDataController.Instance?.ShowSkipInstruction();
+        LevelScene.Current?.ShowSkipInstruction();
     }
 
 
@@ -180,7 +180,7 @@ public class GongWavesController : MonoBehaviour
 
         LevelAudioController.Instance?.PlayMusic();
 
-          LevelDataController.Instance?.HideSkipInstruction();
+          LevelScene.Current?.HideSkipInstruction();
     }
 
     // ====================================================================
@@ -202,7 +202,7 @@ private void SkipGongCinematic()
 
     if (waveController != null && gongWavePreset != null)
     {
-        LevelDataController.Instance?.SetActiveWavePreset(gongWavePreset);
+        LevelScene.Current?.SetActiveWavePreset(gongWavePreset);
         waveController.ApplyPresetInstant(gongWavePreset);
     }
 
@@ -211,7 +211,7 @@ private void SkipGongCinematic()
 
     OnSecondGongSequenceFinished();
 
-     LevelDataController.Instance?.HideSkipInstruction();
+     LevelScene.Current?.HideSkipInstruction();
 }
 
 }

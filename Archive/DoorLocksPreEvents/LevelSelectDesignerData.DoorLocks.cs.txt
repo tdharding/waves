@@ -1,0 +1,90 @@
+// Slices of LevelSelectDesignerData.cs as they stood on 2026-11-12, before door locks and
+// stop off points went through the Event system.
+
+// ── DoorUnlock + DesignerDoorLock ──
+    /// <summary>How a locked arena door is unlocked.</summary>
+    public enum DoorUnlock { PressE }
+
+    /// <summary>
+    /// A lock on one arena entrance: sailing into it does nothing until it is unlocked. For now the
+    /// unlock is pressing E at the door, offered only once the soul juice has reached the soul path
+    /// stop off point that waits for this door.
+    /// </summary>
+    [Serializable]
+    public class DesignerDoorLock
+    {
+        [Tooltip("Index into GridData.entrances for the door this locks.")]
+        public int entranceIndex = -1;
+
+        [Tooltip("Whether the door is locked.")]
+        public bool locked;
+
+        [Tooltip("How the door is unlocked.")]
+        public DoorUnlock unlock = DoorUnlock.PressE;
+
+        [Tooltip("What the prompt reads at the door. The key is added by the prompt itself.")]
+        public string prompt = "Unlock the door";
+
+        [Tooltip("How near the boat has to be to the door, measured flat across the water.")]
+        [Min(0f)] public float radius = 3f;
+
+        [Tooltip("Pressing E to unlock the door also plays a camera sequence.")]
+        public bool unlockCinematic;
+
+        [Tooltip("The camera sequence played as the door is unlocked.")]
+        public CameraSequencePreset unlockCinematicPreset;
+
+        // Same as a node's Pin Cameras: the preset's cameras move with the door's node.
+        // unlockCinematicPinnedAt is where that node stood when they were last moved.
+        public bool    unlockCinematicPinCameras;
+        public Vector3 unlockCinematicPinnedAt;
+
+        [Tooltip("The Event (EventLibrary id) that has to have been triggered before E unlocks the " +
+                 "door. Empty = the old rule: once the soul juice has gone right round the stop off " +
+                 "point that waits for this door.")]
+        public string needsEvent = "";
+
+        [Tooltip("The Event (EventLibrary id) unlocking the door triggers. Empty = none.")]
+        public string triggersEvent = "";
+    }
+
+// ── SoulRoutePoint (release fields) ──
+    public class SoulRoutePoint
+    {
+        public enum PointKind { Node, Arena }
+
+        [Tooltip("Node = a point on the river. Arena = a level the souls pass through.")]
+        public PointKind kind = PointKind.Node;
+
+        [Tooltip("DesignerNode.id for a river point, or DesignerArena.nodeId for an arena.")]
+        public string nodeId = "";
+
+        [Tooltip("Arena only: index into GridData.entrances for the door souls arrive at. -1 = unset.")]
+        public int entranceIn = -1;
+
+        [Tooltip("Arena only: index into GridData.entrances for the door souls leave by. -1 = unset.")]
+        public int entranceOut = -1;
+
+        [Tooltip("Authored but unread in v1 — what the player must do to open the stretch that " +
+                 "ENDS at this point. Empty means it opens as soon as the point before it does.")]
+        public string gateCondition = "";
+
+        public enum ReleaseCriteria { DoorUnlock }
+
+        [Tooltip("Soul juice path, pool point only: the soul juice goes right round the pool and " +
+                 "holds there, and the fish on it circle the pool, until the Release Criteria is met.")]
+        public bool stop;
+
+        [Tooltip("What lets the soul juice and fish on from this stop off point.")]
+        public ReleaseCriteria releaseCriteria = ReleaseCriteria.DoorUnlock;
+
+        [Tooltip("Door Unlock: the arena (DesignerArena.nodeId) whose locked door releases this stop.")]
+        public string releaseDoorArena = "";
+
+        [Tooltip("Door Unlock: index into that arena's GridData.entrances for the locked door.")]
+        public int releaseDoorEntrance = -1;
+
+        [Tooltip("Stop off point: the Event (EventLibrary id) triggered once the soul juice has gone " +
+                 "right round this pool. Empty = none.")]
+        public string triggersEvent = "";
+    }

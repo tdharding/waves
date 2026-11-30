@@ -1,0 +1,1380 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c68e11d47f54e3696bf8c3a4513eba7, type: 3}
+  m_Name: NewLevel1a_LevelSelectStructurePreset
+  m_EditorClassIdentifier: Assembly-CSharp::LevelSelectRiverStructurePreset
+  runShading:
+    stoneTypes:
+    - colour: {r: 0.05660379, g: 0.05660379, b: 0.05660379, a: 1}
+      grainSize: 0.36
+      grainStrength: 0.241
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+        key1: {r: 0.786, g: 0.786, b: 0.786, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0, g: 0, b: 0, a: 1}
+      seamStrength: 0.77
+      seamExtentPercent: 12.7
+      seamsSet: 1
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 0, g: 0, b: 0, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 1, g: 1, b: 1, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+      decalGroups:
+      - 09a9f890d35c41efa0cb8bba3cd4a887
+      - 0a11898cde5c4bf8951d1165755520d4
+      decalGroupIntensities: []
+      normalDecalGroups: []
+      decalAmount: 1
+      decalOpacity: 0.659
+      decalSpacing: 4.76
+      decalScaleMin: 0.68
+      decalScaleMax: 7.89
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    - colour: {r: 0.33962262, g: 0.33962262, b: 0.33962262, a: 1}
+      grainSize: 0.59
+      grainStrength: 0.176
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+        key1: {r: 0.786, g: 0.786, b: 0.786, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0.14150941, g: 0.14150941, b: 0.14150941, a: 1}
+      seamStrength: 0.7
+      seamExtentPercent: 29.3
+      seamsSet: 1
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 0, g: 0, b: 0, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 1, g: 1, b: 1, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+      decalGroups:
+      - 09a9f890d35c41efa0cb8bba3cd4a887
+      - 0a11898cde5c4bf8951d1165755520d4
+      decalGroupIntensities: []
+      normalDecalGroups: []
+      decalAmount: 1
+      decalOpacity: 0.659
+      decalSpacing: 4.76
+      decalScaleMin: 0.68
+      decalScaleMax: 7.89
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    - colour: {r: 0.49056602, g: 0.49056602, b: 0.49056602, a: 1}
+      grainSize: 0.13
+      grainStrength: 0.076
+      useGradient: 1
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+        key1: {r: 1, g: 1, b: 1, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 60315
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0, g: 0, b: 0, a: 1}
+      seamStrength: 0.67
+      seamExtentPercent: 15.4
+      seamsSet: 1
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 0, g: 0, b: 0, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 1, g: 1, b: 1, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+      decalGroups:
+      - 09a9f890d35c41efa0cb8bba3cd4a887
+      - 0a11898cde5c4bf8951d1165755520d4
+      decalGroupIntensities: []
+      normalDecalGroups: []
+      decalAmount: 1
+      decalOpacity: 0.633
+      decalSpacing: 1.03
+      decalScaleMin: 0.68
+      decalScaleMax: 1.49
+      decalRotate: 1
+      decalRotateAmount: 1
+      decalsSet: 1
+    - colour: {r: 0.4433962, g: 0.4282329, b: 0.38274294, a: 1}
+      grainSize: 2.31
+      grainStrength: 0.084
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.2735849, g: 0.2735849, b: 0.2735849, a: 1}
+        key1: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 1}
+        key2: {r: 0.6792453, g: 0.6792453, b: 0.6792453, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 34135
+        ctime1: 44491
+        ctime2: 61227
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 3
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0.13207549, g: 0.12524964, b: 0.09282664, a: 1}
+      seamStrength: 0.65
+      seamExtentPercent: 7.7
+      seamsSet: 1
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0.12762547, g: 0.13184404, b: 0.16981131, a: 1}
+        key1: {r: 0.20598969, g: 0.21378753, b: 0.26073602, a: 1}
+        key2: {r: 0.2069164, g: 0.21473688, b: 0.26174054, a: 0}
+        key3: {r: 0.20784314, g: 0.21568628, b: 0.2627451, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 44604
+        ctime2: 55069
+        ctime3: 65535
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 4
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0.20784315, g: 0.21568629, b: 0.2627451, a: 1}
+        key1: {r: 0.6886792, g: 0.66872424, b: 0.5489943, a: 1}
+        key2: {r: 0.90614545, g: 0.9150943, b: 0.7985493, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 13041
+        ctime1: 24046
+        ctime2: 65535
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 3
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+      decalGroups:
+      - 09a9f890d35c41efa0cb8bba3cd4a887
+      - 0a11898cde5c4bf8951d1165755520d4
+      - d80c053fa8594f4e81904beb63d306c2
+      - 3ea6dfc439d4491b923251709f2a1faa
+      - 88a8dcbc7ebb43a49b34674e09c42444
+      decalGroupIntensities:
+      - 2.674
+      - 0.383
+      - 1
+      - 0.673
+      - 1
+      normalDecalGroups:
+      - 13d23c659e7f4d32b2a15ecff594bc87
+      decalAmount: 0.943
+      decalOpacity: 0.406
+      decalSpacing: 3.27
+      decalScaleMin: 0.68
+      decalScaleMax: 1.16
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    - colour: {r: 0, g: 0, b: 0, a: 1}
+      grainSize: 0
+      grainStrength: 0
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+        key1: {r: 0.786, g: 0.786, b: 0.786, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0, g: 0, b: 0, a: 1}
+      seamStrength: 0.77
+      seamExtentPercent: 12.7
+      seamsSet: 1
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 0, g: 0, b: 0, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 1, g: 1, b: 1, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+      decalGroups: []
+      decalGroupIntensities: []
+      normalDecalGroups: []
+      decalAmount: 1
+      decalOpacity: 0.659
+      decalSpacing: 4.76
+      decalScaleMin: 0.68
+      decalScaleMax: 7.89
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    - colour: {r: 0.44313726, g: 0.42745098, b: 0.38431373, a: 1}
+      grainSize: 2.31
+      grainStrength: 0.161
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 1}
+        key1: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 1}
+        key2: {r: 0.786, g: 0.786, b: 0.786, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 34135
+        ctime1: 49131
+        ctime2: 65535
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 3
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0.20754719, g: 0.20754719, b: 0.20754719, a: 1}
+      seamStrength: 0.92
+      seamExtentPercent: 5
+      seamsSet: 1
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 0, g: 0, b: 0, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0, g: 0, b: 0, a: 1}
+        key1: {r: 1, g: 1, b: 1, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 65535
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+      decalGroups:
+      - 09a9f890d35c41efa0cb8bba3cd4a887
+      - 88a8dcbc7ebb43a49b34674e09c42444
+      - d80c053fa8594f4e81904beb63d306c2
+      - 3ea6dfc439d4491b923251709f2a1faa
+      decalGroupIntensities:
+      - 1
+      - 1
+      - 1
+      - 1.44
+      normalDecalGroups:
+      - 13d23c659e7f4d32b2a15ecff594bc87
+      decalAmount: 0.943
+      decalOpacity: 0.406
+      decalSpacing: 3.27
+      decalScaleMin: 0.68
+      decalScaleMax: 1.16
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    - colour: {r: 0.735849, g: 0.73237807, b: 0.73237807, a: 1}
+      grainSize: 0.84
+      grainStrength: 0
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.2735849, g: 0.2735849, b: 0.2735849, a: 1}
+        key1: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 1}
+        key2: {r: 0.6792453, g: 0.6792453, b: 0.6792453, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 34135
+        ctime1: 44491
+        ctime2: 61227
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 3
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0.13207549, g: 0.12524964, b: 0.09282664, a: 1}
+      seamStrength: 0.98
+      seamExtentPercent: 0
+      seamsSet: 1
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0.12721011, g: 0.16781692, b: 0.20125782, a: 1}
+        key1: {r: 0.21176472, g: 0.2784314, b: 0.33333334, a: 1}
+        key2: {r: 0.21278822, g: 0.27747098, b: 0.3333333, a: 0}
+        key3: {r: 0.53746885, g: 0.6095443, b: 0.6226415, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 3572
+        ctime1: 16861
+        ctime2: 29985
+        ctime3: 39952
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 4
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0.5372549, g: 0.60784316, b: 0.62352943, a: 1}
+        key1: {r: 0.5372549, g: 0.60784316, b: 0.62352943, a: 1}
+        key2: {r: 1, g: 1, b: 1, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 17194
+        ctime1: 21181
+        ctime2: 32726
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 3
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+      decalGroups: []
+      decalGroupIntensities: []
+      normalDecalGroups:
+      - f2a802fc436b4ed2855f8cb65f97c7dc
+      decalAmount: 0.943
+      decalOpacity: 0.406
+      decalSpacing: 3.27
+      decalScaleMin: 0.68
+      decalScaleMax: 1.16
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    - colour: {r: 0.4433962, g: 0.4282329, b: 0.38274294, a: 1}
+      grainSize: 2.31
+      grainStrength: 0.084
+      useGradient: 0
+      gradient:
+        serializedVersion: 2
+        key0: {r: 0.2735849, g: 0.2735849, b: 0.2735849, a: 1}
+        key1: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 1}
+        key2: {r: 0.6792453, g: 0.6792453, b: 0.6792453, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 34135
+        ctime1: 44491
+        ctime2: 61227
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 3
+        m_NumAlphaKeys: 2
+      gradientDirection: 0
+      seamColour: {r: 0.13207549, g: 0.12524964, b: 0.09282664, a: 1}
+      seamStrength: 0.65
+      seamExtentPercent: 7.7
+      seamsSet: 1
+      shadowGradient:
+        serializedVersion: 2
+        key0: {r: 0.12762547, g: 0.13184404, b: 0.16981131, a: 1}
+        key1: {r: 0.20598969, g: 0.21378753, b: 0.26073602, a: 1}
+        key2: {r: 0.27450982, g: 0.28235295, b: 0.3254902, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 0
+        ctime1: 44604
+        ctime2: 65535
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 3
+        m_NumAlphaKeys: 2
+      shadowGradientSet: 1
+      lightGradient:
+        serializedVersion: 2
+        key0: {r: 0.27459347, g: 0.2820864, b: 0.32704395, a: 1}
+        key1: {r: 0.90614545, g: 0.9150943, b: 0.7985493, a: 1}
+        key2: {r: 0, g: 0, b: 0, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 8555
+        ctime1: 16280
+        ctime2: 0
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: -1
+        m_NumColorKeys: 2
+        m_NumAlphaKeys: 2
+      lightGradientSet: 1
+      decalGroups:
+      - 09a9f890d35c41efa0cb8bba3cd4a887
+      - 0a11898cde5c4bf8951d1165755520d4
+      - d80c053fa8594f4e81904beb63d306c2
+      - 3ea6dfc439d4491b923251709f2a1faa
+      - 88a8dcbc7ebb43a49b34674e09c42444
+      decalGroupIntensities:
+      - 0.791
+      - 0
+      - 0.449
+      - 0.108
+      - 0.501
+      normalDecalGroups:
+      - 13d23c659e7f4d32b2a15ecff594bc87
+      decalAmount: 0.943
+      decalOpacity: 0.406
+      decalSpacing: 3.27
+      decalScaleMin: 0.68
+      decalScaleMax: 1.16
+      decalRotate: 0
+      decalRotateAmount: 0.5
+      decalsSet: 1
+    waterlineColour: {r: 1, g: 1, b: 1, a: 1}
+    waterlineStrength: 0
+    waterlineExtent: 0.06
+    seamMask: {fileID: 2800000, guid: 11cc26714c35a324c997fa8a96d180b8, type: 3}
+    seamMaskScale: 700
+    seamMaskTiles: 296.8
+    seamMaskMapping: 1
+    seamMaskMode: 1
+    seamMaskSoftness: 3
+    seamsAboveLighting: 1
+    seamBlendMode: 1
+    decalSheet: {fileID: 2800000, guid: d4684965c7f28464c81e40a4fad0cd3d, type: 2}
+    decalSheetColumns: 4
+    decalSheetRows: 3
+    decalSheetHeld: 11
+    decalSheetCellPixels: 256
+    decalSheetDrawings:
+    - f35f9477d50bb0e46a1d6860308917fa
+    - 13126bdbbc795fa44a2b46e4bfe44434
+    - 44da48932c91c8d42adfe5a657baeeba
+    - bce834fc9826b3441873d8f8a347f150
+    - 79caea3764071f14e918de24a3b11c74
+    - 99e6b9efd3abdab44a4ef6b8ec25c90b
+    - 60d6960614d9ba448be8d1cb558a636f
+    - 3e5dcb251596a0a46b4ec00817b7b3b2
+    - 42e73ad4851b0744589890e82ed08433
+    - 4dae13367d54bc340a96e9d7c2f714ce
+    - 7ea3fefb03d2b09478ea6023d4c56e9e
+    decalGroups:
+    - name: SmallBits
+      sortOrder: 3
+      amount: 0.943
+      opacity: 0.259
+      spacing: 3.27
+      uniformSpacing: 0
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 0.68
+      scaleMax: 1.16
+      rotate: 0
+      rotateAmount: 0.5
+      aboveLighting: 0
+      blendMode: 0
+      drawings:
+      - bce834fc9826b3441873d8f8a347f150
+      - 79caea3764071f14e918de24a3b11c74
+      - 99e6b9efd3abdab44a4ef6b8ec25c90b
+      id: 09a9f890d35c41efa0cb8bba3cd4a887
+      seed: 0
+      allDrawings: 0
+    - name: Big bits
+      sortOrder: 4
+      amount: 0.077
+      opacity: 0.858
+      spacing: 10
+      uniformSpacing: 0
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 15
+      scaleMax: 35.5
+      rotate: 1
+      rotateAmount: 0.98
+      aboveLighting: 0
+      blendMode: 0
+      drawings:
+      - 44da48932c91c8d42adfe5a657baeeba
+      - bce834fc9826b3441873d8f8a347f150
+      id: 0a11898cde5c4bf8951d1165755520d4
+      seed: 1
+      allDrawings: 0
+    - name: TexturalBits
+      sortOrder: 5
+      amount: 0.679
+      opacity: 0.911
+      spacing: 15.71
+      uniformSpacing: 0
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 29.25
+      scaleMax: 33.09
+      rotate: 1
+      rotateAmount: 0.5
+      aboveLighting: 0
+      blendMode: 0
+      drawings:
+      - f35f9477d50bb0e46a1d6860308917fa
+      - 60d6960614d9ba448be8d1cb558a636f
+      id: 3ea6dfc439d4491b923251709f2a1faa
+      seed: 2
+      allDrawings: 0
+    - name: Grid
+      sortOrder: 0
+      amount: 0.59
+      opacity: 0.755
+      spacing: 9.1
+      uniformSpacing: 1
+      blendTiles: 1
+      blendNoiseScale: 5.73
+      blendNoiseSoftness: 1
+      scaleMin: 15
+      scaleMax: 15
+      rotate: 0
+      rotateAmount: 0.5
+      aboveLighting: 1
+      blendMode: 1
+      drawings:
+      - 3e5dcb251596a0a46b4ec00817b7b3b2
+      - 42e73ad4851b0744589890e82ed08433
+      - 4dae13367d54bc340a96e9d7c2f714ce
+      id: 88a8dcbc7ebb43a49b34674e09c42444
+      seed: 3
+      allDrawings: 0
+    - name: Grid2Effects
+      sortOrder: 1
+      amount: 0.251
+      opacity: 0.219
+      spacing: 9.1
+      uniformSpacing: 1
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 15
+      scaleMax: 15
+      rotate: 0
+      rotateAmount: 0.5
+      aboveLighting: 0
+      blendMode: 0
+      drawings:
+      - 7ea3fefb03d2b09478ea6023d4c56e9e
+      id: d80c053fa8594f4e81904beb63d306c2
+      seed: 4
+      allDrawings: 0
+    - name: Decal Group 6
+      sortOrder: 0
+      amount: 0.5
+      opacity: 1
+      spacing: 0.15
+      uniformSpacing: 0
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      scaleMin: 0.04
+      scaleMax: 0.09
+      rotate: 0
+      rotateAmount: 0.5
+      aboveLighting: 0
+      blendMode: 0
+      drawings: []
+      id: 7a1d0f2bdfd547d1ac0d1e70bdcacdb9
+      seed: 5
+      allDrawings: 0
+    decalGroupsSet: 1
+    normalDecalSheet: {fileID: 2800000, guid: d5fd30a917e8b5842b83ecfdc851f742, type: 2}
+    normalDecalSheetColumns: 2
+    normalDecalSheetRows: 2
+    normalDecalSheetHeld: 3
+    normalDecalSheetCellPixels: 256
+    normalDecalSheetDrawings:
+    - 8bcaecee285da1348a990ff82adf2cd9
+    - 2e09405fdc265484081f43429eb0a70a
+    - 466e5e4148a85fe449ec391207d9502f
+    normalDecalGroups:
+    - name: GridNormal
+      strength: 20
+      spacing: 9.1
+      blendTiles: 1
+      blendNoiseScale: 5.73
+      blendNoiseSoftness: 1
+      seed: 3
+      drawings:
+      - 2e09405fdc265484081f43429eb0a70a
+      id: 13d23c659e7f4d32b2a15ecff594bc87
+    - name: SoulJuice
+      strength: 28.8
+      spacing: 23.38
+      blendTiles: 0
+      blendNoiseScale: 0.15
+      blendNoiseSoftness: 0.5
+      seed: 1
+      drawings:
+      - 466e5e4148a85fe449ec391207d9502f
+      id: f2a802fc436b4ed2855f8cb65f97c7dc
+    interiorLampLight: 1
+    runOuterFaces: 4
+    runOuterFacesScale: 1
+    runOuterFacesSeamExtent: 0.41
+    runRim: 4
+    runRimScale: 0.37
+    runRimSeamExtent: 8
+    runRimOwnSeams: 1
+    runRimSeamColour: {r: 0.13207549, g: 0.12524964, b: 0.09282664, a: 1}
+    runRimSeamStrength: 0.6
+    runRimSeamExtentPercent: 11.7
+    runInnerChannel: 4
+    runInnerChannelScale: 0.16
+    runInnerChannelSeamExtent: 0.53
+    runInnerChannelOwnSeams: 1
+    runInnerChannelSeamColour: {r: 0.18867922, g: 0.18867922, b: 0.18867922, a: 1}
+    runInnerChannelSeamStrength: 0.69
+    runInnerChannelSeamExtentPercent: 65
+    outpostOutsideWalls: 4
+    outpostWallTop: 4
+    outpostInsideWalls: 4
+    outpostFloor: 4
+    outpostColumnSides: 4
+    outpostColumnTop: 4
+    outpostOpeningSides: 4
+    outpostOpeningFloor: 4
+    outpostSlopeTop: 4
+    outpostSlopeSides: 4
+    outpostSlopeEnd: 4
+    outpostPortholes: 4
+    structureSides: 4
+    structureWallTop: 3
+    structureInsideWalls: 4
+    structureTop: 4
+    structureColumnSides: 4
+    structureColumnTop: 4
+    walkwayTop: 4
+    walkwayOuterWall: 4
+    walkwayStep: 4
+    walkwayEnds: 4
+    bridgeTop: 4
+    bridgeUnderside: 4
+    bridgeRampEnds: 4
+    bridgeSides: 4
+    riverArchTop: 4
+    riverArchOutside: 4
+    riverArchOpening: 4
+    riverArchFaces: 4
+    rimWallTop: 4
+    rimWallRiverFace: 4
+    rimWallOuterFace: 4
+    rimWallEnds: 4
+    poolDoorway: 0
+    riverPortholes: 4
+    rimNodeTop: 4
+    rimNodeSides: 4
+    rimNodeScreenEdges: 4
+    rimNodePlinthTop: 4
+    rimNodePlinthSides: 4
+    towerOrb: 4
+    towerOrbScaleOverride: 0
+    towerOrbScale: 1
+    towerStem: 4
+    towerStemScaleOverride: 0
+    towerStemScale: 1
+    towerBaseSides: 4
+    towerBaseTop: 4
+    towerLowerRamp: 4
+    towerUpperRamp: 4
+    towerLowerRampTop: 4
+    towerUpperRampTop: 4
+    towerSecondBaseSides: 4
+    towerSecondBaseTop: 4
+    towerOrbInside: 4
+    towerOrbHoleEdge: 4
+    towerInnerLollipopOrb: 4
+    towerInnerLollipopStem: 4
+    towerInnerLollipopBase: 4
+    towerOrbSeat: 4
+    towerDoughnut: 4
+    towerCap: 4
+    towerTopLollipopOrb: 4
+    towerTopLollipopStem: 4
+    towerTopLollipopBase: 4
+    turretBaseSides: 2
+    turretBaseTop: 3
+    turretLowerRamp: 2
+    turretUpperRamp: 2
+    turretStem: 3
+    turretHead: 3
+    turretNose: 3
+    poolTowerBaseSides: 4
+    poolTowerBaseTop: 4
+    poolTowerLowerRamp: 4
+    poolTowerRamp: 4
+    poolTowerColumn: 4
+    poolTowerOrb: 4
+    poolTowerTopHub: 4
+    poolTowerSideHub: 4
+    poolTowerTap: 4
+    poolTowerIntake: 7
+    poolTowerBowlOutside: 0
+    poolTowerBowlRim: 0
+    poolTowerBowlInside: 0
+    fishBowlBaseSides: 2
+    fishBowlBaseTop: 3
+    fishBowlRamp: 2
+    fishBowlColumn: 3
+    fishBowlOutside: 0
+    fishBowlRim: 0
+    fishBowlInside: 0
+    wallSides: 4
+    wallTop: 4
+    wallEnds: 4
+    wallOpenings: 4
+    wallColumnSides: 4
+    wallColumnTop: 4
+    wallLipTop: 4
+    wallLipSides: 4
+    wallLipUnderside: 4
+    wallPortholes: 4
+    wallDamageEdge: 0
+    wallDamageGrid: 5
+    wallColumnLipTop: 4
+    wallColumnLipSides: 4
+    wallColumnLipUnderside: 4
+    wallColumnSleeve: 4
+    wallFace: 4
+    wallFaceNormalMap: 1
+    wallFaceNormalStrength: 2
+    wallFaceSeams: 0
+    pipeOutside: 4
+    pipeInside: 4
+    pipeRings: 4
+    pipeStems: 4
+    pipeHubSleeve: 4
+    pipeHubRing: 4
+    soulJuicePipeOutside: 7
+    soulJuicePipeInside: 7
+    soulJuicePipeRings: 4
+    soulJuicePipeStems: 4
+    soulJuicePipeHubSleeve: 4
+    soulJuicePipeHubRing: 4
+    arenaInnerFace: 4
+    arenaOuterFace: 4
+    arenaTop: 4
+    archwayInside: 4
+    archwayOutside: 4
+    archwayFaces: 4
+    archwayFeet: 4
+    doorSheet: 4
+    doorFrame: 4
+    doorPanel: 4
+    doorFlapRim: 4
+    doorDisc: 4
+    doorEdges: 4
+    gatePuzzleBackdrop: 4
+    gatePuzzleGrooves: 4
+    gatePuzzleCups: 4
+    gatePuzzleRod: 4
+    gatePuzzleSphere: 4
+    sphereOrb: 4
+    sphereOrbInside: 4
+    sphereOrbHoleEdge: 4
+    sphereInnerLollipopOrb: 4
+    sphereInnerLollipopStem: 4
+    sphereInnerLollipopBase: 4
+    lakeRim: 4
+    lakeShore: 4
+    lakeFloor: 4
+    lakeOuterWall: 4
+    lakeIslandBank: 4
+    crossroadsHubOuterFaces: 4
+    crossroadsHubRim: 4
+    crossroadsHubChannel: 4
+    powerWarpOrb: 8
+    powerWarpStem: 8
+    powerWarpBaseSides: 8
+    powerWarpBaseTop: 8
+    powerWarpLowerRamp: 8
+    powerWarpUpperRamp: 8
+    powerWarpLowerRampTop: 8
+    powerWarpUpperRampTop: 8
+    powerWarpSecondBaseSides: 8
+    powerWarpSecondBaseTop: 8
+    powerWarpOrbInside: 8
+    powerWarpOrbHoleEdge: 8
+    powerWarpInnerLollipopOrb: 8
+    powerWarpInnerLollipopStem: 8
+    powerWarpInnerLollipopBase: 8
+    powerWarpOrbSeat: 8
+    powerWarpDoughnut: 8
+    powerWarpCap: 8
+    powerWarpTopLollipopOrb: 8
+    powerWarpTopLollipopStem: 8
+    powerWarpTopLollipopBase: 8
+    designationScales:
+    - 1
+    - 1
+    - 0.21
+    - 1
+    - 1
+    - 0.16
+    - 0.26
+    - 0.04
+    - 0.28
+    - 1
+    - 0.07
+    - 1
+    - 0.16
+    - 1
+    - 1
+    - 1
+    - 0.46
+    - 1
+    - 1
+    - 1
+    - 0.02
+    - 1
+    - 1
+    - 0.18
+    - 0.1
+    - 1
+    - 0.28
+    outerColour: {r: 0.05660379, g: 0.05660379, b: 0.05660379, a: 1}
+    outerGrainSize: 0.36
+    outerGrainStrength: 0.241
+    rimColour: {r: 0.33962262, g: 0.33962262, b: 0.33962262, a: 1}
+    rimGrainSize: 0.59
+    rimGrainStrength: 0.241
+    innerColour: {r: 0.7735849, g: 0.7735849, b: 0.7735849, a: 1}
+    innerGrainSize: 0.09
+    innerGrainStrength: 0.103
+    seamColour: {r: 0, g: 0, b: 0, a: 1}
+    seamStrength: 0.77
+    seamExtentPercent: 12.7
+    decalAmount: 1
+    decalOpacity: 0.659
+    decalSpacing: 4.76
+    decalScaleMin: 0.68
+    decalScaleMax: 7.89
+    partsSeeded: 1
+    towerTiersSeeded: 1
+    fishBowlSeeded: 1
+    powerWarpSeeded: 1

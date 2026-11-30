@@ -41,6 +41,7 @@ Shader "Waves/Fog/FogSheet"
         _GrainAmount ("Grain Amount", Range(0, 2)) = 0.18
         _GrainScale  ("Grain Scale", Range(0.5, 400)) = 12
         _GrainDrift  ("Grain Drift", Range(0, 2)) = 0.3
+        _GrainColor  ("Grain Colour", Color) = (0, 0, 0, 1)
 
         [Header(Intersection)]
         _DepthFade ("Soft Intersection", Range(0.01, 2)) = 0.35
@@ -82,7 +83,7 @@ Shader "Waves/Fog/FogSheet"
             CBUFFER_START(UnityPerMaterial)
                 float  _Threshold, _EdgeSoftness, _UndulationAmount, _UndulationScale;
                 float  _LipWidth, _LipLight, _Curvature, _HeightScale;
-                float4 _FogColor, _LightColor;
+                float4 _FogColor, _LightColor, _GrainColor;
                 float  _Opacity, _Transparency;
                 float  _GrainAmount, _GrainScale, _GrainDrift;
 
@@ -155,7 +156,8 @@ Shader "Waves/Fog/FogSheet"
                 // ── grain and alpha ──────────────────────────────────────────
                 float grain, thin;
                 FogGrain_float(wp, fill, _GrainAmount, _GrainScale, _Transparency, grain, thin);
-                col *= grain;
+                // Same as FogCompose: the specks lean toward Grain Colour; black = col * grain.
+                col = max(lerp(_GrainColor.rgb, col, grain), 0.0);
 
                 float alpha = body * thin * _Opacity;
 

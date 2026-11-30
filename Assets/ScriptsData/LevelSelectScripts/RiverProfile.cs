@@ -43,6 +43,18 @@ public class RiverProfile
              "they were. Try around 0.03 at this world scale.")]
     [Min(0f)] public float jointGroove = 0f;
 
+    [Tooltip("Moves this river's rim top up or down from where it was, while the channel floor, " +
+             "the underside and the water stay exactly where they are. Below 0 lowers the rim, so " +
+             "the water sits closer to it and reads higher in the river; 0 is the rim as it always " +
+             "was. Kept above the channel floor.")]
+    public float rimHeight = 0f;
+
+    /// <summary>
+    /// The Rim Height as the builder uses it: kept above the channel floor (and above the
+    /// underside), so lowering it can never turn the section inside out.
+    /// </summary>
+    public float RimLift => Mathf.Max(rimHeight, -(Mathf.Min(riverDepth, depth) - 0.002f));
+
     // ── The run's style ──
     // Not part of the river's shape: they belong to the PATH (its Run Type), and the Level Select
     // Designer stamps them onto a copy of this profile for whatever it builds from that path.
@@ -62,6 +74,46 @@ public class RiverProfile
     /// vertically. 0 is the plain wall. Only with the outer walls on.
     /// </summary>
     [NonSerialized] public float outerFlare;
+
+    /// <summary>
+    /// How far apart the run's rings stand along it, as a share of the structural Ring Spacing —
+    /// a Landscape Natural run's is its own Ring Spacing over that. 0 reads as 1.
+    /// </summary>
+    [NonSerialized] public float ringSpacing;
+
+    /// <summary>How far apart the rings may spread on a straight, the same kind of share as
+    /// <see cref="ringSpacing"/>. 0 reads as ringSpacing (every ring Min apart).</summary>
+    [NonSerialized] public float ringSpacingMax;
+
+    /// <summary>Ring Spacing Diversity: each gap nudged up to this share longer or shorter. 0 for none.</summary>
+    [NonSerialized] public float ringSpacingDiversity;
+
+    // ── Bank Noise (see RiverMeshBuilder.BankNoise.cs) ──
+    // Stamped from the path onto a run's own copy, like the style above. The wobble is only built
+    // where bankLine is set — the centres of the run it belongs to — so a pool, a mouth patch or
+    // anything built at one spot from the same copy stays exactly as it was.
+
+    /// <summary>How far each bank wobbles in and out at the waterline, world units. 0 for none.</summary>
+    [NonSerialized] public float bankNoise;
+
+    /// <summary>How far along the river one wobble runs, and how far it takes to ease out.</summary>
+    [NonSerialized] public float bankNoiseLength;
+
+    /// <summary>The path's own seed, so each path wobbles its own way.</summary>
+    [NonSerialized] public int bankNoiseSeed;
+
+    /// <summary>The Water Level, so the wobble is at its fullest right on the waterline.</summary>
+    [NonSerialized] public float bankWaterLevel;
+
+    /// <summary>The centres of the run this copy was sampled for, in its own space.</summary>
+    [NonSerialized] public Vector3[] bankLine;
+
+    /// <summary>Where the wobble is held at nothing — xyz a point on the run (local), w how far
+    /// either side along it. From the path's nodes: rim nodes, bridges, archways, portholes.</summary>
+    [NonSerialized] public Vector4[] bankQuiet;
+
+    /// <summary>The same for the junction mouths cut into the run, set when it is sampled.</summary>
+    [NonSerialized] public Vector4[] bankMouths;
 
     /// <summary>
     /// The river's width at each node of the path one run was swept along, in that run's own
@@ -117,6 +169,7 @@ public class RiverProfile
         copy.innerWidth = Mathf.Max(0.001f, width);
         copy.widthKeys  = null;
         copy.portholes  = null;
+        copy.bankLine   = null;   // what stands at one spot stands where the bank is held still
         return copy;
     }
 
@@ -124,5 +177,6 @@ public class RiverProfile
     public string ShapeKey =>
         $"{innerWidth:F4}|{rimWidth:F4}|{riverDepth:F4}|{depth:F4}|{jointGroove:F4}" +
         $"|{rimRounding:F4}|{(wallsOff ? 1 : 0)}" +
-        (outerFlare > 0f ? $"|{outerFlare:F4}" : "");
+        (outerFlare > 0f ? $"|{outerFlare:F4}" : "") +
+        (rimHeight != 0f ? $"|rim{rimHeight:F4}" : "");
 }

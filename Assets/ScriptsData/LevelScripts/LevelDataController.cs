@@ -2,7 +2,7 @@ using UnityEngine;
 using System.Collections;
 using Unity.Cinemachine;
 
-public class LevelDataController : MonoBehaviour
+public class LevelDataController : MonoBehaviour, ILevelScene
 {
     public static LevelDataController Instance;
 
@@ -105,6 +105,7 @@ Vector3 centre = GetArenaCentre();
     private void Awake()
     {
         Instance = this;
+        LevelScene.Current = this;   // what the boat, fishing and the rest ask for the water and the boat
     }
 
     private void Start()

@@ -1,0 +1,135 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 331b298af9e9e5e41a7750abff499d6a, type: 3}
+  m_Name: InteriorOutpost1
+  m_EditorClassIdentifier: Assembly-CSharp::InstallationOutpostPreset
+  usedOn: 0
+  width: 8.41
+  depth: 4.08
+  height: 12.32
+  wallThickness: 1
+  wallHeight: 4.06
+  tower:
+    stemRadius: 0.3
+    stemHeight: 7
+    orbRadius: 0.7
+    baseRadius: 0.62
+    baseHeight: 0.3
+    lowerRampHeight: 0.68
+    lowerRampRadius: 1
+    rampHeight: 0.56
+    base2Radius: 0.3
+    base2Height: 0.17
+    orbSeatHeight: 0
+    orbSeatRadius: 0.05
+    orbShape: 0
+    doughnutThickness: 0.04
+    doughnutHoleScale: 1
+    doughnutHoleAngle: 0
+    topLollipop: 0
+    topLollipopPreset: {fileID: 0}
+    topLollipopScale: 0.3
+    capHeight: 0
+    capRadius: 0.05
+    capTopRadius: 0.03
+    destruction: 0
+    holes:
+    - around: 0
+      upDown: 20
+      size: 35
+      edgeComplexity: 5
+      edgeDepth: 0.35
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    holesInList: 1
+    holeAround: 0
+    holeUpDown: 20
+    holeSize: 35
+    holeEdgeComplexity: 5
+    holeEdgeDepth: 0.35
+    holeEdgeUnevenness: 0.6
+    holeEdgeRoundness: 0.5
+    holeEdgeThickness: 0.015
+    innerLollipop: 0
+    innerLollipopPreset: {fileID: 0}
+    innerLollipopSize: 0.6
+    pipeConnectors: []
+  towerOffset: {x: 0, y: 0}
+  towerKind: 0
+  turret:
+    body:
+      stemRadius: 0.02
+      stemHeight: 0.35
+      orbRadius: 0.1
+      baseRadius: 0.05
+      baseHeight: 0.03
+      lowerRampHeight: 0
+      lowerRampRadius: 0.08
+      rampHeight: 0
+      base2Radius: 0.03
+      base2Height: 0
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes: []
+      holesInList: 0
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+      pipeConnectors: []
+    noseLength: 0.12
+    noseOuterRadius: 0.03
+    noseInnerRadius: 0.018
+    restPitch: 20
+  columnDownstream: 0
+  towerOnDownstream: 1
+  columnUpstream: 0
+  towerOnUpstream: 1
+  columnHeight: 0.2
+  columnRadius: 0.1
+  towerPreset: {fileID: 11400000, guid: 56f80acdd2f1fb747be0058a3dda0bb7, type: 2}
+  turretPreset: {fileID: 0}
+  towerScale: 1
+  portholes:
+  - enabled: 1
+    face: 1
+    radius: 1
+    height: 4.65
+    offsetAlong: -0.8031254
+    boreDepth: 1.45
+  carvings:
+  - enabled: 1
+    carvingName: PawnRight
+    face: 1
+    height: 6.64
+    offsetAlong: 0
+    scale: 3.77
+    strength: 27.16
+    rotation: 0

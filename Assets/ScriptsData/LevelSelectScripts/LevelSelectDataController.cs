@@ -26,7 +26,7 @@ public class LevelSelectDataController : MonoBehaviour
 
     [Header("World Data")]
     [Tooltip("The world's designer data, which carries this world's fog switch and fog map, and " +
-             "its aesthetic settings. Wired by the Level Select Designer's Scene Deploy panel. " +
+             "its aesthetic settings. Wired by the Level Designer's Scene Deploy panel. " +
              "Null means no fog and no look pushed.")]
     [SerializeField] private LevelSelectDesignerData designerData;
 
@@ -47,7 +47,6 @@ public class LevelSelectDataController : MonoBehaviour
         EnsureEventSystem();
         RemoveUnlockedObstacles();
         ResetCollisionMaterial();
-        WireSoulFishDisplay();
         WireBoatReferences();
         WireBoatHUD();
     }
@@ -138,10 +137,10 @@ public class LevelSelectDataController : MonoBehaviour
     /// <summary>
     /// Puts the boat back where the player left it.
     ///
-    /// Three answers, in order. The door it has just come out of a level by, if that is the
-    /// last thing written: out in front of that door, facing away from it. Then where the boat
-    /// actually got to, if it has been anywhere. Then the start — the hand-set start node, or
-    /// the head of the main river — for a save that has never seen the map.
+    /// In order: the door it has just come in by from another level, out in front of the door
+    /// that one leads to here. The door it has just come out of a level by, if that is the last
+    /// thing written. Then where the boat actually got to in this level, if it has been anywhere
+    /// here. Then the start — the hand-set start door or node, or the head of the main river.
     /// </summary>
     void RestoreBoatPosition()
     {
@@ -155,6 +154,10 @@ public class LevelSelectDataController : MonoBehaviour
         if (TryPlaceAtPlaytestPosition()) return;
 #endif
 
+        string thisScene = gameObject.scene.name;
+
+        if (TryPlaceAtArrivalDoor(thisScene)) return;
+
         if (GameProgressData.TryGetBoatDoor(out string doorLevelID, out int doorIndex))
         {
             if (LevelSelectArenaController.TryFindBoatExit(doorLevelID, doorIndex,
@@ -166,15 +169,38 @@ public class LevelSelectDataController : MonoBehaviour
                 return;
             }
             Debug.LogWarning($"LevelSelectDataController: No door {doorIndex} of '{doorLevelID}' " +
-                             "with a boat exit in this scene (Generate in the Level Select Designer " +
+                             "with a boat exit in this scene (Generate in the Level Designer " +
                              "writes them) — falling back to where the boat went in.");
         }
 
-        if (GameProgressData.TryGetBoatPose(out Vector3 pose, out float heading))
+        // Where it got to — in this level. A pose from another level means nothing here; one from
+        // before levels were linked by doors names no level, and is taken as this one's.
+        string poseScene = GameProgressData.GetBoatScene();
+        if (GameProgressData.TryGetBoatPose(out Vector3 pose, out float heading) &&
+            (string.IsNullOrEmpty(poseScene) || poseScene == thisScene))
         {
             boatControl.PlaceAt(pose, Quaternion.Euler(0f, heading, 0f));
             Debug.Log($"LevelSelectDataController: Boat restored to {pose}, heading {heading:F1}.");
             return;
+        }
+
+        // Started out of a door: at that door's boat exit, as if just come back through it,
+        // turned by the start's Facing Direction.
+        if (designerData != null && designerData.HasBoatStartDoor)
+        {
+            string startKey = !string.IsNullOrEmpty(designerData.boatStartDoorArena)
+                ? LevelSelectDoors.ArenaKey(designerData.boatStartDoorArena, designerData.boatStartDoorEntrance)
+                : LevelSelectDoors.WallKey(designerData.boatStartDoorWall, designerData.boatStartDoorWallNode);
+            if (LevelSelectDoors.TryFindBoatExit(startKey, out Vector3 doorPos, out Quaternion doorRot))
+            {
+                doorRot = Quaternion.Euler(0f, designerData.boatStartFacing, 0f) * doorRot;
+                boatControl.PlaceAt(doorPos, doorRot);
+                Debug.Log($"LevelSelectDataController: Nothing saved here — boat placed at its start door, {doorPos}.");
+                return;
+            }
+            Debug.LogWarning("LevelSelectDataController: The boat starts at a door, but that door has no boat " +
+                             "exit in this scene (Generate in the Level Designer writes them) — falling back " +
+                             "to the river start.");
         }
 
         // A main river that begins in a pool never has its head on the water the pool holds:
@@ -185,12 +211,39 @@ public class LevelSelectDataController : MonoBehaviour
                                          out bool startInPool))
         {
             boatControl.PlaceAt(startPos, Quaternion.LookRotation(startForward, Vector3.up));
-            Debug.Log($"LevelSelectDataController: Nothing saved — boat placed at its start " +
+            Debug.Log($"LevelSelectDataController: Nothing saved here — boat placed at its start " +
                       $"(set node: {designerData.HasBoatStartNode}, in pool: {startInPool}), {startPos}.");
             return;
         }
 
         Debug.LogWarning("LevelSelectDataController: No saved place and no start node or main river — boat stays where the scene put it.");
+    }
+
+    /// <summary>
+    /// Just come in by a door from another level: out in front of the door it leads to in this
+    /// one, facing away from it — and that written down at once as where the boat is, so the save
+    /// is in this level from here on. Read once and forgotten.
+    /// </summary>
+    bool TryPlaceAtArrivalDoor(string thisScene)
+    {
+        string scene = LevelSelectionCache.ArrivalScene;
+        string door  = LevelSelectionCache.ArrivalDoorKey;
+        LevelSelectionCache.ArrivalScene   = null;
+        LevelSelectionCache.ArrivalDoorKey = null;
+        if (string.IsNullOrEmpty(scene) || scene != thisScene) return false;
+
+        if (!LevelSelectDoors.TryFindBoatExit(door, out Vector3 position, out Quaternion rotation))
+        {
+            Debug.LogWarning($"LevelSelectDataController: Came in by a door leading to '{door}', but this level has " +
+                             "no such door with a boat exit (Generate in the Level Designer writes them) — " +
+                             "falling back to the start.");
+            return false;
+        }
+
+        boatControl.PlaceAt(position, rotation);
+        GameProgressData.SaveBoatPose(position, rotation.eulerAngles.y, thisScene);
+        Debug.Log($"LevelSelectDataController: Came in from another level — boat put out at door '{door}', {position}.");
+        return true;
     }
 
 #if UNITY_EDITOR
@@ -258,22 +311,6 @@ public class LevelSelectDataController : MonoBehaviour
 #endif
     }
 
-    void WireSoulFishDisplay()
-    {
-        var display = FindObjectOfType<LevelSelectSoulFishDisplay>();
-        if (display == null)
-        {
-            Debug.Log("[LevelSelectDataController] No LevelSelectSoulFishDisplay found in scene — skipping wire.");
-            return;
-        }
-
-        var arenas = FindObjectsOfType<LevelSelectArenaController>();
-        foreach (var arena in arenas)
-            arena.soulFishDisplay = display;
-
-        Debug.Log($"[LevelSelectDataController] Wired LevelSelectSoulFishDisplay to {arenas.Length} arena(s).");
-    }
-
     void WireBoatHUD()
     {
         var hud = FindObjectOfType<BoatHUD>();
@@ -310,12 +347,12 @@ public class LevelSelectDataController : MonoBehaviour
                                "it cannot be driven, and the banks cannot stop it.", boatGo);
         }
 
-        // Find TheBoatVis by tag "Boat" for the hull transform
-        Transform meshTransform = null;
-        foreach (Transform child in boatGo.GetComponentsInChildren<Transform>())
-        {
-            if (child.CompareTag("Boat")) { meshTransform = child; break; }
-        }
+        // The Lean the hull sits under, as the designer's Player Boat deploy builds it.
+        Transform meshTransform = boatGo.transform.Find(LevelSelectBoatControl.LeanName);
+        if (meshTransform == null)
+            Debug.LogError($"[LevelSelectDataController] LevelSelectBoat has no '{LevelSelectBoatControl.LeanName}' " +
+                           "child — the hull won't lean. Press Deploy on the designer's Player Boat row " +
+                           "to rebuild the boat.", boatGo);
 
         boatControl.WireBoatReferences(boatGo.transform, body, meshTransform);
         Debug.Log("[LevelSelectDataController] Boat references wired from PlayerBoat.");

@@ -1,0 +1,16 @@
+=== 2026-11-25 22:03:30  ·  LevelDesigner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/NewLevel1a_LevelSelectWaterPreset.asset
+No changes listed.
+
+=== 2026-11-29 21:08:02  ·  LevelSelectRiverTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/NewLevel1a_LevelSelectWaterPreset.asset
+Previous file kept as: 2026-11-29 21-08-02.asset
+7 changes (old → new):
+  • Reflections › Fade Distance: 6 → 37.8
+  • Reflections › Blur: 1 → 2.43
+  • Reflections › Wave Wobble: 1 → 1.23
+  • Reflections › Steps: 24 → 11
+  • Reflections › Shadow Darkness: 0.88 → 1
+  • Reflections › Angle Fade: 0 → 0.49
+  • Reflections › Shore Fade: 0 → 2.92
+

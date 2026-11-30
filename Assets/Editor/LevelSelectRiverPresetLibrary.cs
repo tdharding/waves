@@ -24,8 +24,18 @@ using UnityEngine;
 /// </summary>
 public static class LevelSelectRiverPresetLibrary
 {
-    /// <summary>Where presets are kept. Alongside the world data that references them.</summary>
-    public const string Folder = "Assets/ScriptsData/DataScripts/LevelSelectRiverPresets";
+    /// <summary>Where presets are kept. Alongside the world data that references them. Every
+    /// level's presets, not only the level select's — each kind in a folder of its own below.
+    /// The pickers read this folder and everything under it.</summary>
+    public const string Folder = "Assets/ScriptsData/DataScripts/LevelPresets";
+
+    /// <summary>One folder per kind, so Save as New lands each preset beside its own kind.</summary>
+    public const string WaterFolder         = Folder + "/Water";
+    public const string StructureFolder     = Folder + "/Structure";
+    public const string LandscapeFolder     = Folder + "/Landscape";
+    public const string LandscapeMapsFolder = Folder + "/LandscapeMaps";
+    public const string LightingFolder      = Folder + "/Lighting";
+    public const string EffectsFolder       = Folder + "/Effects";
 
     /// <summary>Shown in a picker for "no preset", which is a real choice: a world with none
     /// wears no ripples and no run shading at all.</summary>
@@ -64,6 +74,10 @@ public static class LevelSelectRiverPresetLibrary
 
     /// <summary>The same, for presets kept in a folder of their own.</summary>
     public static T DrawPicker<T>(GUIContent label, T current, string folder) where T : ScriptableObject
+        => DrawPicker(label, current, folder, System.Array.Empty<GUILayoutOption>());
+
+    /// <summary>The same, laid out with <paramref name="options"/> (a designer panel passes a smaller minimum width).</summary>
+    public static T DrawPicker<T>(GUIContent label, T current, string folder, params GUILayoutOption[] options) where T : ScriptableObject
     {
         var presets = All<T>(folder);
 
@@ -78,7 +92,7 @@ public static class LevelSelectRiverPresetLibrary
 
         int index = current == null ? 0 : presets.IndexOf(current) + 1;
 
-        int chosen = EditorGUILayout.Popup(label, index, labels.ToArray());
+        int chosen = EditorGUILayout.Popup(label, index, labels.ToArray(), options);
 
         return chosen <= 0 ? null : presets[chosen - 1];
     }

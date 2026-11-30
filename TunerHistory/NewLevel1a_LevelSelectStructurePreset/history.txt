@@ -1,0 +1,37 @@
+=== 2026-11-25 22:03:33  ·  LevelDesigner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Structure/NewLevel1a_LevelSelectStructurePreset.asset
+No changes listed.
+
+=== 2026-11-25 22:23:44  ·  NomKabarStructureMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Structure/NewLevel1a_LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-25 22-23-43.asset
+15 changes (old → new):
+  • Run Shading › Stone Types › Element 5 › Colour: (0.443, 0.427, 0.384) → grey 1
+  • Run Shading › Stone Types › Element 5 › Decal Groups: 4 → 0 entries
+  • Run Shading › Stone Types › Element 5 › Decal Groups › Element 0 — removed
+  • Run Shading › Stone Types › Element 5 › Decal Groups › Element 1 — removed
+  • Run Shading › Stone Types › Element 5 › Decal Groups › Element 2 — removed
+  • Run Shading › Stone Types › Element 5 › Decal Groups › Element 3 — removed
+  • Run Shading › Stone Types › Element 5 › Decal Group Intensities: 4 → 0 entries
+  • Run Shading › Stone Types › Element 5 › Decal Group Intensities › Element 0 — removed
+  • Run Shading › Stone Types › Element 5 › Decal Group Intensities › Element 1 — removed
+  • Run Shading › Stone Types › Element 5 › Decal Group Intensities › Element 2 — removed
+  • Run Shading › Stone Types › Element 5 › Decal Group Intensities › Element 3 — removed
+  • Run Shading › Stone Types › Element 5 › Normal Decal Groups › Element 0: "13d23c659e7f4d32b2a15ecff594bc87" → "f2a802fc436b4ed2855f8cb65f97c7dc"
+  • Run Shading › Boat Soul Fish Head: D → 6
+  • Run Shading › Boat Soul Fish Body: D → 6
+  • Run Shading › Boat Soul Fish Tail: D → 6
+
+=== 2026-11-25 22:35:25  ·  NomKabarStructureMaterialTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Structure/NewLevel1a_LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-25 22-35-24.asset
+2 changes (old → new):
+  • Run Shading › Designation Scales: 27 → 28 entries
+  • Run Shading › Designation Scales › Element 27 — added
+
+=== 2026-11-29 20:36:18  ·  NomKabarStructureMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Structure/NewLevel1a_LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-29 20-36-17.asset
+1 change (old → new):
+  • Run Shading › Structure Wall Top: C → D
+

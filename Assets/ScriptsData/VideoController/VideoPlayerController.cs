@@ -43,7 +43,6 @@ public class VideoPlayerController : MonoBehaviour
             if (!soulDatabase.ContainsKey(soul.soulDataIdentity))
                 soulDatabase.Add(soul.soulDataIdentity, soul);
         }
-        Debug.Log($"[VideoDebug] Database initialized with {soulDatabase.Count} souls.");
     }
 
     // ─────────────────────────────────────────────

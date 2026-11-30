@@ -572,7 +572,10 @@ public class BlobStructure
         }
         float span = Mathf.Max(maxX - minX, maxY - minY);
         // 45% of the triangles of a quarter-radius grid: each side √(1 / 0.45) longer.
-        float cell = Mathf.Clamp(r / 4f * 1.4907f, span / 148f, span / 32f);
+        // Cell Scale, Fewest and Most Cells are Procedural Generation > Complexity
+        // (GeneratedMeshComplexity) — were fixed at 1.4907, 32 and 148.
+        var   cx   = GeneratedMeshComplexity.Current;
+        float cell = Mathf.Clamp(r / 4f * cx.BlobCellScale, span / cx.BlobMostCells, span / cx.BlobFewestCells);
 
         // Inside a spherical blob, leaving out the one numbered `skip`.
         bool InBall(Vector2 q, int skip)

@@ -73,6 +73,107 @@ public static class LandscapeHillHeight
         public List<int> nearHills;   // hills that can reach
         public List<int> nearLifts;   // river lines whose lift can reach
         public List<int> nearCuts;    // river lines whose cut can reach
+        public List<int> nearLakes;   // lakes whose cut can reach
+
+        // Every lake's outer edge, cut away exactly (see LandscapeTool.lakeCutPoints): its world
+        // XZ points one lake after another, how many each has, and each lake's Cutout Gap.
+        IList<Vector2> _lakePoints;
+        IList<int>     _lakeCounts;
+        IList<float>   _lakeGaps;
+        readonly List<int>  _lakeStarts = new();
+        readonly List<Rect> _lakeBounds = new();
+
+        public int LakeCount => _lakeStarts.Count;
+
+        /// <summary>Takes the lakes' outer edges the ground is cut away inside.</summary>
+        public void SetLakes(IList<Vector2> points, IList<int> counts, IList<float> gaps)
+        {
+            _lakePoints = points;
+            _lakeCounts = counts;
+            _lakeGaps   = gaps;
+            _lakeStarts.Clear();
+            _lakeBounds.Clear();
+            if (points == null || counts == null) return;
+
+            int start = 0;
+            foreach (int count in counts)
+            {
+                if (count < 0 || start + count > points.Count) break;
+                if (count >= 3)
+                {
+                    Vector2 lo = points[start], hi = points[start];
+                    for (int k = start + 1; k < start + count; k++)
+                    {
+                        lo = Vector2.Min(lo, points[k]);
+                        hi = Vector2.Max(hi, points[k]);
+                    }
+                    _lakeStarts.Add(start);
+                    _lakeBounds.Add(Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y));
+                }
+                else
+                {
+                    _lakeStarts.Add(-1);   // too few points to be an area: never cuts
+                    _lakeBounds.Add(Rect.zero);
+                }
+                start += count;
+            }
+        }
+
+        /// <summary>A lake's Cutout Gap; the default tuck under the rim where none was set.</summary>
+        public float LakeGap(int lake)
+            => _lakeGaps != null && lake < _lakeGaps.Count ? _lakeGaps[lake] : -RiverEdgeTuck;
+
+        /// <summary>The lakes whose cut can reach the area, grown by <paramref name="grow"/> past their gap.</summary>
+        public void FindNearLakes(List<int> into, float minX, float maxX, float minZ, float maxZ, float grow)
+        {
+            into.Clear();
+            for (int i = 0; i < _lakeStarts.Count; i++)
+            {
+                if (_lakeStarts[i] < 0) continue;
+                Rect  b = _lakeBounds[i];
+                float g = Mathf.Max(0f, LakeGap(i)) + grow;
+                if (b.xMax + g >= minX && b.xMin - g <= maxX && b.yMax + g >= minZ && b.yMin - g <= maxZ)
+                    into.Add(i);
+            }
+        }
+
+        /// <summary>Every point of a lake's outer edge, for fingerprinting what a bake depends on.</summary>
+        public void ForEachLakePoint(int lake, System.Action<Vector2> each)
+        {
+            int start = _lakeStarts[lake];
+            if (start < 0) return;
+            for (int k = 0; k < _lakeCounts[lake]; k++) each(_lakePoints[start + k]);
+        }
+
+        // How far outside a lake's outer edge the point is: negative inside.
+        float LakeOutside(int lake, Vector2 xz)
+        {
+            int start = _lakeStarts[lake];
+            if (start < 0) return float.MaxValue;
+            int count = _lakeCounts[lake];
+
+            float best   = float.MaxValue;
+            bool  inside = false;
+            Vector2 a = _lakePoints[start + count - 1];
+            for (int k = 0; k < count; k++)
+            {
+                Vector2 b = _lakePoints[start + k];
+
+                // Crossings of a ray to +X: an odd count is inside.
+                if ((a.y > xz.y) != (b.y > xz.y) &&
+                    xz.x < a.x + (xz.y - a.y) * (b.x - a.x) / (b.y - a.y))
+                    inside = !inside;
+
+                Vector2 ab   = b - a;
+                float   len2 = ab.sqrMagnitude;
+                float   t    = len2 > 1e-12f ? Mathf.Clamp01(Vector2.Dot(xz - a, ab) / len2) : 0f;
+                float   d2   = (xz - (a + ab * t)).sqrMagnitude;
+                if (d2 < best) best = d2;
+                a = b;
+            }
+            float d = Mathf.Sqrt(best);
+            return inside ? -d : d;
+        }
 
         /// <summary>The river line starting at point i runs to the next point, or is a disc.</summary>
         public Vector4 EdgeEnd(int i)
@@ -222,7 +323,7 @@ public static class LandscapeHillHeight
 
         /// <summary>
         /// How far the ground at <paramref name="xz"/> is from being cut: positive where it stays,
-        /// negative inside a run or pool and out to its path's Cutout Gap past the outer edge (or,
+        /// negative inside a run, pool or lake and out to its Cutout Gap past the outer edge (or,
         /// for a negative gap, past the tuck under its rim). Large where none is near.
         /// </summary>
         public float Cut(Vector2 xz)
@@ -234,6 +335,14 @@ public static class LandscapeHillHeight
                 int i = nearCuts != null ? nearCuts[k] : k;
                 nearest = Mathf.Min(nearest, Outside(edgePoints[i], EdgeEnd(i), xz, out _)
                                              - LandscapeTool.RiverEdgeCutGapAt(edgeCutGap, i));
+            }
+
+            // Inside a lake's outer edge, to its Cutout Gap.
+            int lakes = nearLakes != null ? nearLakes.Count : _lakeStarts.Count;
+            for (int k = 0; k < lakes; k++)
+            {
+                int i = nearLakes != null ? nearLakes[k] : k;
+                nearest = Mathf.Min(nearest, LakeOutside(i, xz) - LakeGap(i));
             }
             return nearest;
         }

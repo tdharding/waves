@@ -257,11 +257,33 @@ float4 _RiverRunRunScales;
 // its tower) keep theirs. 0 everywhere else, which is off.
 float4 _RiverRunTextureScaleOverride;
 
+// A lollipop tower's orb and stem Scale Overrides in the Lollipop Towers Designation — x orb, y
+// stem, 0 where unticked (and until pushed), which leaves that part on the Designation's Scale.
+// Only on a face built as Lollipop Towers that carries the orb or stem mark in UV2.z. Must match
+// StoneDesignation.LollipopTowers and TowerScalePart.
+#define RIVER_RUN_DESIGNATION_LOLLIPOP_TOWERS 8
+#define RIVER_RUN_TOWER_PART_MARK 4
+#define RIVER_RUN_TOWER_ORB  1
+#define RIVER_RUN_TOWER_STEM 2
+float4 _RiverRunTowerScales;
+
 // The same three parts' own Seam Extent, multiplying the seam extent after everything else — x
 // outer faces, y rim, z inner channel. w is 1 once pushed: 0 is a real setting here (no seams on
 // that part), so the zero an unpushed global arrives as cannot be read as "unset" the way the
 // Scales are, and until then every part reads as 1.
 float4 _RiverRunRunSeamExtents;
+
+// The rim's and the channel's Own Seams in the River Runs Designation — y rim, z inner channel, 1
+// where ticked (x, the outer faces, has none). Ticked, the part draws its own seams below in place
+// of its stone type's. 0 until pushed, which leaves both on their stone types' seams.
+float4 _RiverRunRunOwnSeams;
+
+// Their Seam Extent Percent, in place of the stone type's — y rim, z inner channel.
+float4 _RiverRunRunOwnSeamExtents;
+
+// Their seams as a stone type's: rgb the colour, w the strength.
+float4 _RiverRunRimOwnSeam;
+float4 _RiverRunChannelOwnSeam;
 
 // The hand-drawn decals, all of them on one sheet: equal cells side by side, filled left to right
 // and bottom to top, each holding one drawing fitted to it with a little transparent padding
@@ -349,6 +371,41 @@ float RiverRunStoneDecalIntensity(int stoneIndex, int g)
                float4(lane == 0, lane == 1, lane == 2, lane == 3));
 }
 
+// ── Wall carvings ────────────────────────────────────────────────────────────
+// Bespoke normal map carvings a wall node places on one face of its wall. Handed to each wall
+// chunk's renderer through a property block (WallCarvings.cs), never pushed globally — so every
+// other piece reads them as zero and draws none. Each carving is its own picture, read straight,
+// with its transparency saying where it is.
+#define WALL_CARVING_SLOTS 4
+
+// xyz the carving's middle on the face, w 1 when the slot is used.
+float4 _WallCarvingCentre[WALL_CARVING_SLOTS];
+// xyz the picture's right, divided by its width.
+float4 _WallCarvingRight[WALL_CARVING_SLOTS];
+// xyz the picture's up, divided by its height.
+float4 _WallCarvingUp[WALL_CARVING_SLOTS];
+// xyz the way the face looks out, w how far in front of and behind it the carving is drawn.
+float4 _WallCarvingFacing[WALL_CARVING_SLOTS];
+
+TEXTURE2D(_WallCarvingTex0);
+TEXTURE2D(_WallCarvingTex1);
+TEXTURE2D(_WallCarvingTex2);
+TEXTURE2D(_WallCarvingTex3);
+SAMPLER(sampler_wallcarving_trilinear_clamp);
+
+// ── Wall faces ───────────────────────────────────────────────────────────────
+// A wall face's normal map, baked from its Blender model at Subdivision 2. Handed to each face's
+// renderer through a property block (WallFaceNormalMap.cs); _WallFaceNormalStrength is the tuner's
+// Walls › Face Normal Strength, 0 with the Face Normal Map tick off, pushed every frame. The map is in the face's own frame — red along
+// its right, green up, blue out of it — and UV3 says where each point sits on it and which way the
+// face looks (RiverMeshBuilder.WallFaceMarkZ/W).
+#define WALL_FACE_MARK_Z -20.0
+#define WALL_FACE_MARK_W 6.75
+
+TEXTURE2D(_WallFaceNormalMap);
+SAMPLER(sampler_WallFaceNormalMap);
+float _WallFaceNormalStrength;
+
 // ── Normal map decals ────────────────────────────────────────────────────────
 // Real normal maps on a sheet of their own, laid out like the decal sheet but LINEAR, so a texel
 // reads back as the direction it was drawn as. Always tiled. They paint nothing: they bend the
@@ -385,32 +442,22 @@ float  _RiverRunWaterDepth;
 float4 _LevelSelectLightPosition;
 float  _LevelSelectLightStrength;
 
-// The boat's light, added over the made-up light's. Outside only — inside, the boat is already the
-// light (below).
+// The boat's light, added over the made-up light's.
 #include "Assets/TextureMatShader/LevelSelectMaterials/LevelSelectBoatLight.hlsl"
 
-// ── Interior ─────────────────────────────────────────────────────────────────
-// A material with Interior ticked (the _RIVER_RUN_INTERIOR keyword) is stone inside a level: dark,
-// lit only round the boat and the street lights, like the spline walls and maze rocks beside it.
-// The made-up light above is not used there, and the waterline is measured off the real water
-// surface — waves, Water Level changes and all — rather than off the rim.
-//
-// The street lights and the water come off the same globals the rest of the level reads
-// (InstancedLights.hlsl, WaterSurfaceHeight.hlsl). The boat comes in under its own name, copied
-// across by RiverRunInteriorShading each frame: RiverRunShader already declares _BoatWorldCenter
-// as a graph property, and a second declaration here would clash with it.
+// For the Shadow Key handed on to the Level Select Shadow: this face's stone type's Shadow Gradient.
+#include "Assets/TextureMatShader/LevelSelectMaterials/LevelSelectShadow.hlsl"
+
+// The street lights (InstancedLightManager), added on the faces turned to them — the same globals
+// the boat, spline walls and maze rocks read. No street lights in the scene = no count = nothing added.
 #include "Assets/ScriptsData/VisualEffectGraphScripts/InstancedLights.hlsl"
-#include "Assets/TextureMatShader/MainWave/WaterSurfaceHeight.hlsl"
 
-// xyz the boat, w the boat light's radius (BoatLightController) — where the dark starts.
-float4 _RiverRunBoatLight;
-
-// rgb what the stone falls to in the dark.
-float4 _RiverRunInteriorDark;
-
-// x metres past the boat light's radius the fade into the dark takes, y how strongly the boat
-// shapes the stone, z how much the street lights add.
-float4 _RiverRunInterior;
+// How much light the street lights add (the preset's Lamp Light). Guarded: LevelSelectBoatLight.hlsl
+// declares it too, for the water.
+#ifndef RIVER_RUN_LAMP_LIGHT_DECLARED
+#define RIVER_RUN_LAMP_LIGHT_DECLARED
+float _RiverRunLampLight;
+#endif
 
 // How far off flat a face may point and still count as facing up — the whole of the channel does,
 // and the outer walls, which stand exactly vertical, do not.
@@ -424,17 +471,26 @@ float4 _RiverRunInterior;
 // Added to UV2.z on a piece that moves — FollowsObjectMark in RiverMeshBuilder.
 #define RIVER_RUN_FOLLOWS_OBJECT 2
 
-// Whether UV2.z marks this face a run part: 1, with or without the follows-object mark on top.
+// Whether UV2.z marks this face a run part: 1, with or without the marks above it on top.
 bool RiverRunIsRunPart(float4 faceData)
 {
     return fmod(floor(faceData.z + 0.5), 2.0) > 0.5;
 }
 
 // Whether this face belongs to a piece that moves — the gate puzzle's handle — and has its
-// decals and normal decals laid off its own position, so they go with it.
+// decals and normal decals laid off its own position, so they go with it. Read as its own digit
+// of UV2.z, so the tower part mark above it does not set it off.
 bool RiverRunFollowsObject(float4 faceData)
 {
-    return faceData.w >= 0.5 && faceData.z > RIVER_RUN_FOLLOWS_OBJECT - 0.5;
+    return faceData.w >= 0.5 &&
+           fmod(floor(floor(faceData.z + 0.5) / RIVER_RUN_FOLLOWS_OBJECT), 2.0) > 0.5;
+}
+
+// Which of a lollipop tower's parts with a Scale Override this face is — RIVER_RUN_TOWER_ORB or
+// _STEM — or 0 for any other face.
+int RiverRunTowerPart(float4 faceData)
+{
+    return (int)(floor(faceData.z + 0.5) / RIVER_RUN_TOWER_PART_MARK);
 }
 
 // Which stone type a face takes, 0 for A. A run part is looked up through the River Runs
@@ -482,13 +538,29 @@ float RiverRunDesignationScale(float4 faceData)
     int designation = (int)(faceData.w + 0.5) - 1;
     if (designation <= 0) return 1.0;
 
-    // This piece's own Texture Scale Override takes the Designation's place outright.
-    if (_RiverRunTextureScaleOverride.x > 0.0 &&
-        designation == (int)(_RiverRunTextureScaleOverride.y + 0.5))
-        return _RiverRunTextureScaleOverride.x;
-
     float scale = _RiverRunDesignationScales[min(designation, RIVER_RUN_DESIGNATIONS - 1)];
     if (scale <= 0.0) scale = 1.0;
+
+    // A lollipop tower's orb or stem with its Scale Override ticked takes that in the
+    // Designation's place. 0 for every other face.
+    float own = 0.0;
+    if (designation == RIVER_RUN_DESIGNATION_LOLLIPOP_TOWERS)
+    {
+        int towerPart = RiverRunTowerPart(faceData);
+        own = towerPart == RIVER_RUN_TOWER_ORB  ? _RiverRunTowerScales.x
+            : towerPart == RIVER_RUN_TOWER_STEM ? _RiverRunTowerScales.y
+                                                : 0.0;
+    }
+
+    // This piece's own Texture Scale Override takes the Designation's place outright. An orb or
+    // stem with an override of its own goes with it by the same share, so a tower placed big keeps
+    // its parts' Scales in step with each other.
+    if (_RiverRunTextureScaleOverride.x > 0.0 &&
+        designation == (int)(_RiverRunTextureScaleOverride.y + 0.5))
+        return own > 0.0 ? own * _RiverRunTextureScaleOverride.x / scale
+                         : _RiverRunTextureScaleOverride.x;
+
+    if (own > 0.0) return own;
 
     // A run's outer faces, rim and channel each take their own Scale on top.
     if (RiverRunOnRunPart(faceData))
@@ -505,6 +577,17 @@ float RiverRunRunSeamExtent(float4 faceData)
 {
     if (_RiverRunRunSeamExtents.w < 0.5 || !RiverRunOnRunPart(faceData)) return 1.0;
     return max(RiverRunRunPartPick(faceData, _RiverRunRunSeamExtents), 0.0);
+}
+
+// A run's rim or channel with Own Seams ticked takes its own seam colour, strength and Seam Extent
+// Percent in place of its stone type's. Every other face keeps its stone's.
+void RiverRunRunOwnSeams(float4 faceData, inout float4 seams, inout float extentPercent)
+{
+    if (!RiverRunOnRunPart(faceData) || RiverRunRunPartPick(faceData, _RiverRunRunOwnSeams) < 0.5) return;
+
+    seams         = (int)(faceData.x + 0.5) == RIVER_RUN_FACE_RIM ? _RiverRunRimOwnSeam
+                                                                   : _RiverRunChannelOwnSeam;
+    extentPercent = RiverRunRunPartPick(faceData, _RiverRunRunOwnSeamExtents);
 }
 
 // A ramp that leaves and arrives flat, so neither end of a gradient shows the line it stops on.
@@ -1108,6 +1191,90 @@ float3 RiverRunNormalDecalsOnStone(float3 worldPos, float3 n, int stoneIndex, fl
     return dot(bent, bent) > 1e-8 ? normalize(bent) : n;
 }
 
+float4 WallCarvingRead(int slot, float2 uv, float2 uvDx, float2 uvDy)
+{
+    if (slot == 0) return SAMPLE_TEXTURE2D_GRAD(_WallCarvingTex0, sampler_wallcarving_trilinear_clamp, uv, uvDx, uvDy);
+    if (slot == 1) return SAMPLE_TEXTURE2D_GRAD(_WallCarvingTex1, sampler_wallcarving_trilinear_clamp, uv, uvDx, uvDy);
+    if (slot == 2) return SAMPLE_TEXTURE2D_GRAD(_WallCarvingTex2, sampler_wallcarving_trilinear_clamp, uv, uvDx, uvDy);
+    return               SAMPLE_TEXTURE2D_GRAD(_WallCarvingTex3, sampler_wallcarving_trilinear_clamp, uv, uvDx, uvDy);
+}
+
+// A wall face's surface normal read off its baked normal map, in place of the faceted one its low
+// mesh gives — n itself on anything that is not a wall face, or with the tuner's tick off.
+// gradientData is UV3: x, y the place on the map, z the facing (see WALL_FACE_MARK_Z), w the mark.
+float3 WallFaceNormalOnStone(float4 gradientData, float3 n)
+{
+    // Taken up here, unconditionally: the map is read with them inside the branch.
+    float2 uvDx = ddx(gradientData.xy);
+    float2 uvDy = ddy(gradientData.xy);
+
+    if (_WallFaceNormalStrength <= 0.0) return n;
+    if (abs(gradientData.w - WALL_FACE_MARK_W) > 0.01 || gradientData.z > WALL_FACE_MARK_Z + 0.01) return n;
+
+    // The face's frame in its mesh: out along the facing angle, right a quarter turn round from it,
+    // up straight up — as WallMesh.BuildFace sets it — then turned into the world with the object.
+    float  yaw = (WALL_FACE_MARK_Z - gradientData.z) - PI;
+    float3 o   = float3(sin(yaw), 0.0, cos(yaw));
+    float3 r   = float3(-o.z, 0.0, o.x);
+    o = normalize(TransformObjectToWorldDir(o));
+    r = normalize(TransformObjectToWorldDir(r));
+    float3 u = normalize(TransformObjectToWorldDir(float3(0.0, 1.0, 0.0)));
+
+    float3 t = SAMPLE_TEXTURE2D_GRAD(_WallFaceNormalMap, sampler_WallFaceNormalMap,
+                                     gradientData.xy, uvDx, uvDy).rgb * 2.0 - 1.0;
+    float3 mapped = r * t.x + u * t.y + o * t.z;
+    if (dot(mapped, mapped) <= 1e-6) return n;
+
+    // Strength: 0 the mesh's own normal, 1 the map as baked, past 1 pushed on further the same way.
+    float3 bent = n + (normalize(mapped) - n) * _WallFaceNormalStrength;
+    return dot(bent, bent) > 1e-6 ? normalize(bent) : n;
+}
+
+// The normal with this chunk's wall carvings laid over it. n is the surface's own normal, bent the
+// normal already bent by the tiled normal map groups. Inside a carving's shape (its transparency)
+// the carving's relief takes the place of the tiled grid's: the carving is laid on the plain face,
+// and mixed over the bent normal by how solid the picture is there. Only on faces looking the
+// carving's way, and only near its face — so the jambs, the tops and the wall's other side are left.
+float3 WallCarvingsOnStone(float3 worldPos, float3 n, float3 bent)
+{
+    // Taken up here, unconditionally: the pictures are read with them inside the branches.
+    float3 dpx = ddx(worldPos);
+    float3 dpy = ddy(worldPos);
+
+    float3 result = bent;
+
+    [unroll]
+    for (int i = 0; i < WALL_CARVING_SLOTS; i++)
+    {
+        float4 centre = _WallCarvingCentre[i];
+        float4 right  = _WallCarvingRight[i];
+        float4 up     = _WallCarvingUp[i];
+        float4 facing = _WallCarvingFacing[i];
+
+        if (centre.w < 0.5) continue;
+
+        float3 d  = worldPos - centre.xyz;
+        float2 uv = float2(dot(d, right.xyz), dot(d, up.xyz)) + 0.5;
+
+        if (dot(n, facing.xyz) < 0.5 || abs(dot(d, facing.xyz)) > facing.w) continue;
+        if (any(uv < 0.0) || any(uv > 1.0)) continue;
+
+        float2 uvDx = float2(dot(dpx, right.xyz), dot(dpx, up.xyz));
+        float2 uvDy = float2(dot(dpy, right.xyz), dot(dpy, up.xyz));
+        float4 t    = WallCarvingRead(i, uv, uvDx, uvDy);
+
+        // Red along the picture's right, green up it, blue out of the face — as the tiled maps.
+        // Strength (up.w) deepens or flattens the relief: the sideways tilt scaled, out of the face kept.
+        float3 tn     = t.rgb * 2.0 - 1.0;
+        tn.xy        *= up.w;
+        float3 carved = normalize(normalize(right.xyz) * tn.x + normalize(up.xyz) * tn.y
+                                + facing.xyz * max(tn.z, 1e-3));
+
+        result = normalize(lerp(result, carved, saturate(t.a)));
+    }
+    return result;
+}
+
 // How much of the seam the Seam Mask takes away here: 0 none, 1 all of it. Read before anything
 // can return early, so the derivatives and mips it takes come from neighbouring pixels that all
 // read it too. toSeam is metres to the nearest seam, extent how far this face's seam reaches.
@@ -1273,55 +1440,32 @@ float RiverRunHalfLambert(float3 n, float3 worldPos, float3 lightPos, float stre
     toLight = dot(toLight, toLight) > 1e-8 ? normalize(toLight) : float3(0.0, 1.0, 0.0);
 
     float ndl = dot(n, toLight) * 0.5 + 0.5;
-    return lerp(1.0, saturate(ndl), saturate(strength)) * max(strength, 1.0);
+    // Strength multiplies: below 1 darker, past 1 brighter. Below zero is no light in the
+    // scene — flat and unlit.
+    return strength < 0.0 ? 1.0 : saturate(ndl) * strength;
 }
 
-// How the stone is shaped by light. Outside, by the made-up light. Inside, by the boat in the same
-// way, with the street lights added on the faces turned to them.
+// How the stone is shaped by light: by the made-up light (LevelSelectLight), with the street
+// lights added on the faces turned to them.
 float RiverRunLight(float3 n, float3 worldPos)
 {
-#if defined(_RIVER_RUN_INTERIOR)
     float lamps, lampsNear;
     InstancedLights_float(worldPos, n, lamps, lampsNear);
-    return RiverRunHalfLambert(n, worldPos, _RiverRunBoatLight.xyz, _RiverRunInterior.y)
-         + lamps * _RiverRunInterior.z;
-#else
-    return RiverRunHalfLambert(n, worldPos, _LevelSelectLightPosition.xyz, _LevelSelectLightStrength);
-#endif
+    return RiverRunHalfLambert(n, worldPos, _LevelSelectLightPosition.xyz, _LevelSelectLightStrength)
+         + lamps * _RiverRunLampLight;
 }
 
-// Metres above the water. Outside, off the rim: w on the seam data is zero on the rim top and
-// negative under it, and the water lies WaterDepth beneath the rim, so the two add. Inside, off
-// the real water surface, so the band rides the waves and follows the water level as it moves.
+// How far under the water, in metres, a face takes to count as wholly under it for the River Glow.
+#define RIVER_RUN_UNDER_WATER_FADE 0.05
+
+// Metres above the water, off the rim: w on the seam data is zero on the rim top and negative
+// under it, and the water lies WaterDepth beneath the rim, so the two add.
 float RiverRunAboveWater(float4 seamData, float3 worldPos)
 {
-#if defined(_RIVER_RUN_INTERIOR)
-    float surfaceY, below;
-    WaterSurfaceHeight_float(worldPos, 0.01, surfaceY, below);
-    return worldPos.y - surfaceY;
-#else
     return seamData.w + _RiverRunWaterDepth;
-#endif
 }
 
-// 1 where the stone can be seen, 0 where it has fallen into the dark. Only inside: round the boat
-// out to its light's radius, then fading over the softness, and anywhere a street light reaches.
-// The same shape as the spline walls' darkness, so stone and wall go dark together.
-float RiverRunSeen(float3 n, float3 worldPos)
-{
-#if defined(_RIVER_RUN_INTERIOR)
-    float  radius = _RiverRunBoatLight.w;
-    float  boat   = 1.0 - smoothstep(radius, radius + max(_RiverRunInterior.x, 1e-4),
-                                     length(worldPos - _RiverRunBoatLight.xyz));
-    float lamps, lampsNear;
-    InstancedLights_float(worldPos, n, lamps, lampsNear);
-    return max(boat, saturate(lampsNear));
-#else
-    return 1.0;
-#endif
-}
-
-// The stone before the dark is laid over it — everything RiverRunShading_float hands back.
+// The stone before the boat's light is added — everything RiverRunShading_float hands back.
 void RiverRunShadeStone(
     float4 SeamData,
     float3 WorldNormal,
@@ -1338,8 +1482,13 @@ void RiverRunShadeStone(
     out float  Light,
     out float4 DecalsAbove,
     out float3 DecalsAboveKeep,
-    out float3 Normal)
+    out float3 Normal,
+    out float  UnderWater)
 {
+    // Up here, before the early way out a piece with no seam data takes: such a piece does not know
+    // where the water is, so it counts as above it.
+    UnderWater = 0.0;
+
     // Interpolated across a face a normal comes out shorter than one unit, which would read as the
     // surface having turned further from the light than it really has.
     float3 n = normalize(WorldNormal);
@@ -1368,8 +1517,15 @@ void RiverRunShadeStone(
     // seam mask, which faces take the waterline) goes on reading the surface's own n, so the
     // relief changes how the stone is lit and nothing about where things sit on it. Bent in the
     // pattern's own space, then turned back into the world's for the light.
-    Normal = RiverRunNormalDecalsOnStone(patternPos, patternN, RiverRunStoneIndex(FaceData), scale);
+    // A wall face starts from its baked normal map rather than its low mesh's facets; the tiled
+    // normal maps then bend that, as they bend any other surface.
+    float3 litN = WallFaceNormalOnStone(GradientData, n);
+    Normal = RiverRunNormalDecalsOnStone(patternPos, follows ? TransformWorldToObjectNormal(litN) : litN,
+                                         RiverRunStoneIndex(FaceData), scale);
     if (follows) Normal = TransformObjectToWorldNormal(Normal);
+
+    // A wall chunk's bespoke carvings, over the tiled ones — read off the world, as they are placed.
+    Normal = WallCarvingsOnStone(WorldPos, n, Normal);
 
     Light = RiverRunLight(Normal, WorldPos);
 
@@ -1407,8 +1563,11 @@ void RiverRunShadeStone(
     DecalsAbove     = float4(decalsAbove.rgb * grain, decalsAbove.a);
     DecalsAboveKeep = aboveKeep;
 
-    // This face's own stone type's seams — where two types meet, each side draws its own.
-    float4 seams      = _RiverRunStoneSeams[stoneIndex];
+    // This face's own stone type's seams — where two types meet, each side draws its own. A run's
+    // rim or channel with Own Seams ticked draws its own instead.
+    float4 seams       = _RiverRunStoneSeams[stoneIndex];
+    float  seamPercent = _RiverRunStoneGrains[stoneIndex].w;
+    RiverRunRunOwnSeams(FaceData, seams, seamPercent);
 
     // Metres to the nearest seam. A slot with no seam in it arrives carrying a number far too
     // big to ever be the smallest, so it simply drops out of this.
@@ -1417,7 +1576,7 @@ void RiverRunShadeStone(
     // The extent in metres for this face: the percentage of its own surface's width. A piece
     // built before the widths were baked carries no face data, and gets no seams until rebuilt.
     float surfaceWidth = FaceData.w >= 0.5 ? FaceData.y : 0.0;
-    float seamExtent   = _RiverRunStoneGrains[stoneIndex].w * 0.01 * surfaceWidth * scale
+    float seamExtent   = seamPercent * 0.01 * surfaceWidth * scale
                        * RiverRunRunSeamExtent(FaceData);
 
     // Up here, before the early way out below, because it takes derivatives.
@@ -1446,13 +1605,12 @@ void RiverRunShadeStone(
     // where the band meets it.
     float above  = RiverRunAboveWater(SeamData, WorldPos);
 
-    // Outside, only the channel ever stands in the water, so only faces looking up take the band.
-    // Inside, the water runs right up to the stone's edges, so every face it meets takes it.
-#if defined(_RIVER_RUN_INTERIOR)
-    float facing = 1.0;
-#else
+    // For the River Glow: under the water its light comes down from the surface. Faded in over
+    // the first few centimetres below it, so the waterline draws no edge of its own.
+    UnderWater = saturate(-above / RIVER_RUN_UNDER_WATER_FADE);
+
+    // Only the channel ever stands in the water, so only faces looking up take the band.
     float facing = saturate(n.y / RIVER_RUN_UP_FACING);
-#endif
 
     Waterline = saturate(RiverRunRamp(above, _RiverRunWaterlineExtent)
                        * _RiverRunWaterlineStrength * facing);
@@ -1509,19 +1667,18 @@ void RiverRunShadeStone(
 }
 
 // Light     : 1 square on to the light, 0 turned right away from it, and flat 1 when the light is
-//             turned off — so it can be multiplied into anything without checking first. Inside,
-//             the boat is the light, with the street lights added.
+//             turned off — so it can be multiplied into anything without checking first. The street
+//             lights are added on top.
 // Seam      : 0 well away from a corner, 1 sitting on one.
 // Waterline : 0 above the band, 1 at the water and below it — held rather than falling away, so
 //             there is no second line drawn where the band meets the surface.
 // Tint/Blend: the two gradients composited, white over black, ready for one Lerp.
 // Colour    : the stone — this face's stone type, grained and lit — with that Lerp
-//             already done, for wiring the node straight inline. Inside, faded into the dark away
-//             from the boat and the street lights, seams and waterline with it. Outside, with the
-//             boat's light added round the boat (LevelSelectBoatLight.hlsl).
+//             already done, for wiring the node straight inline, with the boat's
+//             light added round the boat (LevelSelectBoatLight.hlsl).
 // DecalsAbove: the decal groups ticked Appear Above Lighting, what they add in rgb and how much
-//             they cover in a. Seamed and grained like the stone but never lit, and never faded
-//             into the dark inside either — for RiverRunDecalsAboveLight, after the shadow and
+//             they cover in a. Seamed and grained like the stone but never lit — for
+//             RiverRunDecalsAboveLight, after the shadow and
 //             the glow.
 // DecalsAboveKeep: how much of the lit stone those groups leave, per channel — 1 where there are
 //             none. The lit stone comes out as lit * DecalsAboveKeep + DecalsAbove.rgb, which is
@@ -1530,6 +1687,10 @@ void RiverRunShadeStone(
 //             own where it ticks none. For the River Glow's Normal, so the glow falls across the
 //             relief as the light does. The Level Select Shadow keeps the plain Normal Vector: it
 //             only lifts the point it looks up off the surface, and the relief is no surface.
+// UnderWater: 0 above the water, 1 under it (faded over the first few centimetres) — for the River
+//             Glow's Under Water, so a shallow floor takes the glow from the surface above it.
+// ShadowKey : this face's stone type's Shadow Gradient, for the Level Select Shadow. None on a
+//             piece built before face kinds, which then takes the plain shadow.
 void RiverRunShading_float(
     float4 SeamData,
     float3 WorldNormal,
@@ -1546,20 +1707,22 @@ void RiverRunShading_float(
     out float  Light,
     out float4 DecalsAbove,
     out float3 DecalsAboveKeep,
-    out float3 Normal)
+    out float3 Normal,
+    out float  UnderWater,
+    out float4 ShadowKey)
 {
     RiverRunShadeStone(SeamData, WorldNormal, WorldPos, BaseColour, GrainUV, FaceData, GradientData,
                        Colour, Tint, Blend, Seam, Waterline, Light, DecalsAbove, DecalsAboveKeep,
-                       Normal);
+                       Normal, UnderWater);
+
+    float stoneRow = (float)RiverRunStoneIndex(FaceData);
+    ShadowKey = FaceData.w >= 0.5 ? float4(LSSHADOW_SHEET_STONE, stoneRow, stoneRow, 0.0)
+                                  : float4(0.0, 0.0, 0.0, 0.0);
 
     // Laid over everything, after the early way out a piece with no seam data takes, so an
-    // un-rebuilt piece still goes dark with the rest. The boat's light faces the bent normal like
-    // the made-up light does; how far into the dark the stone is seen does not.
-#if defined(_RIVER_RUN_INTERIOR)
-    Colour = lerp(_RiverRunInteriorDark.rgb, Colour, RiverRunSeen(normalize(WorldNormal), WorldPos));
-#else
+    // un-rebuilt piece still takes the boat's light. It faces the bent normal like the made-up
+    // light does.
     Colour = LevelSelectBoatLightOnto(Colour, Normal, WorldPos, 1.0);
-#endif
 }
 
 // Shader Graph appends _float or _half depending on graph precision, and a File custom function
@@ -1581,14 +1744,18 @@ void RiverRunShading_half(
     out half  Light,
     out half4 DecalsAbove,
     out half3 DecalsAboveKeep,
-    out half3 Normal)
+    out half3 Normal,
+    out half  UnderWater,
+    out half4 ShadowKey)
 {
     float3 c, t, k, nb;
-    float  b, s, w, l;
-    float4 d;
+    float  b, s, w, l, u;
+    float4 d, key;
     RiverRunShading_float(SeamData, WorldNormal, WorldPos, BaseColour, GrainUV, FaceData, GradientData,
-                          c, t, b, s, w, l, d, k, nb);
+                          c, t, b, s, w, l, d, k, nb, u, key);
+    ShadowKey = (half4)key;
     Normal    = (half3)nb;
+    UnderWater = (half)u;
     Colour    = (half3)c;
     Tint      = (half3)t;
     Blend     = (half)b;

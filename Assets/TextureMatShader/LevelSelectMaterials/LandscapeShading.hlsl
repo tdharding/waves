@@ -54,16 +54,25 @@ float  _LandscapeNaturalOuterVariant;
 float  _LandscapeTreeVariant;
 float  _LandscapeBlobStructureVariant;
 
-// The painted Texture map, pushed by LandscapeTool: one texel per cell, r Red, g Blue, b Yellow.
+// Which variant the Landscape Natural lakes and their islands wear (UV2.x 4 and 5). Never painted.
+float  _LandscapeLakeVariant;
+float  _LandscapeLakeIslandVariant;
+
+// The lakes' and the islands' own Basin, as the Natural Runs have theirs: the variant (never
+// following the ground — they are never painted), and x Reach, y Fade in metres above the water.
+// The height comes in on UV2.y where UV2.z is 1; a lake's outer faces are UV2.z 2 and never basin.
+float  _LandscapeLakeBasinVariant;
+float4 _LandscapeLakeBasin;
+float  _LandscapeLakeIslandBasinVariant;
+float4 _LandscapeLakeIslandBasin;
+
+// The painted Texture map, pushed by LandscapeTool: one texel per cell, r Red, g Blue, b Yellow,
+// each how much of the cell that colour is (Blend on the designer's Texture tab feathers them).
 // Area: xy the min world X/Z it lies from, zw one over its width and depth. Size: xy the cells,
 // z 1 when something is painted — at 0 everything is Landscape and the map is never read.
 TEXTURE2D(_LandscapePaintMap);
 float4 _LandscapePaintArea;
 float4 _LandscapePaintSize;
-
-// How soft each painted colour's edges are, 0 a crisp line to 1 faded across the cells: x Red,
-// y Blue, z Yellow. The painting's Soften Edges, pushed by LandscapeTool with the map.
-float4 _LandscapePaintSoften;
 
 // The light — the scene's LevelSelectLight object, shared with the river runs: where it stands
 // and how strong it is.
@@ -72,6 +81,9 @@ float  _LevelSelectLightStrength;
 
 // The boat's light, added over it on the hills (not the trees, nor the spikes).
 #include "Assets/TextureMatShader/LevelSelectMaterials/LevelSelectBoatLight.hlsl"
+
+// For the Shadow Key handed on to the Level Select Shadow: which variants' Shadow Gradients.
+#include "Assets/TextureMatShader/LevelSelectMaterials/LevelSelectShadow.hlsl"
 
 // Which way the noise leans in the cell at p — arithmetic rather than a sine, so every machine
 // agrees where the grain is.
@@ -122,20 +134,37 @@ float LandscapeGrain(float3 worldPos, float3 n, float size, float strength)
 // adding up to 1.
 //
 // The painted cells are read smoothly between their centres — Catmull-Rom, the height map's own
-// curve — so a colour's edge runs in curves rather than round the cells. Each colour's own
-// Soften Edges then decides how its edge is drawn: at 0 a crisp line where the curve crosses
-// halfway, at 1 a fade across the cells. Where the colours together come to more than all of the
-// pixel they share it out; whatever they leave is the unpainted Landscape.
+// curve — so an unblended edge fades across about a cell, and a blended one as far as it was
+// blurred. Where the colours together come to more than all of the pixel they share it out;
+// whatever they leave is the unpainted Landscape.
 //
 // LandscapeMaps.PaintWeights is the same maths in C#, for the designer's canvas — change one,
 // change the other.
 
-// How much of the pixel one colour keeps: painted is its smooth read, 0 to 1.
-float LandscapePaintEdge(float painted, float soften)
+// Catmull-Rom's four weights along each axis, for the cells at -1, 0, +1 and +2 round uv (in
+// cells, centres on whole numbers); i is the cell at 0. Shared by the landscape's and the
+// islands' Texture maps.
+void LandscapePaintTaps(float2 uv, out float2 i, out float wx[4], out float wz[4])
 {
-    float half = 0.5 * saturate(soften);
-    if (half <= 1e-4) return painted > 0.5 ? 1.0 : 0.0;
-    return smoothstep(0.5 - half, 0.5 + half, painted);
+    i = floor(uv);
+    float2 t  = uv - i;
+    float2 t2 = t * t, t3 = t2 * t;
+    float2 w0 = 0.5 * (-t + 2.0 * t2 - t3);
+    float2 w1 = 0.5 * (2.0 - 5.0 * t2 + 3.0 * t3);
+    float2 w2 = 0.5 * (t + 4.0 * t2 - 3.0 * t3);
+    float2 w3 = 0.5 * (-t2 + t3);
+    wx[0] = w0.x; wx[1] = w1.x; wx[2] = w2.x; wx[3] = w3.x;
+    wz[0] = w0.y; wz[1] = w1.y; wz[2] = w2.y; wz[3] = w3.y;
+}
+
+// The three colours read, as shares of the pixel: x the unpainted rest, then Red, Blue, Yellow.
+float4 LandscapePaintShares(float3 painted)
+{
+    float3 kept = saturate(painted);
+
+    float sum = kept.r + kept.g + kept.b;
+    if (sum > 1.0) { kept /= sum; sum = 1.0; }
+    return float4(1.0 - sum, kept);
 }
 
 float4 LandscapePaintWeights(float3 worldPos)
@@ -144,17 +173,9 @@ float4 LandscapePaintWeights(float3 worldPos)
 
     int2   cells = (int2)(_LandscapePaintSize.xy + 0.5);
     float2 uv    = (worldPos.xz - _LandscapePaintArea.xy) * _LandscapePaintArea.zw * _LandscapePaintSize.xy - 0.5;
-    float2 i     = floor(uv);
-    float2 t     = uv - i;
-
-    // Catmull-Rom's four weights along each axis, for the cells at -1, 0, +1 and +2.
-    float2 t2 = t * t, t3 = t2 * t;
-    float2 w0 = 0.5 * (-t + 2.0 * t2 - t3);
-    float2 w1 = 0.5 * (2.0 - 5.0 * t2 + 3.0 * t3);
-    float2 w2 = 0.5 * (t + 4.0 * t2 - 3.0 * t3);
-    float2 w3 = 0.5 * (-t2 + t3);
-    float wx[4] = { w0.x, w1.x, w2.x, w3.x };
-    float wz[4] = { w0.y, w1.y, w2.y, w3.y };
+    float2 i;
+    float  wx[4], wz[4];
+    LandscapePaintTaps(uv, i, wx, wz);
 
     float3 painted = float3(0.0, 0.0, 0.0);
     [unroll]
@@ -167,15 +188,48 @@ float4 LandscapePaintWeights(float3 worldPos)
             painted += wx[x] * wz[z] * LOAD_TEXTURE2D(_LandscapePaintMap, c).rgb;
         }
     }
+    return LandscapePaintShares(painted);
+}
 
-    painted = saturate(painted);
-    float3 kept = float3(LandscapePaintEdge(painted.r, _LandscapePaintSoften.x),
-                         LandscapePaintEdge(painted.g, _LandscapePaintSoften.y),
-                         LandscapePaintEdge(painted.b, _LandscapePaintSoften.z));
+// A lake island's own Texture map — painted from its Island Preset, handed to each island's ground
+// by its LakeIslandTextureMap (a MaterialPropertyBlock: nothing else ever sets these, so everything
+// else reads 0 and is never island-painted). The map lies in the preset's own space, round the
+// island's middle at Scale 1 and no Turn, so it turns and scales with the island.
+//   Frame  xy the island's middle (world X/Z), zw cos and sin of minus its Turn, over its size
+//   Area   xy the map's min corner in the preset's space, zw one over its width/depth
+//   Size   xy the cells, z 1 when something is painted
+TEXTURE2D(_IslandPaintMap);
+float4 _IslandPaintFrame;
+float4 _IslandPaintArea;
+float4 _IslandPaintSize;
 
-    float sum = kept.r + kept.g + kept.b;
-    if (sum > 1.0) { kept /= sum; sum = 1.0; }
-    return float4(1.0 - sum, kept);
+// How much of a point on an island is the unpainted Lake Islands variant (x), Red, Blue and Yellow.
+// The same read as LandscapePaintWeights, from the island's map.
+float4 IslandPaintWeights(float3 worldPos)
+{
+    if (_IslandPaintSize.z < 0.5) return float4(1.0, 0.0, 0.0, 0.0);
+
+    float2 d     = worldPos.xz - _IslandPaintFrame.xy;
+    float2 local = float2(d.x * _IslandPaintFrame.z - d.y * _IslandPaintFrame.w,
+                          d.x * _IslandPaintFrame.w + d.y * _IslandPaintFrame.z);
+    int2   cells = (int2)(_IslandPaintSize.xy + 0.5);
+    float2 uv    = (local - _IslandPaintArea.xy) * _IslandPaintArea.zw * _IslandPaintSize.xy - 0.5;
+    float2 i;
+    float  wx[4], wz[4];
+    LandscapePaintTaps(uv, i, wx, wz);
+
+    float3 painted = float3(0.0, 0.0, 0.0);
+    [unroll]
+    for (int z = 0; z < 4; z++)
+    {
+        [unroll]
+        for (int x = 0; x < 4; x++)
+        {
+            int2 c = clamp((int2)i + int2(x - 1, z - 1), int2(0, 0), cells - 1);
+            painted += wx[x] * wz[z] * LOAD_TEXTURE2D(_IslandPaintMap, c).rgb;
+        }
+    }
+    return LandscapePaintShares(painted);
 }
 
 // The variant at a place in the list, clamped into it.
@@ -682,32 +736,46 @@ float3 LandscapeNormalDecalsOnBlend(float3 worldPos, float3 n, float4 masks, flo
 }
 
 
-// Half lambert toward the world's light. Strength lerps out of it, so 0 is flat and unlit;
-// past 1 the lit result is multiplied, up to 10x brighter. Shared with the spikes, which stand
-// in the landscape and so are lit the same way.
+// Half lambert toward the world's light, multiplied by Strength: below 1 darker (0 is black),
+// past 1 up to 10x brighter. Below zero means no light in the scene — flat and unlit. Shared
+// with the spikes, which stand in the landscape and so are lit the same way.
 float LandscapeLight(float3 n, float3 worldPos)
 {
     float3 toLight = _LevelSelectLightPosition.xyz - worldPos;
     toLight = dot(toLight, toLight) > 1e-8 ? normalize(toLight) : float3(0.0, 1.0, 0.0);
 
     float ndl = dot(n, toLight) * 0.5 + 0.5;
-    return lerp(1.0, saturate(ndl), saturate(_LevelSelectLightStrength))
-         * max(_LevelSelectLightStrength, 1.0);
+    return _LevelSelectLightStrength < 0.0 ? 1.0 : saturate(ndl) * _LevelSelectLightStrength;
 }
 
 // The stone a pixel wears before the light — each designation in its variant by its share, with
 // its variants' decals — and the normal bent by their normal map groups. own is a variant worn
 // whole, in the Landscape slot with its groups; below zero the pixel follows the ground underneath:
 // the paint weights, each designation in its own variant.
-void LandscapeSurface(float own, float3 WorldPos, float3 n, out float3 stone, out float3 bent)
+//
+// weight is how much of the pixel this surface is (a basin fading in shares it), and each variant
+// worn goes into shadowPick by its share of that — for the Shadow Key.
+//
+// islandPaint: an island's ground above its Basin — own (the Lake Islands variant) is worn where its
+// Texture map is unpainted, and Red, Blue and Yellow wear their designations' variants as on the
+// landscape.
+void LandscapeSurface(float own, bool islandPaint, float3 WorldPos, float3 n, float weight,
+                      inout float4 shadowPick, out float3 stone, out float3 bent)
 {
     bool   whole = own >= -0.5;
-    float4 paint = whole ? float4(1.0, 0.0, 0.0, 0.0) : LandscapePaintWeights(WorldPos);
+    float4 paint = islandPaint ? IslandPaintWeights(WorldPos)
+                 : whole       ? float4(1.0, 0.0, 0.0, 0.0)
+                               : LandscapePaintWeights(WorldPos);
 
     // Which variant each slot wears — x Landscape, y Red, z Blue, w Yellow. A designation with
     // none of this pixel is skipped, so its grain costs nothing.
     float4 worn = _LandscapeDesignationVariants;
     if (whole) worn.x = own;
+
+    LSShadow_PickAdd(shadowPick, LandscapeVariantIndex(worn.x), paint.x * weight);
+    LSShadow_PickAdd(shadowPick, LandscapeVariantIndex(worn.y), paint.y * weight);
+    LSShadow_PickAdd(shadowPick, LandscapeVariantIndex(worn.z), paint.z * weight);
+    LSShadow_PickAdd(shadowPick, LandscapeVariantIndex(worn.w), paint.w * weight);
     stone = float3(0.0, 0.0, 0.0);
     if (paint.x > 1e-5) stone += LandscapeVariant(worn.x, WorldPos, n) * paint.x;
     if (paint.y > 1e-5) stone += LandscapeVariant(worn.y, WorldPos, n) * paint.y;
@@ -745,12 +813,15 @@ void LandscapeSurface(float own, float3 WorldPos, float3 n, out float3 stone, ou
 //          variant, or follows the painted ground like a tile when that is Landscape. On a
 //          natural run or pool, z 2 is an outer face, wearing the Outer Faces variant; z 1 says y
 //          is the height above the water in metres — the Basin, worn up to Basin Reach and faded
-//          into Natural Runs over Basin Fade.
+//          into Natural Runs over Basin Fade. 4 a lake and 5 an island the same, each with its
+//          own Basin; a lake's outer faces (z 2) wear the Lakes variant.
 // Colour : the landscape, each designation in its variant, grained, decaled and lit.
 // BentNormal : Normal bent by the normal map decal groups — the one the light is worked out from,
 //          handed out for the River Glow.
+// ShadowKey : which variants' Shadow Gradients the Level Select Shadow maps this pixel through —
+//          the two that cover most of it, blended by how much of it each covers.
 void LandscapeShading_float(float3 Normal, float3 WorldPos, float2 Noise, float4 UV2,
-                            out float3 Colour, out float3 BentNormal)
+                            out float3 Colour, out float3 BentNormal, out float4 ShadowKey)
 {
     float3 n = normalize(Normal);
 
@@ -759,6 +830,8 @@ void LandscapeShading_float(float3 Normal, float3 WorldPos, float2 Noise, float4
     bool tree    = abs(UV2.x - 1.0) < 0.5;
     bool natural = abs(UV2.x - 2.0) < 0.5;
     bool blob    = abs(UV2.x - 3.0) < 0.5;
+    bool lake    = abs(UV2.x - 4.0) < 0.5;
+    bool island  = abs(UV2.x - 5.0) < 0.5;
 
     // The variant worn whole, or below zero the ground underneath: a tile always follows it; a
     // natural run does while Natural Runs is Landscape; a tree or a blob wears its own.
@@ -768,38 +841,49 @@ void LandscapeShading_float(float3 Normal, float3 WorldPos, float2 Noise, float4
     if (outerFace) own = _LandscapeNaturalOuterVariant;
     if (tree)      own = _LandscapeTreeVariant;
     if (blob)      own = _LandscapeBlobStructureVariant;
+    if (lake)      own = _LandscapeLakeVariant;
+    if (island)    own = _LandscapeLakeIslandVariant;
 
-    // How much of a natural run or pool is basin: all of it up to Reach above the water, none
-    // past Reach + Fade, eased between. With Fade 0 the line is hard. Never an outer face.
+    // Whose Basin this is: the Natural Runs', or a lake's or an island's own.
+    float  basinVariant = _LandscapeBasinVariant;
+    float2 basinLine    = _LandscapeBasin.xy;
+    if (lake)   { basinVariant = _LandscapeLakeBasinVariant;       basinLine = _LandscapeLakeBasin.xy; }
+    if (island) { basinVariant = _LandscapeLakeIslandBasinVariant; basinLine = _LandscapeLakeIslandBasin.xy; }
+
+    // How much of a natural run, pool, lake or island is basin: all of it up to Reach above the
+    // water, none past Reach + Fade, eased between. With Fade 0 the line is hard. Never an outer face.
     float basin = 0.0;
-    if (natural && abs(UV2.z - 1.0) < 0.5)
+    if ((natural || lake || island) && abs(UV2.z - 1.0) < 0.5)
     {
-        float reach = _LandscapeBasin.x, fade = _LandscapeBasin.y;
+        float reach = basinLine.x, fade = basinLine.y;
         basin = fade > 1e-5 ? 1.0 - saturate((UV2.y - reach) / fade)
                             : (UV2.y <= reach ? 1.0 : 0.0);
         basin = basin * basin * (3.0 - 2.0 * basin);
     }
-    // Wearing what Natural Runs wears, the basin changes nothing — and costs nothing.
-    if (abs(_LandscapeBasinVariant - own) < 0.5 ||
-        (_LandscapeBasinVariant < -0.5 && own < -0.5)) basin = 0.0;
+    // Wearing what its own designation wears, the basin changes nothing — and costs nothing.
+    if (abs(basinVariant - own) < 0.5 ||
+        (basinVariant < -0.5 && own < -0.5)) basin = 0.0;
 
     float3 stone, bent;
+    float4 pick = LSSHADOW_PICK_NONE;
     if (basin >= 1.0)
     {
-        LandscapeSurface(_LandscapeBasinVariant, WorldPos, n, stone, bent);
+        LandscapeSurface(basinVariant, false, WorldPos, n, 1.0, pick, stone, bent);
     }
     else
     {
-        LandscapeSurface(own, WorldPos, n, stone, bent);
+        // An island wears its own Texture map above its Basin (none painted: the Lake Islands variant).
+        LandscapeSurface(own, island, WorldPos, n, 1.0 - basin, pick, stone, bent);
         if (basin > 0.0)
         {
             float3 basinStone, basinBent;
-            LandscapeSurface(_LandscapeBasinVariant, WorldPos, n, basinStone, basinBent);
+            LandscapeSurface(basinVariant, false, WorldPos, n, basin, pick, basinStone, basinBent);
             stone = lerp(stone, basinStone, basin);
             bent  = normalize(lerp(bent, basinBent, basin));
         }
     }
     BentNormal = bent;
+    ShadowKey  = LSShadow_PickKey(LSSHADOW_SHEET_LANDSCAPE, pick);
 
     Colour = stone * LandscapeLight(BentNormal, WorldPos);
 
@@ -810,12 +894,14 @@ void LandscapeShading_float(float3 Normal, float3 WorldPos, float2 Noise, float4
 }
 
 void LandscapeShading_half(half3 Normal, half3 WorldPos, half2 Noise, half4 UV2,
-                           out half3 Colour, out half3 BentNormal)
+                           out half3 Colour, out half3 BentNormal, out half4 ShadowKey)
 {
     float3 colour, bent;
-    LandscapeShading_float(Normal, WorldPos, Noise, UV2, colour, bent);
+    float4 key;
+    LandscapeShading_float(Normal, WorldPos, Noise, UV2, colour, bent, key);
     Colour     = colour;
     BentNormal = bent;
+    ShadowKey  = key;
 }
 
 #endif

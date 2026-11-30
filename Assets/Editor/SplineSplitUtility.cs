@@ -7,7 +7,7 @@ using UnityEngine.Splines;
 #if UNITY_EDITOR
 
 /// <summary>
-/// Shared arc-length split math used by both SplineToolsWindow and LevelSelectDesignerWindow.
+/// Shared arc-length split math used by both SplineToolsWindow and LevelDesigner.
 /// Mirrors the DoSplit loop exactly so both tools produce identical geometry.
 /// </summary>
 public static class SplineSplitUtility

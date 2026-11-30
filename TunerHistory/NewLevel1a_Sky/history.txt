@@ -1,0 +1,4 @@
+=== 2026-11-25 22:03:34  ·  LevelDesigner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/ScriptsData/DataScripts/SkyboxPresets/NewLevel1a_Sky.asset
+No changes listed.
+

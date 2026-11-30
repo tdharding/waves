@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c06f242e51f5794db52380ffab5a1d7, type: 3}
+  m_Name: EventLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::EventLibrary
+  events:
+  - id: 6eb9019e58d34fa3a393bc177c13a856
+    eventName: SoulFishReachStopOff1
+    levelId: 9bc97e060fa74df4cafaf857020cdc16
+  - id: 19dfb89b37ba4855b90deac1a68eb451
+    eventName: ArenaEntranceUnlock
+    levelId: 9bc97e060fa74df4cafaf857020cdc16
+  - id: 1ac4fe50a7754ccc9df85aa187630196
+    eventName: DoorUnlocked
+    levelId: 9bc97e060fa74df4cafaf857020cdc16
+  - id: adfd2fdf84324f8ba333f2929ed848a9
+    eventName: NewLevelJuiceTank1
+    levelId: 9bc97e060fa74df4cafaf857020cdc16

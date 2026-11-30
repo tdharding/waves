@@ -21,7 +21,7 @@ public enum StoneFaceKind
 }
 
 /// <summary>
-/// Which Designation in the Run Shading Tuner a face was built as — a river run, an outpost, a
+/// Which Designation in the NomKabar Structure Material Tuner a face was built as — a river run, an outpost, a
 /// lollipop tower. RiverMeshBuilder bakes it into UV2.w (as 1 + this number) so the shader can
 /// look up that Designation's Scale live. The numbers are baked, so they must not change; a new
 /// Designation takes the next one. None is a face built before Designations were baked, or by
@@ -51,6 +51,18 @@ public enum StoneDesignation
     SoulFishBowls          = 19,
     GatePuzzles            = 20,
     StructureSpheres       = 21,
+    Lakes                  = 22,
+    CrossroadsHubs         = 23,
+    SoulJuicePipes         = 24,
+    // The procedural boat. No row in the tuner: its Scale is the Boat Design Preset's own Boat
+    // Stone Scale, handed to its parts by BoatDesignModel.
+    Boat                   = 25,
+    // A lollipop tower with its Power Warp Effect ticked (RiverRunShadingSettings.ForPowerWarp).
+    PowerWarpLollipops     = 26,
+    // The soul fish standing on the procedural boat's shoulder (Boat Design Preset › Top).
+    BoatSoulFish           = 27,
+    // A lollipop's Pipe Connectors — the sleeve round its stem and the socket a pipe goes into.
+    PipeConnectors         = 28,
 }
 
 /// <summary>Which way a stone type's gradient runs across the piece it is on.</summary>
@@ -108,6 +120,26 @@ public class StoneType
     // seams were per stone, which EnsureStoneTypes then hands the world's old shared seams.
     [HideInInspector] public bool seamsSet;
 
+    [Tooltip("What this stone turns into in the Level Select Light's baked shadows: each pixel's " +
+             "brightness is looked up along the gradient — dark tones at its left, light at its " +
+             "right — and takes that colour, by as much as the light's Shadow Darkness. Solid " +
+             "black is the plain shadow. Seams and decals laid Above Lighting stay out of it.")]
+    public Gradient shadowGradient = LevelSelectShadowGradients.Black();
+
+    // Whether the Shadow Gradient has been set on this stone at all. Off on a stone saved before
+    // there were Shadow Gradients, which EnsureStoneTypes then gives the plain black one.
+    [HideInInspector] public bool shadowGradientSet;
+
+    [Tooltip("What this stone turns into out in the Level Select Light, wherever the baked shadows " +
+             "leave it lit: each pixel's brightness is looked up along the gradient — dark tones at " +
+             "its left, light at its right — and takes that colour. Black to white leaves it as it " +
+             "is. Seams and decals laid Above Lighting stay out of it.")]
+    public Gradient lightGradient = LevelSelectShadowGradients.BlackToWhite();
+
+    // Whether the Light Gradient has been set on this stone at all. Off on a stone saved before
+    // there were Light Gradients, which EnsureStoneTypes then gives black to white.
+    [HideInInspector] public bool lightGradientSet;
+
     // Which decal groups are stamped on this stone, by their ids. Each group brings its own
     // drawings and its own scatter; several ticked stack, the higher Sort Order on top.
     // Drawn by the tuner as a row of ticks, so hidden from the generic run of fields.
@@ -164,6 +196,10 @@ public class StoneType
         seamStrength      = other.seamStrength;
         seamExtentPercent = other.seamExtentPercent;
         seamsSet          = other.seamsSet;
+        shadowGradient    = LevelSelectShadowGradients.Copy(other.shadowGradient);
+        shadowGradientSet = other.shadowGradientSet;
+        lightGradient     = LevelSelectShadowGradients.CopyLight(other.lightGradient);
+        lightGradientSet  = other.lightGradientSet;
         decalAmount       = other.decalAmount;
         decalOpacity      = other.decalOpacity;
         decalSpacing      = other.decalSpacing;
@@ -403,7 +439,7 @@ public enum DecalBlendMode { Normal, Multiply, Screen, Add, Subtract, Overlay, S
 public class StoneTypeOnlyAttribute : PropertyAttribute { }
 
 /// <summary>
-/// On a piece part: the name the Run Shading Tuner shows it by — the name the Designer Overlay
+/// On a piece part: the name the NomKabar Structure Material Tuner shows it by — the name the Designer Overlay
 /// puts on that bit of the selected piece, so a row can be matched to what is on screen. Only
 /// the shown name: the field keeps its own, which presets are saved under. With
 /// <see cref="Under"/>, the row is drawn tucked under the part above it.
@@ -465,7 +501,25 @@ public static class StoneFaces
         if (designations == null) return;
         while (designations.Count < tris.Count / 3) designations.Add(designation);
     }
+
+    /// <summary>
+    /// Brings <paramref name="towerParts"/> up to one entry per triangle in <paramref name="tris"/>,
+    /// the new entries carrying <paramref name="part"/> — which lollipop tower faces are the orb
+    /// and the stem, so each can take its own Scale Override.
+    /// </summary>
+    public static void TowerPart(List<TowerScalePart> towerParts, List<int> tris, TowerScalePart part)
+    {
+        if (towerParts == null) return;
+        while (towerParts.Count < tris.Count / 3) towerParts.Add(part);
+    }
 }
+
+/// <summary>
+/// The lollipop tower parts with a Scale Override of their own in the Lollipop Towers Designation.
+/// Baked into the meshes (UV2.z, see RiverMeshBuilder.TowerPartMark) and read by number in
+/// RiverRunShading.hlsl, so never reorder — add new ones at the end.
+/// </summary>
+public enum TowerScalePart { None = 0, Orb = 1, Stem = 2 }
 
 /// <summary>
 /// How the level select's stone rivers are shaded: the stone's own colour, a stone type for each
@@ -480,7 +534,7 @@ public static class StoneFaces
 /// <see cref="LevelSelectDesignerData.ApplyAesthetics"/>, re-pushed EVERY frame — by
 /// LevelSelectDataController in play mode and by LevelSelectAestheticsPump out of it.
 ///
-/// Authored in Tools > Waves > Level Select Run Shading Tuner, and held by the world's
+/// Authored in Tools > Tuners > NomKabar Structure Material Tuner, and held by the world's
 /// <see cref="LevelSelectRiverStructurePreset"/> so it survives a reload. The water's ripples sit
 /// on a preset of their own — they are a different material on different geometry, tuned in a
 /// different window, and holding the two on one asset only gave them somewhere to drift apart.
@@ -580,6 +634,20 @@ public class RiverRunShadingSettings
                 type.decalScaleMin = decalScaleMin;
                 type.decalScaleMax = decalScaleMax;
                 type.decalsSet     = true;
+            }
+
+            // A stone from before Shadow Gradients: the plain shadow, as it always had.
+            if (!type.shadowGradientSet || type.shadowGradient == null)
+            {
+                type.shadowGradient    = LevelSelectShadowGradients.Black();
+                type.shadowGradientSet = true;
+            }
+
+            // A stone from before Light Gradients: left as it was in the light.
+            if (!type.lightGradientSet || type.lightGradient == null)
+            {
+                type.lightGradient    = LevelSelectShadowGradients.BlackToWhite();
+                type.lightGradientSet = true;
             }
 
             if (type.decalGroups == null) type.decalGroups = new List<string>();
@@ -744,7 +812,7 @@ public class RiverRunShadingSettings
     //
     // Every drawing in Assets/TextureMatShader/LevelSelectMaterials/RiverRunDecals is carried on
     // ONE sheet, side by side in equal cells, so the shader reads one texture however many decals
-    // there are. The sheet is built by the Run Shading Tuner and held here — the numbers beside
+    // there are. The sheet is built by the NomKabar Structure Material Tuner and held here — the numbers beside
     // it describe its cells rather than how the scatter looks, which is why they are hidden from
     // the sliders and drawn by the tuner itself, above them.
     //
@@ -833,26 +901,13 @@ public class RiverRunShadingSettings
     // LevelSelectLight, shared with the landscape hills, so the two can never be lit differently.
 
     // ─────────────────────────────────────────────────────────────
-    // INTERIOR
+    // STREET LIGHTS
     //
-    // Only read by a material with Interior ticked — stone inside a level rather than out on the
-    // map. There the stone is dark, lit only round the boat and the street lights, the same way
-    // the spline walls and maze rocks are; the made-up light above is not used. Where the dark
-    // starts is the boat light's own radius (BoatLightController), so the stone and the walls
-    // beside it go dark at the same distance.
+    // The street lights (InstancedLightManager) add light on the faces turned to them, on top of
+    // the LevelSelectLight. A scene with no street lights adds nothing.
     // ─────────────────────────────────────────────────────────────
 
-    [Header("Interior — materials with Interior ticked")]
-    [Tooltip("What the stone falls to away from the boat and the lights — seams and waterline too.")]
-    public Color interiorDarkColour = Color.black;
-
-    [Tooltip("Metres past the boat light's radius over which the stone fades into the dark.")]
-    [Min(0f)] public float interiorDarkSoftness = 1f;
-
-    [Tooltip("How strongly the boat shapes the stone it lights — faces turned to it brighter, faces " +
-             "turned away darker. 0 lights the stone flat.")]
-    [Min(0f)] public float interiorBoatLight = 1f;
-
+    [Header("Street Lights")]
     [Tooltip("How much light the street lights add on the faces turned to them.")]
     [Min(0f)] public float interiorLampLight = 1f;
 
@@ -902,6 +957,29 @@ public class RiverRunShadingSettings
     [PartName("Seam Extent", Under = true)]
     [Min(0f)] public float runRimSeamExtent = 1f;
 
+    // The rim's Own Seams: ticked, the rim draws the three below in place of its stone type's
+    // seams. The tuner draws the tick and the three together (greyed with the stone type's own
+    // while unticked), and ticking it starts the three from the stone type's.
+    [Tooltip("Gives the rim seams of its own — the colour, strength and extent below — in place " +
+             "of its stone type's. Unticked, the rim draws its stone type's seams. Live.")]
+    [PartName("Own Seams", Under = true)]
+    public bool runRimOwnSeams;
+
+    [Tooltip("The colour gathered along the rim's seams while Own Seams is ticked.")]
+    [PartName("Seam Colour", Under = true)]
+    public Color runRimSeamColour = Color.black;
+
+    [Tooltip("How much of that colour sits on the rim's seams while Own Seams is ticked. 0 turns " +
+             "them off.")]
+    [PartName("Seam Strength", Under = true)]
+    [Min(0f)] public float runRimSeamStrength = 1f;
+
+    [Tooltip("How far the rim's seams reach while Own Seams is ticked, as a percentage of the " +
+             "rim's width — in place of its stone type's. The Scales and the rim's Seam Extent " +
+             "still multiply it. 0 turns them off.")]
+    [PartName("Seam Extent Percent", Under = true)]
+    [Range(0f, 100f)] public float runRimSeamExtentPercent = 20f;
+
     [Tooltip("The inside of the channel — the faces the water runs down, above the surface and " +
              "below it.")]
     [PartName("Channel")]
@@ -916,6 +994,27 @@ public class RiverRunShadingSettings
              "the Scales. 1 leaves it as it is, 0 takes its seams away. Live.")]
     [PartName("Seam Extent", Under = true)]
     [Min(0f)] public float runInnerChannelSeamExtent = 1f;
+
+    // The channel's Own Seams, as the rim's above.
+    [Tooltip("Gives the channel seams of its own — the colour, strength and extent below — in " +
+             "place of its stone type's. Unticked, the channel draws its stone type's seams. Live.")]
+    [PartName("Own Seams", Under = true)]
+    public bool runInnerChannelOwnSeams;
+
+    [Tooltip("The colour gathered along the channel's seams while Own Seams is ticked.")]
+    [PartName("Seam Colour", Under = true)]
+    public Color runInnerChannelSeamColour = Color.black;
+
+    [Tooltip("How much of that colour sits on the channel's seams while Own Seams is ticked. 0 " +
+             "turns them off.")]
+    [PartName("Seam Strength", Under = true)]
+    [Min(0f)] public float runInnerChannelSeamStrength = 1f;
+
+    [Tooltip("How far the channel's seams reach while Own Seams is ticked, as a percentage of the " +
+             "channel's width — in place of its stone type's. The Scales and the channel's Seam " +
+             "Extent still multiply it. 0 turns them off.")]
+    [PartName("Seam Extent Percent", Under = true)]
+    [Range(0f, 100f)] public float runInnerChannelSeamExtentPercent = 20f;
 
     [Header("Outposts — needs rebuild")]
     [Tooltip("The four walls round the outside of the block, from the top of its wall down.")]
@@ -961,6 +1060,11 @@ public class RiverRunShadingSettings
     [Tooltip("The square end of the slope, behind its flat.")]
     [PartName("Slope End")]
     public StoneFaceKind outpostSlopeEnd = StoneFaceKind.Auto;
+
+    [Tooltip("The inside of the round holes bored into the block, and the round end of one that " +
+             "stops short of going through.")]
+    [PartName("Portholes")]
+    public StoneFaceKind outpostPortholes = StoneFaceKind.D;
 
     [Header("Freestanding Structures — needs rebuild")]
     [Tooltip("The sides of the block or round column, from its top down.")]
@@ -1088,9 +1192,29 @@ public class RiverRunShadingSettings
     [PartName("Orb")]
     public StoneFaceKind towerOrb = StoneFaceKind.Auto;
 
+    [Tooltip("Ticked, the orb takes the Scale beside it in place of the Lollipop Towers Scale — grain, " +
+             "decals, normal maps and seam extent alike. Unticked, the Lollipop Towers Scale is shown. " +
+             "A placement's own Texture Scale Override still sizes the orb along with the rest of its " +
+             "tower. Live — a tower built before this needs one rebuild.")]
+    [PartName("Scale Override", Under = true)]
+    public bool towerOrbScaleOverride = false;
+
+    [Tooltip("The orb's own Scale, while its Scale Override is ticked.")]
+    [Min(0.01f)] public float towerOrbScale = 1f;
+
     [Tooltip("The stem of every lollipop tower.")]
     [PartName("Stem")]
     public StoneFaceKind towerStem = StoneFaceKind.Auto;
+
+    [Tooltip("Ticked, the stem takes the Scale beside it in place of the Lollipop Towers Scale — grain, " +
+             "decals, normal maps and seam extent alike. Unticked, the Lollipop Towers Scale is shown. " +
+             "A placement's own Texture Scale Override still sizes the stem along with the rest of its " +
+             "tower. Live — a tower built before this needs one rebuild.")]
+    [PartName("Scale Override", Under = true)]
+    public bool towerStemScaleOverride = false;
+
+    [Tooltip("The stem's own Scale, while its Scale Override is ticked.")]
+    [Min(0.01f)] public float towerStemScale = 1f;
 
     [Tooltip("The round side of the base every lollipop tower stands on.")]
     [FormerlySerializedAs("towerBase")]
@@ -1146,6 +1270,31 @@ public class RiverRunShadingSettings
              "tops. Only there with Inner Lollipop on.")]
     [PartName("Inner Lollipop Base")]
     public StoneFaceKind towerInnerLollipopBase = StoneFaceKind.D;
+
+    [Tooltip("The cone on top of the stem the orb sits in — only there with an Orb Seat Height.")]
+    [PartName("Orb Seat")]
+    public StoneFaceKind towerOrbSeat = StoneFaceKind.D;
+
+    [Tooltip("The doughnut standing on top in place of the orb — only there with Orb Shape set to Doughnut.")]
+    [PartName("Doughnut")]
+    public StoneFaceKind towerDoughnut = StoneFaceKind.D;
+
+    [Tooltip("The cone on top of the orb the top lollipop stands on — only there with Top Lollipop on and a Cap Height.")]
+    [PartName("Cap")]
+    public StoneFaceKind towerCap = StoneFaceKind.D;
+
+    [Tooltip("The orb (or doughnut) of the small lollipop standing on top of the orb — only there with Top Lollipop on.")]
+    [PartName("Top Lollipop Orb")]
+    public StoneFaceKind towerTopLollipopOrb = StoneFaceKind.D;
+
+    [Tooltip("The stem and orb seat of the small lollipop standing on top of the orb — only there with Top Lollipop on.")]
+    [PartName("Top Lollipop Stem")]
+    public StoneFaceKind towerTopLollipopStem = StoneFaceKind.D;
+
+    [Tooltip("Every tier the small lollipop on top of the orb stands on — its ramps and bases, sides and " +
+             "tops. Only there with Top Lollipop on.")]
+    [PartName("Top Lollipop Base")]
+    public StoneFaceKind towerTopLollipopBase = StoneFaceKind.D;
 
     [Header("Turret Towers — needs rebuild")]
     [Tooltip("The round sides of the base tiers every turret stands on.")]
@@ -1319,6 +1468,25 @@ public class RiverRunShadingSettings
     [PartName("Sleeve")]
     public StoneFaceKind wallColumnSleeve = StoneFaceKind.Auto;
 
+    [Tooltip("A giant NomKabar face set on a wall node. Auto = D.")]
+    [PartName("Face")]
+    public StoneFaceKind wallFace = StoneFaceKind.D;
+
+    [Tooltip("Light the face by the normal map baked from its Blender model at Subdivision 2, so it " +
+             "shades smooth and detailed rather than in flat facets. Live.")]
+    [PartName("Face Normal Map", Under = true)]
+    public bool wallFaceNormalMap = true;
+
+    [Tooltip("How strongly the face's normal map shapes its light: 0 the mesh's own shading, 1 the " +
+             "map as baked, above 1 deeper. Live.")]
+    [PartName("Face Normal Strength", Under = true)]
+    [Range(0f, 2f)] public float wallFaceNormalStrength = 1f;
+
+    [Tooltip("Draw seam lines along the face's creases. Off leaves every line on the face undrawn — " +
+             "the creases stay as sharp. Needs the wall rebuilt.")]
+    [PartName("Face Seams", Under = true)]
+    public bool wallFaceSeams = true;
+
     [Header("Pipes — needs rebuild")]
     [Tooltip("The outside of the pipe, and its flat ends.")]
     [PartName("Pipe Outside")]
@@ -1343,6 +1511,31 @@ public class RiverRunShadingSettings
     [Tooltip("The ring standing out of a hub's sleeve at a right angle, the intake goes into.")]
     [PartName("Hub Ring")]
     public StoneFaceKind pipeHubRing = StoneFaceKind.Auto;
+
+    [Header("Soul Juice Pipes — needs rebuild")]
+    [Tooltip("The outside of a Soul Juice Pipe, and its flat ends.")]
+    [PartName("Pipe Outside")]
+    public StoneFaceKind soulJuicePipeOutside = StoneFaceKind.D;
+
+    [Tooltip("The inside of a hollow Soul Juice Pipe.")]
+    [PartName("Pipe Inside")]
+    public StoneFaceKind soulJuicePipeInside = StoneFaceKind.D;
+
+    [Tooltip("The rings round a Soul Juice Pipe at each support.")]
+    [PartName("Ring")]
+    public StoneFaceKind soulJuicePipeRings = StoneFaceKind.D;
+
+    [Tooltip("The support stems a Soul Juice Pipe stands on.")]
+    [PartName("Support")]
+    public StoneFaceKind soulJuicePipeStems = StoneFaceKind.D;
+
+    [Tooltip("The sleeve round a Soul Juice Pipe at a hub.")]
+    [PartName("Hub Sleeve")]
+    public StoneFaceKind soulJuicePipeHubSleeve = StoneFaceKind.D;
+
+    [Tooltip("The ring standing out of a hub's sleeve at a right angle, the intake goes into.")]
+    [PartName("Hub Ring")]
+    public StoneFaceKind soulJuicePipeHubRing = StoneFaceKind.D;
 
     [Header("Arena — needs rebuild")]
     [Tooltip("The face of the wall looking in toward the arena.")]
@@ -1432,6 +1625,160 @@ public class RiverRunShadingSettings
     [PartName("Inner Lollipop Base")]
     public StoneFaceKind sphereInnerLollipopBase = StoneFaceKind.D;
 
+    [Header("Lakes — needs rebuild")]
+    [Tooltip("The flat lip round a Structural lake, outside its shoreline, and where a river's rim is carried in across it.")]
+    [PartName("Rim")]
+    public StoneFaceKind lakeRim = StoneFaceKind.D;
+
+    [Tooltip("The bank going down from a Structural lake's shoreline to its floor, and a river's channel carried in down it.")]
+    [PartName("Shore")]
+    public StoneFaceKind lakeShore = StoneFaceKind.D;
+
+    [Tooltip("The flat floor of a Structural lake.")]
+    [PartName("Floor")]
+    public StoneFaceKind lakeFloor = StoneFaceKind.D;
+
+    [Tooltip("A Structural lake's outer walls and its underside.")]
+    [PartName("Outer Wall")]
+    public StoneFaceKind lakeOuterWall = StoneFaceKind.D;
+
+    [Tooltip("The ground of the islands in a Structural lake.")]
+    [PartName("Island Bank")]
+    public StoneFaceKind lakeIslandBank = StoneFaceKind.D;
+
+    [Header("Crossroads Hubs — needs rebuild")]
+    [Tooltip("The square hub where four rivers meet: its outer walls, underside and corners — " +
+             "everything it turns to the world rather than to the water. Auto takes the River Runs choice.")]
+    [PartName("Outer Wall, Underside, End")]
+    public StoneFaceKind crossroadsHubOuterFaces = StoneFaceKind.D;
+
+    [Tooltip("The flat lip round the top of a crossroads hub. Auto takes the River Runs choice.")]
+    [PartName("Rim")]
+    public StoneFaceKind crossroadsHubRim = StoneFaceKind.D;
+
+    [Tooltip("The inside of a crossroads hub's channel, where its four rivers meet. Auto takes the " +
+             "River Runs choice.")]
+    [PartName("Channel")]
+    public StoneFaceKind crossroadsHubChannel = StoneFaceKind.D;
+
+    // Every lollipop tower with its Power Warp Effect ticked — wall nodes, pools, the arena centre,
+    // rim nodes, outposts and structures — wears these in place of the Lollipop Towers parts, and
+    // takes this Designation's Scale. Started from the Lollipop Towers choices (powerWarpSeeded).
+    [Header("Power Warp Lollipops — needs rebuild")]
+    [Tooltip("The orb on top of a lollipop tower with Power Warp Effect ticked.")]
+    [PartName("Orb")]
+    public StoneFaceKind powerWarpOrb = StoneFaceKind.Auto;
+
+    [Tooltip("The stem of a lollipop tower with Power Warp Effect ticked.")]
+    [PartName("Stem")]
+    public StoneFaceKind powerWarpStem = StoneFaceKind.Auto;
+
+    [Tooltip("The round side of the base a Power Warp lollipop stands on.")]
+    [PartName("Base Sides")]
+    public StoneFaceKind powerWarpBaseSides = StoneFaceKind.Auto;
+
+    [Tooltip("The flat top of a Power Warp lollipop's base, round the foot of the stem.")]
+    [PartName("Base Top")]
+    public StoneFaceKind powerWarpBaseTop = StoneFaceKind.Auto;
+
+    [Tooltip("The lower ramp flaring out under a Power Warp lollipop's base.")]
+    [PartName("Lower Ramp")]
+    public StoneFaceKind powerWarpLowerRamp = StoneFaceKind.Auto;
+
+    [Tooltip("The upper ramp sloping in from a Power Warp lollipop's base to its second base.")]
+    [PartName("Upper Ramp")]
+    public StoneFaceKind powerWarpUpperRamp = StoneFaceKind.Auto;
+
+    [Tooltip("The flat top of the lower ramp — only there when nothing stands on it (no base).")]
+    [PartName("Lower Ramp Top")]
+    public StoneFaceKind powerWarpLowerRampTop = StoneFaceKind.Auto;
+
+    [Tooltip("The flat top of the upper ramp — only there when there is no second base on it.")]
+    [PartName("Upper Ramp Top")]
+    public StoneFaceKind powerWarpUpperRampTop = StoneFaceKind.Auto;
+
+    [Tooltip("The round side of the second base, on top of the upper ramp.")]
+    [PartName("Base 2 Sides")]
+    public StoneFaceKind powerWarpSecondBaseSides = StoneFaceKind.Auto;
+
+    [Tooltip("The flat top of the second base, round the foot of the stem.")]
+    [PartName("Base 2 Top")]
+    public StoneFaceKind powerWarpSecondBaseTop = StoneFaceKind.Auto;
+
+    [Tooltip("The inside of the orb, seen through its hole — only there with Destruction on.")]
+    [PartName("Orb Inside")]
+    public StoneFaceKind powerWarpOrbInside = StoneFaceKind.D;
+
+    [Tooltip("The band round the orb's hole, the shell's thickness — only there with Destruction on.")]
+    [PartName("Orb Hole Edge")]
+    public StoneFaceKind powerWarpOrbHoleEdge = StoneFaceKind.D;
+
+    [Tooltip("The orb of the small lollipop standing inside a broken orb — only there with Inner Lollipop on.")]
+    [PartName("Inner Lollipop Orb")]
+    public StoneFaceKind powerWarpInnerLollipopOrb = StoneFaceKind.D;
+
+    [Tooltip("The stem of the small lollipop standing inside a broken orb — only there with Inner Lollipop on.")]
+    [PartName("Inner Lollipop Stem")]
+    public StoneFaceKind powerWarpInnerLollipopStem = StoneFaceKind.D;
+
+    [Tooltip("Every tier the small lollipop inside a broken orb stands on. Only there with Inner Lollipop on.")]
+    [PartName("Inner Lollipop Base")]
+    public StoneFaceKind powerWarpInnerLollipopBase = StoneFaceKind.D;
+
+    [Tooltip("The cone on top of the stem the orb sits in — only there with an Orb Seat Height.")]
+    [PartName("Orb Seat")]
+    public StoneFaceKind powerWarpOrbSeat = StoneFaceKind.D;
+
+    [Tooltip("The doughnut standing on top in place of the orb — only there with Orb Shape set to Doughnut.")]
+    [PartName("Doughnut")]
+    public StoneFaceKind powerWarpDoughnut = StoneFaceKind.D;
+
+    [Tooltip("The cone on top of the orb the top lollipop stands on — only there with Top Lollipop on and a Cap Height.")]
+    [PartName("Cap")]
+    public StoneFaceKind powerWarpCap = StoneFaceKind.D;
+
+    [Tooltip("The orb (or doughnut) of the small lollipop standing on top of the orb — only there with Top Lollipop on.")]
+    [PartName("Top Lollipop Orb")]
+    public StoneFaceKind powerWarpTopLollipopOrb = StoneFaceKind.D;
+
+    [Tooltip("The stem and orb seat of the small lollipop standing on top of the orb — only there with Top Lollipop on.")]
+    [PartName("Top Lollipop Stem")]
+    public StoneFaceKind powerWarpTopLollipopStem = StoneFaceKind.D;
+
+    [Tooltip("Every tier the small lollipop on top of the orb stands on. Only there with Top Lollipop on.")]
+    [PartName("Top Lollipop Base")]
+    public StoneFaceKind powerWarpTopLollipopBase = StoneFaceKind.D;
+
+    // The soul fish standing on the procedural boat's shoulder (Boat Design Preset › Top = Soul
+    // Fish). Built by BoatDesignModel from the structure preset it is handed by the designer.
+    [Header("Boat Soul Fish — needs rebuild")]
+    [Tooltip("The ball head on top of the boat's soul fish.")]
+    [PartName("Head")]
+    public StoneFaceKind boatSoulFishHead = StoneFaceKind.D;
+
+    [Tooltip("The cone body of the boat's soul fish, from its tail up to its head.")]
+    [PartName("Body")]
+    public StoneFaceKind boatSoulFishBody = StoneFaceKind.D;
+
+    [Tooltip("The flat round tail end the boat's soul fish stands on.")]
+    [PartName("Tail")]
+    public StoneFaceKind boatSoulFishTail = StoneFaceKind.D;
+
+    // A lollipop's Pipe Connectors (LollipopTower.pipeConnectors): a sleeve round the stem, and a
+    // socket standing out level from it that a pipe's end can be linked into.
+    [Header("Pipe Connectors — needs rebuild")]
+    [Tooltip("The sleeve round the lollipop's stem — its round side and its top and underside.")]
+    [PartName("Sleeve")]
+    public StoneFaceKind pipeConnectorSleeve = StoneFaceKind.D;
+
+    [Tooltip("The socket standing out of the sleeve — its outside and the ring round its mouth.")]
+    [PartName("Socket")]
+    public StoneFaceKind pipeConnectorSocket = StoneFaceKind.D;
+
+    [Tooltip("The inside of the socket — its bore and the back it ends at.")]
+    [PartName("Socket Inside")]
+    public StoneFaceKind pipeConnectorSocketInside = StoneFaceKind.D;
+
     // ─────────────────────────────────────────────────────────────
     // DESIGNATION SCALES
     //
@@ -1517,6 +1864,10 @@ public class RiverRunShadingSettings
     // juice tank's, and took the Soul Juice Tanks parts.
     [HideInInspector] public bool fishBowlSeeded;
 
+    // The same for the Power Warp Lollipops parts, added 2026-11-19 — until then a ticked
+    // lollipop wore the Lollipop Towers parts.
+    [HideInInspector] public bool powerWarpSeeded;
+
     /// <summary>
     /// Gives the parts that used to borrow another part's stone that part's current choice, once.
     /// Rim nodes, pipes and the pool tower's bowl had no choice before, so they stay on Auto.
@@ -1543,6 +1894,42 @@ public class RiverRunShadingSettings
             fishBowlOutside   = poolTowerBowlOutside;
             fishBowlRim       = poolTowerBowlRim;
             fishBowlInside    = poolTowerBowlInside;
+        }
+
+        if (!powerWarpSeeded)
+        {
+            powerWarpSeeded = true;
+            powerWarpOrb               = towerOrb;
+            powerWarpStem              = towerStem;
+            powerWarpBaseSides         = towerBaseSides;
+            powerWarpBaseTop           = towerBaseTop;
+            powerWarpLowerRamp         = towerLowerRamp;
+            powerWarpUpperRamp         = towerUpperRamp;
+            powerWarpLowerRampTop      = towerLowerRampTop;
+            powerWarpUpperRampTop      = towerUpperRampTop;
+            powerWarpSecondBaseSides   = towerSecondBaseSides;
+            powerWarpSecondBaseTop     = towerSecondBaseTop;
+            powerWarpOrbInside         = towerOrbInside;
+            powerWarpOrbHoleEdge       = towerOrbHoleEdge;
+            powerWarpInnerLollipopOrb  = towerInnerLollipopOrb;
+            powerWarpInnerLollipopStem = towerInnerLollipopStem;
+            powerWarpInnerLollipopBase = towerInnerLollipopBase;
+            powerWarpOrbSeat           = towerOrbSeat;
+            powerWarpDoughnut          = towerDoughnut;
+            powerWarpCap               = towerCap;
+            powerWarpTopLollipopOrb    = towerTopLollipopOrb;
+            powerWarpTopLollipopStem   = towerTopLollipopStem;
+            powerWarpTopLollipopBase   = towerTopLollipopBase;
+
+            // And the Lollipop Towers Scale, so a ticked lollipop's stone stays the size it was.
+            float towerScale = DesignationScale(StoneDesignation.LollipopTowers);
+            if (towerScale != 1f)
+            {
+                designationScales ??= new List<float>();
+                int at = (int)StoneDesignation.PowerWarpLollipops;
+                while (designationScales.Count <= at) designationScales.Add(1f);
+                designationScales[at] = towerScale;
+            }
         }
 
         if (partsSeeded) return;
@@ -1596,7 +1983,7 @@ public class RiverRunShadingSettings
     // ─────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The tuner, while it is driving. Set by the Level Select Run Shading Tuner with Apply Live
+    /// The tuner, while it is driving. Set by the NomKabar Structure Material Tuner with Apply Live
     /// on, and cleared when it closes or the toggle goes off.
     ///
     /// It has to win over the designer's preset rather than sit alongside it: the aesthetics pump
@@ -1631,6 +2018,11 @@ public class RiverRunShadingSettings
     private static readonly int RunStonesId       = Shader.PropertyToID("_RiverRunRunStones");
     private static readonly int RunScalesId       = Shader.PropertyToID("_RiverRunRunScales");
     private static readonly int RunSeamExtentsId  = Shader.PropertyToID("_RiverRunRunSeamExtents");
+    private static readonly int RunOwnSeamsId     = Shader.PropertyToID("_RiverRunRunOwnSeams");
+    private static readonly int RunOwnSeamExtentsId = Shader.PropertyToID("_RiverRunRunOwnSeamExtents");
+    private static readonly int RimOwnSeamId      = Shader.PropertyToID("_RiverRunRimOwnSeam");
+    private static readonly int ChannelOwnSeamId  = Shader.PropertyToID("_RiverRunChannelOwnSeam");
+    private static readonly int TowerScalesId     = Shader.PropertyToID("_RiverRunTowerScales");
     private static readonly int StoneSeamsId      = Shader.PropertyToID("_RiverRunStoneSeams");
     private static readonly int WaterColourId     = Shader.PropertyToID("_RiverRunWaterlineColour");
     private static readonly int WaterStrengthId   = Shader.PropertyToID("_RiverRunWaterlineStrength");
@@ -1640,9 +2032,9 @@ public class RiverRunShadingSettings
     private static readonly int SeamMaskRepeatsId = Shader.PropertyToID("_RiverRunSeamMaskRepeats");
     private static readonly int SeamMaskModeId    = Shader.PropertyToID("_RiverRunSeamMaskMode");
     private static readonly int SeamsAboveLightId = Shader.PropertyToID("_RiverRunSeamsAboveLight");
+    private static readonly int WallFaceNormalStrengthId = Shader.PropertyToID("_WallFaceNormalStrength");
     private static readonly int SeamBlendId       = Shader.PropertyToID("_RiverRunSeamBlend");
-    private static readonly int InteriorDarkId    = Shader.PropertyToID("_RiverRunInteriorDark");
-    private static readonly int InteriorId        = Shader.PropertyToID("_RiverRunInterior");
+    private static readonly int LampLightId       = Shader.PropertyToID("_RiverRunLampLight");
 
     private static readonly int DecalSheetId    = Shader.PropertyToID("_RiverRunDecalSheet");
     private static readonly int DecalLayoutId   = Shader.PropertyToID("_RiverRunDecalLayout");
@@ -1746,6 +2138,34 @@ public class RiverRunShadingSettings
         copy.towerUpperRampTop    = settings.towerInnerLollipopBase;
         copy.towerSecondBaseSides = settings.towerInnerLollipopBase;
         copy.towerSecondBaseTop   = settings.towerInnerLollipopBase;
+        copy.towerOrbSeat         = settings.towerInnerLollipopStem;
+        copy.towerDoughnut        = settings.towerInnerLollipopOrb;
+        return copy;
+    }
+
+    /// <summary>
+    /// These settings as the small lollipop on top of an orb is built from them: a copy with the
+    /// Top Lollipop parts standing in the lollipop tower's places — its orb seat as its stem, its
+    /// doughnut as its orb, every tier as Top Lollipop Base. Only read, so the copy is shallow.
+    /// Null stays null.
+    /// </summary>
+    public static RiverRunShadingSettings ForTopLollipop(RiverRunShadingSettings settings)
+    {
+        if (settings == null) return null;
+
+        var copy = (RiverRunShadingSettings)settings.MemberwiseClone();
+        copy.towerOrb             = settings.towerTopLollipopOrb;
+        copy.towerDoughnut        = settings.towerTopLollipopOrb;
+        copy.towerStem            = settings.towerTopLollipopStem;
+        copy.towerOrbSeat         = settings.towerTopLollipopStem;
+        copy.towerBaseSides       = settings.towerTopLollipopBase;
+        copy.towerBaseTop         = settings.towerTopLollipopBase;
+        copy.towerLowerRamp       = settings.towerTopLollipopBase;
+        copy.towerUpperRamp       = settings.towerTopLollipopBase;
+        copy.towerLowerRampTop    = settings.towerTopLollipopBase;
+        copy.towerUpperRampTop    = settings.towerTopLollipopBase;
+        copy.towerSecondBaseSides = settings.towerTopLollipopBase;
+        copy.towerSecondBaseTop   = settings.towerTopLollipopBase;
         return copy;
     }
 
@@ -1766,6 +2186,42 @@ public class RiverRunShadingSettings
         copy.towerInnerLollipopStem = settings.sphereInnerLollipopStem;
         copy.towerInnerLollipopBase = settings.sphereInnerLollipopBase;
         copy.towerAs                = StoneDesignation.StructureSpheres;
+        return copy;
+    }
+
+    /// <summary>
+    /// These settings as a lollipop tower with its Power Warp Effect ticked is built from them: a
+    /// copy with the Power Warp Lollipops parts standing in the lollipop tower's places, built as
+    /// that Designation. Anything else built from the copy (an outpost or structure the tower is
+    /// merged into) is untouched. Only read, so the copy is shallow. Null stays null.
+    /// </summary>
+    public static RiverRunShadingSettings ForPowerWarp(RiverRunShadingSettings settings)
+    {
+        if (settings == null) return null;
+
+        var copy = (RiverRunShadingSettings)settings.MemberwiseClone();
+        copy.towerOrb               = settings.powerWarpOrb;
+        copy.towerStem              = settings.powerWarpStem;
+        copy.towerBaseSides         = settings.powerWarpBaseSides;
+        copy.towerBaseTop           = settings.powerWarpBaseTop;
+        copy.towerLowerRamp         = settings.powerWarpLowerRamp;
+        copy.towerUpperRamp         = settings.powerWarpUpperRamp;
+        copy.towerLowerRampTop      = settings.powerWarpLowerRampTop;
+        copy.towerUpperRampTop      = settings.powerWarpUpperRampTop;
+        copy.towerSecondBaseSides   = settings.powerWarpSecondBaseSides;
+        copy.towerSecondBaseTop     = settings.powerWarpSecondBaseTop;
+        copy.towerOrbInside         = settings.powerWarpOrbInside;
+        copy.towerOrbHoleEdge       = settings.powerWarpOrbHoleEdge;
+        copy.towerInnerLollipopOrb  = settings.powerWarpInnerLollipopOrb;
+        copy.towerInnerLollipopStem = settings.powerWarpInnerLollipopStem;
+        copy.towerInnerLollipopBase = settings.powerWarpInnerLollipopBase;
+        copy.towerOrbSeat           = settings.powerWarpOrbSeat;
+        copy.towerDoughnut          = settings.powerWarpDoughnut;
+        copy.towerCap               = settings.powerWarpCap;
+        copy.towerTopLollipopOrb    = settings.powerWarpTopLollipopOrb;
+        copy.towerTopLollipopStem   = settings.powerWarpTopLollipopStem;
+        copy.towerTopLollipopBase   = settings.powerWarpTopLollipopBase;
+        copy.towerAs                = StoneDesignation.PowerWarpLollipops;
         return copy;
     }
 
@@ -1854,9 +2310,11 @@ public class RiverRunShadingSettings
         Shader.SetGlobalFloat(SeamsAboveLightId, seamsAboveLighting ? 1f : 0f);
         Shader.SetGlobalFloat(SeamBlendId, (float)seamBlendMode);
 
-        Shader.SetGlobalColor(InteriorDarkId, interiorDarkColour);
-        Shader.SetGlobalVector(InteriorId,
-            new Vector4(interiorDarkSoftness, interiorBoatLight, interiorLampLight, 0f));
+        // The wall faces' baked normal map: its Strength, 0 when it is off. The map itself is on each
+        // face's renderer.
+        Shader.SetGlobalFloat(WallFaceNormalStrengthId, wallFaceNormalMap ? Mathf.Max(0f, wallFaceNormalStrength) : 0f);
+
+        Shader.SetGlobalFloat(LampLightId, interiorLampLight);
 
         // Sent at full length every push, like the stone types' arrays. Slot 0 is None: a face
         // built before Designations were baked, which stays at 1.
@@ -2106,6 +2564,9 @@ public class RiverRunShadingSettings
     private static Texture2D _gradientSheet;
     private static int       _gradientSheetHash;
 
+    private static readonly Gradient[] ShadowGradientRows = new Gradient[MaxStoneTypes];
+    private static readonly Gradient[] LightGradientRows  = new Gradient[MaxStoneTypes];
+
     /// <summary>
     /// The stone types: a colour, a grain, a gradient direction and seams each, and the sheet the
     /// gradients are drawn from. A slot past the last stone type takes A's look, so a part still
@@ -2142,6 +2603,19 @@ public class RiverRunShadingSettings
         Shader.SetGlobalVectorArray(StoneSeamsId,   StoneSeams);
         Shader.SetGlobalTexture(StoneGradientsId, GradientSheet());
 
+        // Each stone type's Shadow Gradient, a row each. A slot past the last stone type takes
+        // A's, as its look does above.
+        for (int i = 0; i < MaxStoneTypes; i++)
+        {
+            var type = stoneTypes[i < stoneTypes.Count ? i : 0];
+            ShadowGradientRows[i] = type != null ? type.shadowGradient : null;
+            LightGradientRows[i]  = type != null ? type.lightGradient  : null;
+        }
+        LevelSelectShadowGradients.Push(LevelSelectShadowGradients.Sheet.Stone,
+                                        ShadowGradientRows, LevelSelectShadowGradients.StoneRows);
+        LevelSelectShadowGradients.Push(LevelSelectShadowGradients.Sheet.LightStone,
+                                        LightGradientRows, LevelSelectShadowGradients.StoneRows);
+
         // Which stone a river run's outer faces, rim and channel take — 1-based, like the kinds
         // baked into the meshes. Auto can only arrive here from a hand-edited preset; it reads as
         // the A, B and C the three always were.
@@ -2165,6 +2639,27 @@ public class RiverRunShadingSettings
             Mathf.Max(0f, runRimSeamExtent),
             Mathf.Max(0f, runInnerChannelSeamExtent),
             1f));
+
+        // The rim's and the channel's Own Seams — y rim, z channel, as above; the outer faces have
+        // none. 1 where ticked, and the Seam Extent Percent each takes in its stone type's place.
+        Shader.SetGlobalVector(RunOwnSeamsId, new Vector4(
+            0f, runRimOwnSeams ? 1f : 0f, runInnerChannelOwnSeams ? 1f : 0f, 0f));
+        Shader.SetGlobalVector(RunOwnSeamExtentsId, new Vector4(
+            0f, runRimSeamExtentPercent, runInnerChannelSeamExtentPercent, 0f));
+
+        // Their seam colours, strength where the alpha would be — as a stone type's.
+        Shader.SetGlobalVector(RimOwnSeamId, new Vector4(
+            runRimSeamColour.r, runRimSeamColour.g, runRimSeamColour.b, runRimSeamStrength));
+        Shader.SetGlobalVector(ChannelOwnSeamId, new Vector4(
+            runInnerChannelSeamColour.r, runInnerChannelSeamColour.g, runInnerChannelSeamColour.b,
+            runInnerChannelSeamStrength));
+
+        // A lollipop tower's orb and stem Scale Overrides — x orb, y stem. 0 where unticked, which
+        // leaves that part on the Lollipop Towers Scale.
+        Shader.SetGlobalVector(TowerScalesId, new Vector4(
+            towerOrbScaleOverride  ? Mathf.Max(0.01f, towerOrbScale)  : 0f,
+            towerStemScaleOverride ? Mathf.Max(0.01f, towerStemScale) : 0f,
+            0f, 0f));
     }
 
     /// <summary>
@@ -2251,6 +2746,16 @@ public class RiverRunShadingSettings
         runRimSeamExtent          = other.runRimSeamExtent;
         runInnerChannelSeamExtent = other.runInnerChannelSeamExtent;
 
+        runRimOwnSeams          = other.runRimOwnSeams;
+        runRimSeamColour        = other.runRimSeamColour;
+        runRimSeamStrength      = other.runRimSeamStrength;
+        runRimSeamExtentPercent = other.runRimSeamExtentPercent;
+
+        runInnerChannelOwnSeams          = other.runInnerChannelOwnSeams;
+        runInnerChannelSeamColour        = other.runInnerChannelSeamColour;
+        runInnerChannelSeamStrength      = other.runInnerChannelSeamStrength;
+        runInnerChannelSeamExtentPercent = other.runInnerChannelSeamExtentPercent;
+
         seamColour        = other.seamColour;
         seamStrength      = other.seamStrength;
         seamExtentPercent = other.seamExtentPercent;
@@ -2268,9 +2773,6 @@ public class RiverRunShadingSettings
         seamsAboveLighting = other.seamsAboveLighting;
         seamBlendMode    = other.seamBlendMode;
 
-        interiorDarkColour   = other.interiorDarkColour;
-        interiorDarkSoftness = other.interiorDarkSoftness;
-        interiorBoatLight    = other.interiorBoatLight;
         interiorLampLight    = other.interiorLampLight;
 
         decalSheet          = other.decalSheet;
@@ -2325,6 +2827,7 @@ public class RiverRunShadingSettings
         outpostSlopeTop     = other.outpostSlopeTop;
         outpostSlopeSides   = other.outpostSlopeSides;
         outpostSlopeEnd     = other.outpostSlopeEnd;
+        outpostPortholes    = other.outpostPortholes;
 
         structureSides       = other.structureSides;
         structureWallTop     = other.structureWallTop;
@@ -2363,6 +2866,10 @@ public class RiverRunShadingSettings
 
         towerOrb          = other.towerOrb;
         towerStem         = other.towerStem;
+        towerOrbScaleOverride  = other.towerOrbScaleOverride;
+        towerOrbScale          = other.towerOrbScale;
+        towerStemScaleOverride = other.towerStemScaleOverride;
+        towerStemScale         = other.towerStemScale;
         towerBaseSides    = other.towerBaseSides;
         towerBaseTop      = other.towerBaseTop;
         towerLowerRamp    = other.towerLowerRamp;
@@ -2376,6 +2883,40 @@ public class RiverRunShadingSettings
         towerInnerLollipopOrb  = other.towerInnerLollipopOrb;
         towerInnerLollipopStem = other.towerInnerLollipopStem;
         towerInnerLollipopBase = other.towerInnerLollipopBase;
+        towerOrbSeat           = other.towerOrbSeat;
+        towerDoughnut          = other.towerDoughnut;
+        towerCap               = other.towerCap;
+        towerTopLollipopOrb    = other.towerTopLollipopOrb;
+        towerTopLollipopStem   = other.towerTopLollipopStem;
+        towerTopLollipopBase   = other.towerTopLollipopBase;
+
+        powerWarpOrb               = other.powerWarpOrb;
+        powerWarpStem              = other.powerWarpStem;
+        powerWarpBaseSides         = other.powerWarpBaseSides;
+        powerWarpBaseTop           = other.powerWarpBaseTop;
+        powerWarpLowerRamp         = other.powerWarpLowerRamp;
+        powerWarpUpperRamp         = other.powerWarpUpperRamp;
+        powerWarpLowerRampTop      = other.powerWarpLowerRampTop;
+        powerWarpUpperRampTop      = other.powerWarpUpperRampTop;
+        powerWarpSecondBaseSides   = other.powerWarpSecondBaseSides;
+        powerWarpSecondBaseTop     = other.powerWarpSecondBaseTop;
+        powerWarpOrbInside         = other.powerWarpOrbInside;
+        powerWarpOrbHoleEdge       = other.powerWarpOrbHoleEdge;
+        powerWarpInnerLollipopOrb  = other.powerWarpInnerLollipopOrb;
+        powerWarpInnerLollipopStem = other.powerWarpInnerLollipopStem;
+        powerWarpInnerLollipopBase = other.powerWarpInnerLollipopBase;
+        powerWarpOrbSeat           = other.powerWarpOrbSeat;
+        powerWarpDoughnut          = other.powerWarpDoughnut;
+        powerWarpCap               = other.powerWarpCap;
+        powerWarpTopLollipopOrb    = other.powerWarpTopLollipopOrb;
+        powerWarpTopLollipopStem   = other.powerWarpTopLollipopStem;
+        powerWarpTopLollipopBase   = other.powerWarpTopLollipopBase;
+        boatSoulFishHead           = other.boatSoulFishHead;
+        boatSoulFishBody           = other.boatSoulFishBody;
+        boatSoulFishTail           = other.boatSoulFishTail;
+        pipeConnectorSleeve        = other.pipeConnectorSleeve;
+        pipeConnectorSocket        = other.pipeConnectorSocket;
+        pipeConnectorSocketInside  = other.pipeConnectorSocketInside;
 
         turretBaseSides   = other.turretBaseSides;
         turretBaseTop     = other.turretBaseTop;
@@ -2423,6 +2964,10 @@ public class RiverRunShadingSettings
         wallColumnLipSides     = other.wallColumnLipSides;
         wallColumnLipUnderside = other.wallColumnLipUnderside;
         wallColumnSleeve       = other.wallColumnSleeve;
+        wallFace               = other.wallFace;
+        wallFaceNormalMap      = other.wallFaceNormalMap;
+        wallFaceNormalStrength = other.wallFaceNormalStrength;
+        wallFaceSeams          = other.wallFaceSeams;
 
         pipeOutside       = other.pipeOutside;
         pipeInside        = other.pipeInside;
@@ -2430,6 +2975,13 @@ public class RiverRunShadingSettings
         pipeStems         = other.pipeStems;
         pipeHubSleeve     = other.pipeHubSleeve;
         pipeHubRing       = other.pipeHubRing;
+
+        soulJuicePipeOutside   = other.soulJuicePipeOutside;
+        soulJuicePipeInside    = other.soulJuicePipeInside;
+        soulJuicePipeRings     = other.soulJuicePipeRings;
+        soulJuicePipeStems     = other.soulJuicePipeStems;
+        soulJuicePipeHubSleeve = other.soulJuicePipeHubSleeve;
+        soulJuicePipeHubRing   = other.soulJuicePipeHubRing;
 
         arenaInnerFace    = other.arenaInnerFace;
         arenaOuterFace    = other.arenaOuterFace;
@@ -2459,9 +3011,18 @@ public class RiverRunShadingSettings
         sphereInnerLollipopOrb  = other.sphereInnerLollipopOrb;
         sphereInnerLollipopStem = other.sphereInnerLollipopStem;
         sphereInnerLollipopBase = other.sphereInnerLollipopBase;
+        lakeRim                 = other.lakeRim;
+        lakeShore               = other.lakeShore;
+        lakeFloor               = other.lakeFloor;
+        lakeOuterWall           = other.lakeOuterWall;
+        lakeIslandBank          = other.lakeIslandBank;
+        crossroadsHubOuterFaces = other.crossroadsHubOuterFaces;
+        crossroadsHubRim        = other.crossroadsHubRim;
+        crossroadsHubChannel    = other.crossroadsHubChannel;
 
         partsSeeded       = other.partsSeeded;
         towerTiersSeeded  = other.towerTiersSeeded;
         fishBowlSeeded    = other.fishBowlSeeded;
+        powerWarpSeeded   = other.powerWarpSeeded;
     }
 }

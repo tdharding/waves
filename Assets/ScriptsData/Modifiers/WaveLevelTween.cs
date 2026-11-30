@@ -18,7 +18,7 @@ public static class WaveLevelTween
 
     public static IEnumerator To(float targetY, float duration)
     {
-        var ldc = LevelDataController.Instance;
+        var ldc = LevelScene.Current;
         if (ldc == null) yield break;
 
         Transform wavePlane = ldc.GetWaveTransform();

@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2b36669c5c2c074e98951dc757d05dd, type: 3}
+  m_Name: damagedORB1b
+  m_EditorClassIdentifier: Assembly-CSharp::LollipopTowerPreset
+  tower:
+    stemRadius: 0.02
+    stemHeight: 0.35
+    orbRadius: 3
+    baseRadius: 0.05
+    baseHeight: 0.03
+    lowerRampHeight: 0
+    lowerRampRadius: 0.08
+    rampHeight: 0
+    base2Radius: 0.03
+    base2Height: 0
+    orbSeatHeight: 0
+    orbSeatRadius: 0.05
+    orbShape: 0
+    doughnutThickness: 0.04
+    doughnutHoleScale: 1
+    doughnutHoleAngle: 0
+    topLollipop: 0
+    topLollipopPreset: {fileID: 0}
+    topLollipopScale: 0.3
+    capHeight: 0
+    capRadius: 0.05
+    capTopRadius: 0.03
+    destruction: 1
+    holes:
+    - around: 129.57094
+      upDown: 59.41715
+      size: 41.3
+      edgeComplexity: 9
+      edgeDepth: 0.35
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    holesInList: 1
+    holeAround: 0
+    holeUpDown: 20
+    holeSize: 35
+    holeEdgeComplexity: 5
+    holeEdgeDepth: 0.35
+    holeEdgeUnevenness: 0.6
+    holeEdgeRoundness: 0.5
+    holeEdgeThickness: 0.2
+    innerLollipop: 0
+    innerLollipopPreset: {fileID: 0}
+    innerLollipopSize: 0.6

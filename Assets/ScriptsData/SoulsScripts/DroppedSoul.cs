@@ -87,10 +87,10 @@ public class DroppedSoul : MonoBehaviour
     {
         UIMapController.Instance?.ShowDroppedSoulMarker(cachedEntityId, transform.position);
 
-        if (LevelDataController.Instance == null) return;
+        if (LevelScene.Current == null) return;
 
-        waterTransform = LevelDataController.Instance.GetWaveTransform();
-        boatRoot       = LevelDataController.Instance.GetBoatRoot();
+        waterTransform = LevelScene.Current.GetWaveTransform();
+        boatRoot       = LevelScene.Current.GetBoatRoot();
 
         if (!waterTransform || !boatRoot) return;
 
@@ -98,12 +98,12 @@ public class DroppedSoul : MonoBehaviour
 
         // Souls are clamped to the arena radius the walls were generated to, so the clamp
         // circle now sits on the wall surface rather than near it.
-        float radius = LevelDataController.Instance.GetArenaRadius();
+        float radius = LevelScene.Current.GetArenaRadius();
         if (radius > 0f)
         {
             arenaBoundsRadius = radius;
 debugBoundsRadius = arenaBoundsRadius;
-            arenaCentre       = LevelDataController.Instance.GetArenaCentre();
+            arenaCentre       = LevelScene.Current.GetArenaCentre();
             boundsReady       = true;
         }
         else
@@ -171,7 +171,7 @@ debugBoundsRadius = arenaBoundsRadius;
     {
         if (!other.CompareTag("BoatPrefab")) return;
 
-        var fishing = LevelDataController.Instance?.FishingController;
+        var fishing = LevelScene.Current?.FishingController;
         if (fishing != null && identityLabel != null)
             fishing.OnFishCaptured(identityLabel);
 

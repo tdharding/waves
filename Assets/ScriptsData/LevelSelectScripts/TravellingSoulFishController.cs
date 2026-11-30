@@ -23,13 +23,13 @@ using UnityEngine;
 /// are released the zone draws out from the origin at the water preset's Draw Speed, and the fish
 /// follow behind its front, never passing it.
 /// </summary>
-public class TravellingSoulFishController : MonoBehaviour
+public partial class TravellingSoulFishController : MonoBehaviour
 {
     // Matches TRAVELFISH_MAX in TravellingSoulFish.hlsl.
     private const int MaxDrawnFish = 32;
 
     [Header("Routes")]
-    [Tooltip("The designer asset holding the authored soul routes. Same asset the Level Select Designer edits.")]
+    [Tooltip("The designer asset holding the authored soul routes. Same asset the Level Designer edits.")]
     [SerializeField] private LevelSelectDesignerData designerData;
 
     [Header("Movement")]
@@ -92,7 +92,7 @@ public class TravellingSoulFishController : MonoBehaviour
 
     // Matches TRAVELZONE_MAX_POINTS in TravellingSoulZone.hlsl. Always pushed at full length —
     // a global array locks its size on the first push.
-    private const int MaxZonePoints = 128;
+    private const int MaxZonePoints = 256;
 
     // Step, world units, when walking a route looking for the entry trigger a fish swims in by.
     private const float MinZoneSpacing = 0.25f;
@@ -129,6 +129,12 @@ public class TravellingSoulFishController : MonoBehaviour
     private static readonly int       ZoneTankLooksID = Shader.PropertyToID("_TravelSoulZoneTankLooks");
     private static readonly Vector4[] ZoneTankLooks   = new Vector4[MaxZoneTanks];
 
+    // Alongside each look, the disc's shape: x where its soft edge begins (0..1 of its radius),
+    // y the full pool fill radius its grain spreads out over in circles from its middle (world
+    // units; 0 = the grain scrolls, as the zone's does).
+    private static readonly int       ZoneTankFillsID = Shader.PropertyToID("_TravelSoulZoneTankFills");
+    private static readonly Vector4[] ZoneTankFills   = new Vector4[MaxZoneTanks];
+
     // How far along each route its zone has drawn out, world units. Not saved: on load a route
     // that is already open is drawn out to its open end at once, and only what opens while the
     // map is up draws out as you watch.
@@ -158,6 +164,10 @@ public class TravellingSoulFishController : MonoBehaviour
         // That line thinned to the zone's packing, with the arc length to each point.
         public List<Vector3> zonePoints = new List<Vector3>();
         public List<float>   zoneArc    = new List<float>();
+
+        // The distance to each of those points along the band's own straight stretches (flat) —
+        // what the grain runs by, so it carries on evenly past each point instead of jumping.
+        public List<float>   zoneStraight = new List<float>();
         public float         bandWidth;
 
         // Polyline index of each node of the route's walk (BuildSoulRouteNodeIds), in order.
@@ -219,6 +229,8 @@ public class TravellingSoulFishController : MonoBehaviour
         AdvanceBowls();
         UpdateTapSplashes();
         AdvanceZoneHeads();
+        AdvanceRouteStops();
+        AdvanceDestinationEvents();
         AdvanceSoulFishPaths();
         AdvanceTravellingSouls();
         PublishGlobals();
@@ -295,7 +307,17 @@ public class TravellingSoulFishController : MonoBehaviour
             var shape    = new RouteShape { bandWidth = Mathf.Max(route.bandWidth, 0.0001f) };
 
             shape.polyline = SoulRouteCurve.Build(designerData, ids, runs, pools,
-                                                  out List<int> nodeVertex, problems);
+                                                  out List<int> nodeVertex, problems,
+                                                  SoulRouteCurve.StopPools(designerData, route));
+
+            // A soul juice tank's route sets off from under its spout — where the pool fill spreads
+            // from — not the pool's ring, so the path carries straight on out of the fill.
+            if (designerData.RouteStartsAtSoulJuiceTank(route) &&
+                _bowls.TryGetValue(route.originNodeId, out var tankBowl) && tankBowl != null)
+            {
+                int lead = SoulRouteCurve.StartFrom(shape.polyline, tankBowl.SpoutWorld);
+                for (int i = 1; i < nodeVertex.Count; i++) nodeVertex[i] += lead;
+            }
             shape.idVertex = nodeVertex;
 
             // Where each authored point lands in the line — souls travel point to point, and the
@@ -327,6 +349,9 @@ public class TravellingSoulFishController : MonoBehaviour
 
         // Before packing: a pool's path is packed only as far as its join.
         FindSoulFishPathJoins();
+        FindRouteStops(pools);
+        FindDestinationEvents();
+        FindRouteGates();
         PackZones(ZoneLook().cornerSmoothing);
 
         Debug.Log($"[TravelFish] Built {_shapes.Count} route shape(s) from {runs.Count} generated run(s).");
@@ -351,6 +376,7 @@ public class TravellingSoulFishController : MonoBehaviour
 
         int areaPoints = 0;
         foreach (var area in _areas) areaPoints += area.ZonePointCount;
+        areaPoints += StopRingPoints();
 
         int budget = Mathf.Max(1, MaxZonePoints - 2 * _shapes.Count - _bowls.Count - areaPoints);
         int used   = 0;
@@ -372,6 +398,14 @@ public class TravellingSoulFishController : MonoBehaviour
                 used += shape.zonePoints.Count;
             }
             if (used <= budget || _zoneTolerance > total) break;
+        }
+
+        foreach (var shape in _shapes.Values)
+        {
+            shape.zoneStraight.Clear();
+            for (int i = 0; i < shape.zonePoints.Count; i++)
+                shape.zoneStraight.Add(i == 0 ? 0f
+                    : shape.zoneStraight[i - 1] + FlatDistance(shape.zonePoints[i - 1], shape.zonePoints[i]));
         }
 
         Debug.Log($"[TravelFish] Soul zones packed into {used} of {budget} points over {total:F1}m of route, " +
@@ -498,7 +532,7 @@ public class TravellingSoulFishController : MonoBehaviour
             {
                 Debug.LogWarning($"[TravelFish] Route '{route.displayName}' doesn't begin at a soul juice tank, so " +
                                  $"it can't start — its {waiting} soul(s) stay where they are. Pick an origin " +
-                                 "tower for it in the Level Select Designer.", this);
+                                 "tower for it in the Level Designer.", this);
             }
         }
     }
@@ -920,7 +954,7 @@ public class TravellingSoulFishController : MonoBehaviour
             if (!NearestPool(generated, node.worldPosition, out var record))
             {
                 Debug.LogWarning($"[TravelFish] Pool '{pool.nodeId}' is a Soul Fish Area, but no generated pool " +
-                                 "stands there — Generate in the Level Select Designer.", this);
+                                 "stands there — Generate in the Level Designer.", this);
                 continue;
             }
 
@@ -1127,7 +1161,7 @@ public class TravellingSoulFishController : MonoBehaviour
         {
             var path = pair.Value;
             if (SoulJourneyData.OpenLegOf(pair.Key) >= 0) continue;               // already out
-            if (!SoulJourneyData.IsGateOpen(path.poolNodeId)) continue;             // gate shut
+            if (PoolGateHolds(path.poolNodeId)) continue;                           // gate shut
             if (JuiceHead(path) < path.joinedArcAtJoin - 0.001f) continue;          // no soul juice there yet
 
             SoulJourneyData.OpenRouteTo(pair.Key, path.route.points.Count - 1);
@@ -1485,6 +1519,9 @@ public class TravellingSoulFishController : MonoBehaviour
             // no one back meanwhile — the next to pass it goes, behind the last one out.
             if (WaitingToLeavePool(entry)) continue;
 
+            // At a stop off point that holds: circles its pool, and holds no one back meanwhile.
+            if (CirclingAtStop(entry)) continue;
+
             bool hasAhead = _aheadArc.TryGetValue(entry.routeId, out float aheadArc);
             _aheadArc[entry.routeId] = RouteArc(entry);   // until it moves, below
 
@@ -1650,7 +1687,12 @@ public class TravellingSoulFishController : MonoBehaviour
         if (openTo < 0 || shape.pointIndex.Count == 0) return -1f;
 
         int vertex = shape.pointIndex[Mathf.Min(openTo, shape.pointIndex.Count - 1)];
-        return shape.cumArc[Mathf.Clamp(vertex, 0, shape.cumArc.Count - 1)];
+
+        // Never past a stop off point that still holds, a shut gate that blocks souls, nor a
+        // destination waiting for its Needs Event.
+        return Mathf.Min(shape.cumArc[Mathf.Clamp(vertex, 0, shape.cumArc.Count - 1)],
+                         Mathf.Min(Mathf.Min(HeldStopArc(routeId), HeldGateArc(routeId)),
+                                   HeldDestinationArc(routeId)));
     }
 
     /// <summary>A route already open when the map loads is drawn out to its open end straight away.</summary>
@@ -1676,10 +1718,12 @@ public class TravellingSoulFishController : MonoBehaviour
 
             // A pool's path, past its join, never runs ahead of the soul juice path it is on.
             if (_fishPaths.TryGetValue(pair.Key, out var path))
-                end = Mathf.Min(end, path.joinArc + Mathf.Max(0f, JuiceHead(path) - path.joinedArcAtJoin));
+                end = Mathf.Min(end, Mathf.Max(path.joinArc + Mathf.Max(0f, JuiceHead(path) - path.joinedArcAtJoin),
+                                               JuiceAtStopArc(pair.Key, path)));
 
             // Released just now: no head yet, so it starts from the origin.
             _zoneHeads.TryGetValue(pair.Key, out float head);
+
             _zoneHeads[pair.Key] = Mathf.MoveTowards(head, end, step);
         }
     }
@@ -1714,18 +1758,27 @@ public class TravellingSoulFishController : MonoBehaviour
             Vector3 centre   = bowl.WaterCentre;
             float   radius   = bowl.WorldWaterRadius;
             Vector4 tankLook = new Vector4(look.brightness, look.grainSize, look.grainStrength, look.scrollSpeed);
+            Vector4 tankFill = new Vector4(look.fadeStart, 0f, 0f, 0f);
             if (_bowlStates.TryGetValue(pair.Key, out var state) &&
                 (state.phase == BowlPhase.Filling || state.phase == BowlPhase.Done))
             {
-                var tap = bowl.Tap;
+                var   tap  = bowl.Tap;
+                float full = state.FillRadius(tap.poolFillRadius);
                 centre   = FillCentre(bowl);
-                radius   = state.phase == BowlPhase.Filling ? state.fill : state.FillRadius(tap.poolFillRadius);
+                radius   = state.phase == BowlPhase.Filling ? state.fill : full;
                 tankLook = new Vector4(tap.poolFillBrightness, tap.poolFillGrainSize,
                                        tap.poolFillGrainStrength, tap.poolFillGrainSpeed);
+                // Spread from the fill's middle — under the spout, where the waterfall lands — over
+                // the radius it fills to, so the grain doesn't shift as it grows.
+                tankFill = new Vector4(1f - Mathf.Clamp01(tap.poolFillEdgeSoftness), Mathf.Max(full, 0.0001f), 0f, 0f);
             }
             if (radius <= 0f) continue;
 
-            if (count < MaxZoneTanks) ZoneTankLooks[count] = tankLook;
+            if (count < MaxZoneTanks)
+            {
+                ZoneTankLooks[count] = tankLook;
+                ZoneTankFills[count] = tankFill;
+            }
             Vector4 disc = ZonePoint(centre, radius / width, 0f);
             disc.w = -disc.w;   // alone — joined to nothing
             ZoneBuffer[count++] = disc;
@@ -1753,6 +1806,9 @@ public class TravellingSoulFishController : MonoBehaviour
             ZoneBuffer[count++] = disc;
         }
 
+        // Each stop off point's ring, as far round as the soul juice has gone.
+        PackStopRings(ref count, ref overflow);
+
         foreach (var pair in _shapes)
         {
             if (!_zoneHeads.TryGetValue(pair.Key, out float head)) continue;
@@ -1766,14 +1822,16 @@ public class TravellingSoulFishController : MonoBehaviour
             for (int i = 0; i < shape.zonePoints.Count && shape.zoneArc[i] < head; i++)
             {
                 if (count >= MaxZonePoints) { overflow = true; break; }
-                ZoneBuffer[count++] = ZonePoint(shape.zonePoints[i], shape.bandWidth, shape.zoneArc[i]);
+                ZoneBuffer[count++] = ZonePoint(shape.zonePoints[i], shape.bandWidth, shape.zoneStraight[i]);
             }
 
             // The front, exactly where it has drawn to — so it slides on rather than stepping from
-            // one packed point to the next.
+            // one packed point to the next — on the stretch the band will be once drawn in full.
             if (count < MaxZonePoints)
-                ZoneBuffer[count++] = ZonePoint(SoulRouteCurve.PointAt(shape.zoneLine, shape.zoneLineArc, head),
-                                                shape.bandWidth, head);
+            {
+                Vector3 front = ZoneFront(shape, head, out float frontStraight);
+                ZoneBuffer[count++] = ZonePoint(front, shape.bandWidth, frontStraight);
+            }
             else
                 overflow = true;
 
@@ -1795,6 +1853,7 @@ public class TravellingSoulFishController : MonoBehaviour
         Shader.SetGlobalVectorArray(ZonePositionsID, ZoneBuffer);
         Shader.SetGlobalFloat(ZoneCountID, count);
         Shader.SetGlobalVectorArray(ZoneTankLooksID, ZoneTankLooks);
+        Shader.SetGlobalVectorArray(ZoneTankFillsID, ZoneTankFills);
         Shader.SetGlobalFloat(ZoneTankCountID, tankDiscs);
 
         PublishZoneFlows(_bowls.Values);
@@ -1840,6 +1899,47 @@ public class TravellingSoulFishController : MonoBehaviour
         Shader.SetGlobalFloat(ZoneFlowCountID, flows);
     }
 
+    /// <summary>
+    /// Where a zone drawing out has got to: as far along the straight stretch from the last packed
+    /// point it has passed to the next as it is along the route between them. That stretch is what
+    /// the band will be once drawn in full, so what is already drawn stays where it is as the front
+    /// moves on — a front on the route's own line would swing the stretch behind it round its bends.
+    /// <paramref name="straight"/> = the front's distance along the band's stretches, for the grain.
+    /// </summary>
+    private static Vector3 ZoneFront(RouteShape shape, float head, out float straight)
+    {
+        int k = -1;
+        for (int i = 0; i < shape.zoneArc.Count && shape.zoneArc[i] < head; i++) k = i;
+        if (k < 0)
+        {
+            straight = 0f;
+            return SoulRouteCurve.PointAt(shape.zoneLine, shape.zoneLineArc, Mathf.Max(head, 0f));
+        }
+
+        // Past the last packed point the band ends where it is ever drawn to.
+        float   toArc;
+        Vector3 to;
+        if (k + 1 < shape.zonePoints.Count)
+        {
+            to    = shape.zonePoints[k + 1];
+            toArc = shape.zoneArc[k + 1];
+        }
+        else
+        {
+            toArc = shape.DrawnLength;
+            to    = SoulRouteCurve.PointAt(shape.zoneLine, shape.zoneLineArc, toArc);
+        }
+
+        float   span  = toArc - shape.zoneArc[k];
+        float   t     = span > 1e-5f ? Mathf.Clamp01((head - shape.zoneArc[k]) / span) : 1f;
+        Vector3 front = Vector3.Lerp(shape.zonePoints[k], to, t);
+        straight = shape.zoneStraight[k] + FlatDistance(shape.zonePoints[k], front);
+        return front;
+    }
+
+    private static float FlatDistance(Vector3 a, Vector3 b)
+        => Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+
     // .xz position, .y half-width, .w +(1 + arc length) — joined to the next point until flipped.
     private static Vector4 ZonePoint(Vector3 p, float halfWidth, float arc)
         => new Vector4(p.x, halfWidth, p.z, 1f + arc);
@@ -1855,7 +1955,8 @@ public class TravellingSoulFishController : MonoBehaviour
 
         for (int i = 0; i < travelling.Count && count < MaxDrawnFish; i++)
         {
-            if (!TryStillInPoolPose(travelling[i], out Vector3 pos, out float heading) &&
+            if (!TryStopPose(travelling[i], out Vector3 pos, out float heading) &&
+                !TryStillInPoolPose(travelling[i], out pos, out heading) &&
                 !TryPoolPose(travelling[i], out pos, out heading) &&
                 !TryWorldPose(travelling[i], out pos, out heading)) continue;
 

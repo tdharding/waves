@@ -19,7 +19,7 @@ using UnityEditor.SceneManagement;
 public class LandscapeTool : MonoBehaviour
 {
     [Header("Settings")]
-    [Tooltip("The landscape material. Assigned by the Level Select Designer.")]
+    [Tooltip("The landscape material. Assigned by the Level Designer.")]
     public Material targetMaterial;
     public Transform hillHandlesParent;
     [Range(0, 10)] public float heightMultiplier = 1.0f;
@@ -53,9 +53,18 @@ public class LandscapeTool : MonoBehaviour
     [HideInInspector] public List<float>   riverEdgeCutGap   = new();
     [HideInInspector] public List<float>   riverEdgeSmooth   = new();
 
-    // The painted base height, rocky noise and Texture maps, pushed by the Level Select Designer (its
-    // Landscape Maps working copy), laid over mapArea — the tile area: x/y the min world X/Z,
-    // width/height its extent.
+    // Every generated lake's outer edge, traced by the designer: the ground is cut away inside it
+    // exactly, however the lake is shaped.
+    //   lakeCutPoints  world XZ round each outer edge, one lake after another
+    //   lakeCutCounts  how many of those points each lake has
+    //   lakeCutGaps    each lake's Cutout Gap, as a path's (negative tucks it in under the rim)
+    [HideInInspector] public List<Vector2> lakeCutPoints = new();
+    [HideInInspector] public List<int>     lakeCutCounts = new();
+    [HideInInspector] public List<float>   lakeCutGaps   = new();
+
+    // The painted base height, rocky noise and Texture maps, pushed by the Landscape Maps Tuner (its
+    // working copy, while Apply Live is on) or the Level Designer (the level's preset), laid over
+    // mapArea — the tile area: x/y the min world X/Z, width/height its extent.
     [HideInInspector] public LandscapeMaps maps    = new();
     [HideInInspector] public Rect          mapArea;
 
@@ -63,12 +72,11 @@ public class LandscapeTool : MonoBehaviour
     static readonly int NoiseScaleId = Shader.PropertyToID("_HillNoiseScale");
 
     // The painted Texture map, as the landscape shader reads it: one texel per cell, r Red, g Blue,
-    // b Yellow (each 0 or 1), laid over the grid's own world area. Not baked into the tiles — the
-    // shader blends between the cells itself, so painting shows without a re-bake.
+    // b Yellow (how much of the cell each is, 0–1), laid over the grid's own world area. Not baked
+    // into the tiles — the shader blends between the cells itself, so painting shows without a re-bake.
     static readonly int PaintMapId  = Shader.PropertyToID("_LandscapePaintMap");
     static readonly int PaintAreaId = Shader.PropertyToID("_LandscapePaintArea");
     static readonly int PaintSizeId = Shader.PropertyToID("_LandscapePaintSize");
-    static readonly int PaintSoftenId = Shader.PropertyToID("_LandscapePaintSoften");
 
     private Texture2D _paintMap;
     private Color32[] _paintPixels;
@@ -116,11 +124,33 @@ public class LandscapeTool : MonoBehaviour
 #endif
     }
 
+    // TEMPORARY — [LandscapeMapsTimingDbg] (LandscapeMapsTuner.Brush.cs reads these).
+    public static double PaintMapMsDbg, UpdateMsDbg;
+    public static int    PaintMapBuildsDbg, UpdatesDbg;
+
     void Update()
+    {
+        long updateFromDbg = System.Diagnostics.Stopwatch.GetTimestamp();   // TEMPORARY
+        try { UpdateTimed(); }
+        finally
+        {
+            UpdateMsDbg += (System.Diagnostics.Stopwatch.GetTimestamp() - updateFromDbg) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            UpdatesDbg++;
+        }
+    }
+
+    void UpdateTimed()
     {
         // A bare global: no value is kept on the material, so it is sent every tick.
         PushNoiseScale();
+        long paintFromDbg = System.Diagnostics.Stopwatch.GetTimestamp();   // TEMPORARY
+        bool paintBuildsDbg = _paintBuiltVersion != _paintVersion;
         PushPaintMap();
+        if (paintBuildsDbg)
+        {
+            PaintMapMsDbg += (System.Diagnostics.Stopwatch.GetTimestamp() - paintFromDbg) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            PaintMapBuildsDbg++;
+        }
 
         if (Application.isPlaying) return;
 
@@ -138,6 +168,7 @@ public class LandscapeTool : MonoBehaviour
         _surface.edgeCutGap   = riverEdgeCutGap;
         _surface.edgeSmooth   = riverEdgeSmooth;
         _surface.edgeCount    = Mathf.Min(riverEdgePoints.Count, riverEdgeReach.Count, MaxRiverEdgePoints);
+        _surface.SetLakes(lakeCutPoints, lakeCutCounts, lakeCutGaps);
         _surface.maps         = maps != null && !maps.IsEmpty ? maps : null;
         _surface.mapArea      = mapArea;
 
@@ -154,7 +185,8 @@ public class LandscapeTool : MonoBehaviour
     /// </summary>
     void PushPaintMap()
     {
-        var grid = maps != null ? maps.texture : null;
+        if (maps != null && maps.NeedsTextureUpgrade) { maps.UpgradeTexture(); _paintVersion++; }   // a legacy one-colour painting
+        var grid = maps != null && !maps.PaintIsEmpty ? maps.paintRed : null;
         var area = grid != null ? grid.AreaOr(mapArea) : default;
         if (grid == null || grid.IsEmpty || area.width <= 0f || area.height <= 0f)
         {
@@ -180,13 +212,12 @@ public class LandscapeTool : MonoBehaviour
         if (_paintBuiltVersion != _paintVersion)
         {
             if (_paintPixels == null || _paintPixels.Length != w * h) _paintPixels = new Color32[w * h];
+            float[] red = maps.paintRed.cells, blue = maps.paintBlue.cells, yellow = maps.paintYellow.cells;
             for (int i = 0; i < w * h; i++)
-            {
-                int c = Mathf.RoundToInt(grid.cells[i]);
-                _paintPixels[i] = new Color32(c == LandscapeMaps.TextureRed    ? (byte)255 : (byte)0,
-                                              c == LandscapeMaps.TextureBlue   ? (byte)255 : (byte)0,
-                                              c == LandscapeMaps.TextureYellow ? (byte)255 : (byte)0, 255);
-            }
+                _paintPixels[i] = new Color32(Byte(red, i), Byte(blue, i), Byte(yellow, i), 255);
+
+            static byte Byte(float[] cells, int i)
+                => cells != null && i < cells.Length ? (byte)Mathf.RoundToInt(Mathf.Clamp01(cells[i]) * 255f) : (byte)0;
             _paintMap.SetPixels32(_paintPixels);
             _paintMap.Apply(false);
             _paintBuiltVersion = _paintVersion;
@@ -197,8 +228,6 @@ public class LandscapeTool : MonoBehaviour
         Shader.SetGlobalVector(PaintAreaId, new Vector4(area.xMin, area.yMin, 1f / area.width, 1f / area.height));
         // xy the cell count, z 1 = painted.
         Shader.SetGlobalVector(PaintSizeId, new Vector4(w, h, 1f, 0f));
-        // The painting's Soften Edges, set on the designer's Texture tab: x Red, y Blue, z Yellow.
-        Shader.SetGlobalVector(PaintSoftenId, new Vector4(maps.softenRed, maps.softenBlue, maps.softenYellow, 0f));
     }
 
     // The landscape used to be raised in its shader from a property block on every tile. The
@@ -230,8 +259,21 @@ public class LandscapeTool : MonoBehaviour
     }
 
     /// <summary>
-    /// Replaces the painted maps the ground is raised and roughened by. Called by the Level Select
-    /// Designer whenever its Landscape Maps working copy changes; tiles they reach re-bake.
+    /// Replaces the lakes' outer edges the landscape is cut away inside. Called by the designer
+    /// whenever lakes are built or removed.
+    /// </summary>
+    public void SetLakeCuts(IList<Vector2> points, IList<int> counts, IList<float> gaps)
+    {
+        lakeCutPoints = points != null ? new List<Vector2>(points) : new List<Vector2>();
+        lakeCutCounts = counts != null ? new List<int>(counts)     : new List<int>();
+        lakeCutGaps   = gaps   != null ? new List<float>(gaps)     : new List<float>();
+        MarkDirty();
+    }
+
+    /// <summary>
+    /// Replaces the painted maps the ground is raised and roughened by. Called by the Landscape Maps
+    /// Tuner whenever its working copy changes, and by the Level Designer when the level's preset
+    /// is picked; tiles they reach re-bake.
     /// </summary>
     public void SetMaps(LandscapeMaps source, Rect area)
     {
@@ -313,7 +355,7 @@ public class LandscapeTool : MonoBehaviour
         if (have) return;
 
         var mesh = MeshFor(tile, filter);
-        LandscapeTileBaker.Bake(mesh, _surface, t, tile.width, tile.depth, cellsX, cellsZ);
+        LandscapeTileBaker.Bake(mesh, _surface, t, tile.width, tile.depth, cellsX, cellsZ, tile.edgeSplit);
         _bakedFrom[tile] = from;
 
         var r = tile.GetComponent<Renderer>();
@@ -326,7 +368,7 @@ public class LandscapeTool : MonoBehaviour
 
     // The hills and river lines that can reach this tile — everything else is too far away to
     // change a single vertex of it.
-    readonly List<int> _nearHills = new(), _nearLifts = new(), _nearCuts = new();
+    readonly List<int> _nearHills = new(), _nearLifts = new(), _nearCuts = new(), _nearLakes = new();
 
     void FindNear(float minX, float maxX, float minZ, float maxZ, float cellReach)
     {
@@ -364,9 +406,12 @@ public class LandscapeTool : MonoBehaviour
             if (reach >= 0f && Overlaps(p, q, half + shelf + reach + pad, minX, maxX, minZ, maxZ)) _nearLifts.Add(i);
         }
 
+        _surface.FindNearLakes(_nearLakes, minX, maxX, minZ, maxZ, 3f * cellReach);
+
         _surface.nearHills = _nearHills;
         _surface.nearLifts = _nearLifts;
         _surface.nearCuts  = _nearCuts;
+        _surface.nearLakes = _nearLakes;
     }
 
     static bool Overlaps(Vector4 p, Vector4 q, float grow, float minX, float maxX, float minZ, float maxZ)
@@ -382,6 +427,7 @@ public class LandscapeTool : MonoBehaviour
         void AddV(Vector4 v) { Add(v.x); Add(v.y); Add(v.z); Add(v.w); }
 
         Add(BakeVersion);
+        Add(tile.edgeSplit);
         Matrix4x4 m = tile.transform.localToWorldMatrix;
         for (int k = 0; k < 16; k++) Add(m[k]);
         Add(tile.width); Add(tile.depth); Add(cellsX); Add(cellsZ);
@@ -406,6 +452,13 @@ public class LandscapeTool : MonoBehaviour
             Add(RiverEdgeCutGapAt(_surface.edgeCutGap, i));
         }
         Add(-3f);
+        foreach (int i in _nearLakes)
+        {
+            Add(i); Add(_surface.LakeGap(i));
+            _surface.ForEachLakePoint(i, p => { Add(p.x); Add(p.y); });
+            Add(-4f);
+        }
+        Add(-5f);
         // The painted cells that reach this tile — padded a normal step, as the hills are.
         float pad = LandscapeHillHeight.NormalStep;
         if (_surface.maps != null)

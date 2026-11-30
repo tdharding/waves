@@ -28,9 +28,10 @@ using UnityEngine.SceneManagement;
 // shadows + River Glow (Level Select Lighting window) and white fade on, per material;
 // the stage copy always shows the model without them (see HideLevelSelectEffects).
 // Experimental: groups are stored as triangle indices (see ModelTexturingData).
-public class ModelTexturingTool : EditorWindow
+public partial class ModelTexturingTool : EditorWindow
 {
     const string ShadeMapProp = "_ShadeMap";
+    const string StoneNormalMapProp = "_StoneNormalMap";
     const string BaseColourProp = "_BaseColour";
     const string DoubleSidedProp = "_DoubleSided";
     const string AddLightingProp = "_AddLighting";
@@ -83,6 +84,7 @@ public class ModelTexturingTool : EditorWindow
     [System.NonSerialized] ModelTexturingData _pinnedData;    // PinOldAnchors last ran for these
     [System.NonSerialized] int _pinnedVersion = -1;
     Vector3[] _rest;            // mesh-space (bind pose) positions
+    Vector3[] _restNormals;     // their normals, or null when the mesh has none
     int[] _tris;                // all submeshes, concatenated
     Vector2[] _uv2;
     Matrix4x4[] _bindposes;
@@ -122,7 +124,7 @@ public class ModelTexturingTool : EditorWindow
 
     void OnEnable()
     {
-        SceneView.duringSceneGui += OnSceneGUI;
+        TunerSceneHelpers.Show(this, OnSceneGUI);
         Undo.undoRedoPerformed += OnUndoRedo;
         ModelTexturingStage.Closed += OnStageClosed;
         LoadDisplay();
@@ -132,7 +134,7 @@ public class ModelTexturingTool : EditorWindow
 
     void OnDisable()
     {
-        SceneView.duringSceneGui -= OnSceneGUI;
+        TunerSceneHelpers.Hide(this);
         Undo.undoRedoPerformed -= OnUndoRedo;
         ModelTexturingStage.Closed -= OnStageClosed;
         ClearPreview();
@@ -295,8 +297,8 @@ public class ModelTexturingTool : EditorWindow
         bool exists = made != null && AssetDatabase.GetAssetPath(made) == MaterialPath(transparent);
         // Off, faces seen from behind are not drawn.
         DrawMaterialBox(made, exists, DoubleSidedProp, "Double Sided", "Draws the faces from behind too.", 100);
-        DrawMaterialBox(made, exists, AddWhiteFadeProp, "Add White Fade",
-            "The level select's white fade round the boat, laid on last. Never shown in the stage.", 110);
+        DrawMaterialBox(made, exists, AddWhiteFadeProp, "Add Distant Fade",
+            "The level select's Distant Fade Planes round the boat, laid on last. Never shown in the stage.", 110);
         DrawMaterialBox(made, exists, AddLightingProp, "Add Lighting",
             "The level select's light (the scene's LevelSelectLight), the same as the river runs and hills. Never shown in the stage.", 95);
         DrawMaterialBox(made, exists, AddBakedLightingProp, "Add Baked Lighting",
@@ -607,6 +609,7 @@ public class ModelTexturingTool : EditorWindow
 
     void DrawGroups()
     {
+        SyncLinkedGroups();   // linked groups take a preset saved since (from another group or model)
         EditorGUILayout.LabelField("Groups", EditorStyles.boldLabel);
         if (_data.fills.Count == 0)
             EditorGUILayout.LabelField("No groups yet — select faces and press Group Selected Faces.", EditorStyles.miniLabel);
@@ -639,13 +642,18 @@ public class ModelTexturingTool : EditorWindow
                     MarkChanged();   // a Transparency group's material property is named after it
                 }
 
-                EditorGUI.BeginChangeCheck();
-                var colour = EditorGUILayout.ColorField(new GUIContent("Colour Fill"), g.colour, true, false, false);
-                if (EditorGUI.EndChangeCheck())
+                DrawGroupPresetRow(g);
+                // NomKabar Stone takes the Colour Fill's place while ticked.
+                if (!DrawStone(g))
                 {
-                    Undo.RecordObject(_data, "Group colour");
-                    g.colour = new Color(colour.r, colour.g, colour.b, g.colour.a);
-                    MarkChanged();
+                    EditorGUI.BeginChangeCheck();
+                    var colour = EditorGUILayout.ColorField(new GUIContent("Colour Fill"), g.colour, true, false, false);
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        Undo.RecordObject(_data, "Group colour");
+                        g.colour = new Color(colour.r, colour.g, colour.b, g.colour.a);
+                        MarkChanged();
+                    }
                 }
 
                 // Ticked, the group draws with the transparent material, as see-through as the slider
@@ -687,6 +695,7 @@ public class ModelTexturingTool : EditorWindow
                     g.noiseScale = noiseScale;
                     MarkChanged();
                 }
+                DrawTiled(g);
 
                 EditorGUILayout.BeginHorizontal();
                 if (_editingGroup == g && !_selection.SetEquals(_editingSnapshot))
@@ -3273,6 +3282,8 @@ public class ModelTexturingTool : EditorWindow
         _cachedIndexCount = IndexCount(mesh);
         _cachedHasUV2 = hasUV2;
         _rest = mesh.vertices;
+        var restNormals = mesh.normals;
+        _restNormals = restNormals != null && restNormals.Length == _rest.Length ? restNormals : null;
         _tris = mesh.triangles;
         _uv2 = hasUV2 ? mesh.uv2 : null;
         _bindposes = mesh.bindposes;
@@ -3981,10 +3992,15 @@ public class ModelTexturingTool : EditorWindow
     // group's noise is baked in: RGB = the colour mixed back towards the material's base colour by
     // the noise, A = 1. The noise is 3D, read at each pixel's point on the model's
     // rest pose, so its pattern runs on from one face to the next however the faces are laid out on the map.
-    Color[] Rasterise(int size)
+    // normals, when handed in (size × size), takes the NomKabar Stone groups' normal map groups — flat
+    // everywhere else; _wroteStoneNormals says whether any face had one.
+    Color[] Rasterise(int size, Color[] normals = null)
     {
         var value = new Color[size * size];
         var owned = new bool[size * size];
+        _wroteStoneNormals = false;
+        if (normals != null)
+            for (int i = 0; i < normals.Length; i++) normals[i] = FlatNormal;
         var layout = Layout();
         // The corner pixel every ungrouped face sits on stays empty — the dilation never fills it.
         owned[0] = true;
@@ -3998,14 +4014,18 @@ public class ModelTexturingTool : EditorWindow
         {
             var gradients = GradientFields(g);
             var decals = DecalStamps(g);
+            var stone = StoneBakeOf(g);
+            var tiled = TiledOf(g);
             foreach (int t in g.triangles)
-                if (t >= 0 && t < TriCount) RasteriseTriangle(t, size, layout, owned, value, g, baseColour, gradients, decals);
+                if (t >= 0 && t < TriCount) RasteriseTriangle(t, size, layout, owned, value, g, baseColour, gradients, decals, stone, tiled, normals);
             if (_logDecals) LogDecals(g, decals);   // DEBUG
         }
         Dilate(value, owned, size);
+        if (normals != null && _wroteStoneNormals) Dilate(normals, owned, size);
         return value;
     }
 
+    [System.NonSerialized] bool _wroteStoneNormals;
     Vector3 _noiseOrigin;
     float _noiseSpan = 1f;
 
@@ -4356,7 +4376,8 @@ public class ModelTexturingTool : EditorWindow
     // Fills a triangle's pixels on the map with its group's baked colour, then its gradients over it,
     // then its decals.
     void RasteriseTriangle(int t, int size, MapLayout layout, bool[] owned, Color[] value, ModelTexturingData.Fill group,
-                           Color baseColour, List<GradientField> gradients, List<DecalStamp> decals)
+                           Color baseColour, List<GradientField> gradients, List<DecalStamp> decals,
+                           StoneBake stone, TiledBake tiled, Color[] normals)
     {
         int ia = _tris[t * 3], ib = _tris[t * 3 + 1], ic = _tris[t * 3 + 2];
         Vector2 a = layout.uv[layout.corner[t * 3]] * size,
@@ -4390,6 +4411,27 @@ public class ModelTexturingTool : EditorWindow
         // must fall inside the image.
         var faceDecals = new List<DecalStamp>(decals.Count);
         Vector3 faceNormal = Vector3.Cross(rb - ra, rc - ra);
+
+        // NomKabar Stone and Tiled Texture are laid from the three sides of the rest pose, by how
+        // much this face looks along each.
+        Vector3 unitNormal = Unit(faceNormal);
+        int grainPlane = GrainPlane(unitNormal);
+        Vector3 planeWeights = stone != null || tiled != null ? PlaneWeights(unitNormal, true) : default;
+
+        // The stone's normal map groups: bent off the rest pose's own (smooth) normals, stored
+        // against the map's u and v across this face.
+        bool bends = normals != null && stone != null && stone.normalLayers.Count > 0;
+        Vector3 na = unitNormal, nb = unitNormal, nc = unitNormal, e1 = default, e2 = default;
+        Vector2 du1 = default, du2 = default;
+        if (bends)
+        {
+            if (_restNormals != null) { na = _restNormals[ia]; nb = _restNormals[ib]; nc = _restNormals[ic]; }
+            e1 = rb - ra;
+            e2 = rc - ra;
+            Vector2 ua = layout.uv[layout.corner[t * 3]];
+            du1 = layout.uv[layout.corner[t * 3 + 1]] - ua;
+            du2 = layout.uv[layout.corner[t * 3 + 2]] - ua;
+        }
         foreach (var d in decals)
         {
             d.facesTried++;   // DEBUG
@@ -4413,6 +4455,16 @@ public class ModelTexturingTool : EditorWindow
                 owned[i] = true;
                 Color colour = group.colour;
                 colour.a = 1f;      // "is grouped" — a Transparency group's amount is on the material
+                Vector3 rp = ra * w0 + rb * w1 + rc * w2;
+                // NomKabar Stone takes the Colour Fill's place.
+                if (stone != null) colour = StoneColourAt(stone, rp, unitNormal, grainPlane, planeWeights);
+                if (bends)
+                {
+                    Vector3 n = Unit(na * w0 + nb * w1 + nc * w2);
+                    if (n == Vector3.zero) n = unitNormal;
+                    normals[i] = StoneNormalTexel(StoneBentNormal(stone, rp, n, planeWeights), n, e1, e2, du1, du2);
+                    _wroteStoneNormals = true;
+                }
                 if (noisy)
                 {
                     // The pixel's point on the surface — the same point whichever face and map island it's on.
@@ -4421,10 +4473,11 @@ public class ModelTexturingTool : EditorWindow
                     colour = Color.LerpUnclamped(baseColour, colour, Mathf.Lerp(1f, n, group.noiseStrength));
                     colour.a = alpha;
                 }
+                // Tiled Texture over the colour and noise, under the gradients and decals.
+                if (tiled != null) colour = TiledOver(tiled, colour, rp, planeWeights);
                 // Gradients in list order, each fading out straight from its lines to its reach. They
                 // change the colour only — the map's alpha stays 1. Each pixel
                 // measures its own distance, so a face with lines all round it still fades inside.
-                Vector3 rp = ra * w0 + rb * w1 + rc * w2;
                 for (int k = 0; k < gradients.Count; k++)
                 {
                     var f = gradients[k];
@@ -4543,9 +4596,12 @@ public class ModelTexturingTool : EditorWindow
     void Bake()
     {
         if (!EnsureCache() || !HasUV2 || _data == null) return;
+        SyncLinkedGroups();
         int size = _data.textureSize;
         var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-        tex.SetPixels32(ToPixels(Rasterise(size)));
+        var stoneNormals = new Color[size * size];
+        tex.SetPixels32(ToPixels(Rasterise(size, stoneNormals)));
+        bool anyStoneNormals = _wroteStoneNormals;
         LogNoiseDensity(size);   // DEBUG: noise fineness vs map pixels
         _logDecals = true;   // DEBUG: decal counts on the bake below
         try { Rasterise(size); } finally { _logDecals = false; }
@@ -4558,8 +4614,25 @@ public class ModelTexturingTool : EditorWindow
         // Colours are picked in sRGB, so the map is read as sRGB; alpha is always linear.
         ImportMap(path, size, true);
 
+        // The stone's normal map groups, beside it — only while some stone group ticks one. Linear:
+        // a texel is a direction.
+        string normalPath = null;
+        if (anyStoneNormals)
+        {
+            var normalTex = new Texture2D(size, size, TextureFormat.RGBA32, false, true);
+            normalTex.SetPixels32(ToPixels(stoneNormals));
+            normalTex.Apply(false);
+            normalPath = _data.stoneNormalMap
+                ? AssetDatabase.GetAssetPath(_data.stoneNormalMap)
+                : Path.ChangeExtension(AssetDatabase.GetAssetPath(_data), null) + "_StoneNormalMap.png";
+            File.WriteAllBytes(normalPath, normalTex.EncodeToPNG());
+            DestroyImmediate(normalTex);
+            ImportMap(normalPath, size, false);
+        }
+
         Undo.RecordObject(_data, "Bake");
         _data.shadeMap = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        _data.stoneNormalMap = normalPath != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath) : null;
         _data.mesh = _cachedMesh;
         _data.triangleCount = TriCount;
         EditorUtility.SetDirty(_data);
@@ -4584,6 +4657,8 @@ public class ModelTexturingTool : EditorWindow
             if (mat == null || !mat.HasProperty(ShadeMapProp)) continue;
             Undo.RecordObject(mat, "Bake");
             mat.SetTexture(ShadeMapProp, _data.shadeMap);
+            // None = the graph's flat default.
+            if (mat.HasProperty(StoneNormalMapProp)) mat.SetTexture(StoneNormalMapProp, _data.stoneNormalMap);
             EditorUtility.SetDirty(mat);
         }
         AssetDatabase.SaveAssets();

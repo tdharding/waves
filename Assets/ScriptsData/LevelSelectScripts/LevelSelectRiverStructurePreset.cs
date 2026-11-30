@@ -15,7 +15,7 @@ using UnityEngine;
 /// The numbers live on an asset rather than on a material because the shaders read them as bare
 /// $Globals: there is no property block behind them and nothing on disk remembers them, so a
 /// preset plus a per-frame push is what gives them somewhere to live. Authored in
-/// Tools > Waves > Level Select Run Shading Tuner, held by the Level Select Designer, and pushed
+/// Tools > Tuners > NomKabar Structure Material Tuner, held by the Level Select Designer, and pushed
 /// by <see cref="LevelSelectDesignerData.ApplyAesthetics"/>.
 /// </summary>
 [CreateAssetMenu(menuName = "Waves/Level Select River Structure Preset")]

@@ -1,0 +1,61 @@
+
+        foreach (var tile in GetComponentsInChildren<LandscapeTileMesh>())
+            BakeIfChanged(tile);
+    }
+
+    void PushNoiseScale() => Shader.SetGlobalFloat(NoiseScaleId, noiseScale);
+
+    /// <summary>
+    /// Sends the painted Texture map to the landscape shader every tick: the texture (rebuilt only
+    /// when the maps change), the world area it lies over, and its cell count. With nothing painted
+    /// the size goes out as zero, which the shader reads as all Landscape before it samples.
+    /// </summary>
+    void PushPaintMap()
+    {
+        var grid = maps != null ? maps.texture : null;
+        var area = grid != null ? grid.AreaOr(mapArea) : default;
+        if (grid == null || grid.IsEmpty || area.width <= 0f || area.height <= 0f)
+        {
+            Shader.SetGlobalVector(PaintSizeId, Vector4.zero);
+            Shader.SetGlobalTexture(PaintMapId, Texture2D.blackTexture);
+            return;
+        }
+
+        int w = grid.cellsX, h = grid.cellsZ;
+        if (_paintMap == null || _paintMap.width != w || _paintMap.height != h)
+        {
+            if (_paintMap != null) DestroyImmediate(_paintMap);
+            _paintMap = new Texture2D(w, h, TextureFormat.RGBA32, false, true)
+            {
+                name       = "LandscapePaintMap",
+                hideFlags  = HideFlags.HideAndDontSave,
+                filterMode = FilterMode.Point,   // the shader reads cells by Load and blends them itself
+                wrapMode   = TextureWrapMode.Clamp,
+            };
+            _paintBuiltVersion = 0;
+        }
+
+        if (_paintBuiltVersion != _paintVersion)
+        {
+            if (_paintPixels == null || _paintPixels.Length != w * h) _paintPixels = new Color32[w * h];
+            for (int i = 0; i < w * h; i++)
+            {
+                int c = Mathf.RoundToInt(grid.cells[i]);
+                _paintPixels[i] = new Color32(c == LandscapeMaps.TextureRed    ? (byte)255 : (byte)0,
+                                              c == LandscapeMaps.TextureBlue   ? (byte)255 : (byte)0,
+                                              c == LandscapeMaps.TextureYellow ? (byte)255 : (byte)0, 255);
+            }
+            _paintMap.SetPixels32(_paintPixels);
+            _paintMap.Apply(false);
+            _paintBuiltVersion = _paintVersion;
+        }
+
+        Shader.SetGlobalTexture(PaintMapId, _paintMap);
+        // xy the area's min world X/Z, zw one over its width/depth.
+        Shader.SetGlobalVector(PaintAreaId, new Vector4(area.xMin, area.yMin, 1f / area.width, 1f / area.height));
+        // xy the cell count, z 1 = painted.
+        Shader.SetGlobalVector(PaintSizeId, new Vector4(w, h, 1f, 0f));
+        // The painting's Soften Edges, set on the designer's Texture tab: x Red, y Blue, z Yellow.
+        Shader.SetGlobalVector(PaintSoftenId, new Vector4(maps.softenRed, maps.softenBlue, maps.softenYellow, 0f));
+    }
+

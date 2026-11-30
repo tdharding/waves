@@ -1,0 +1,22 @@
+    private void DeployPlayerBoat()
+    {
+        // Only deploy the boat child if it doesn't already exist under the parent
+        var parent = FindParent("PlayerBoat");
+        if (parent != null && parent.transform.childCount > 0) return;
+        if (ScriptsLocked("deploying the Player Boat")) return;
+
+        parent = FindOrCreateParent("PlayerBoat");
+
+        GameObject boat;
+        if (_data.boatPrefab != null)
+        {
+            boat = (GameObject)PrefabUtility.InstantiatePrefab(_data.boatPrefab);
+            Undo.RegisterCreatedObjectUndo(boat, "Deploy Boat");
+        }
+        else
+        {
+            boat = new GameObject("LevelSelectBoat");
+            Undo.RegisterCreatedObjectUndo(boat, "Deploy Boat");
+        }
+        boat.transform.SetParent(parent.transform, false);
+    }

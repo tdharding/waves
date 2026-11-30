@@ -15,8 +15,8 @@ MonoBehaviour:
   soulDataIdentity: 10
   fishPrefab: {fileID: 253525322543634003, guid: 33e03828ca8448643a20c3e33023a29a, type: 3}
   homeLevelID: 
-  associatedWavePreset: {fileID: 11400000, guid: 3c3129a581286d74a943d52187bb2e54, type: 2}
-  allocated: 0
-  allocatedToLevelID: 
+  associatedWavePreset: {fileID: 0}
+  allocated: 1
+  allocatedToLevelID: soulfisharea:0a734a69-2934-4900-b982-3154f93c782c
   soulName: Soul #10
   videoClip: {fileID: 32900000, guid: de7323e32bc90f543a97eb2217c26d56, type: 3}

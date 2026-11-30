@@ -1,0 +1,159 @@
+=== 2026-11-29 14:16:03  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 14-16-03.asset
+4 changes (old → new):
+  • Maps › Height › Cells: edited
+  • Maps › Paint Red › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-29 14:18:22  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 14-18-22.asset
+3 changes (old → new):
+  • Maps › Height › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-29 14:20:44  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 14-20-44.asset
+3 changes (old → new):
+  • Maps › Height › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-29 21:17:52  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 21-17-52.asset
+1 change (old → new):
+  • Maps › Height › Cells: edited
+
+=== 2026-11-29 21:19:10  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 21-19-09.asset
+1 change (old → new):
+  • Maps › Paint Blue › Cells: edited
+
+=== 2026-11-29 21:21:40  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 21-21-38.asset
+2 changes (old → new):
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-29 23:35:16  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 23-35-16.asset
+3 changes (old → new):
+  • Maps › Paint Red › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-29 23:35:46  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 23-35-45.asset
+3 changes (old → new):
+  • Maps › Paint Red › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-29 23:36:06  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 23-36-06.asset
+2 changes (old → new):
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-29 23:36:41  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 23-36-41.asset
+3 changes (old → new):
+  • Maps › Paint Red › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-29 23:37:12  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-29 23-37-11.asset
+2 changes (old → new):
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-30 20:56:59  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-30 20-56-59.asset
+5 changes (old → new):
+  • Maps › Height › Cells: edited
+  • Maps › High: 80 → 113.6
+  • Maps › Paint Red › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-30 21:02:30  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-30 21-02-30.asset
+21 changes (old → new):
+  • Maps › Height › Density: 203 → 214
+  • Maps › Height › Cells X: 203 → 214
+  • Maps › Height › Cells Z: 204 → 210
+  • Maps › Height › Cells: 41412 → 44940 entries
+  • Maps › Height › Area: (x:-273.46, y:-354.56, width:891.41, height:896.88) → (x:-321.77, y:-380.94, width:939.71, height:923.25)
+  • Maps › High: 113.6 → 150
+  • Maps › Paint Red › Density: 279 → 320
+  • Maps › Paint Red › Cells X: 279 → 320
+  • Maps › Paint Red › Cells Z: 284 → 320
+  • Maps › Paint Red › Cells: 79236 → 102400 entries
+  • Maps › Paint Red › Area: (x:-269.70, y:-353.39, width:784.25, height:798.31) → (x:-323.11, y:-381.50, width:899.50, height:899.50)
+  • Maps › Paint Blue › Density: 279 → 320
+  • Maps › Paint Blue › Cells X: 279 → 320
+  • Maps › Paint Blue › Cells Z: 284 → 320
+  • Maps › Paint Blue › Cells: 79236 → 102400 entries
+  • Maps › Paint Blue › Area: (x:-269.70, y:-353.39, width:784.25, height:798.31) → (x:-323.11, y:-381.50, width:899.50, height:899.50)
+  • Maps › Paint Yellow › Density: 279 → 320
+  • Maps › Paint Yellow › Cells X: 279 → 320
+  • Maps › Paint Yellow › Cells Z: 284 → 320
+  • Maps › Paint Yellow › Cells: 79236 → 102400 entries
+  • Maps › Paint Yellow › Area: (x:-269.70, y:-353.39, width:784.25, height:798.31) → (x:-323.11, y:-381.50, width:899.50, height:899.50)
+
+=== 2026-11-30 21:04:39  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-30 21-04-39.asset
+2 changes (old → new):
+  • Maps › Height › Cells: edited
+  • Maps › High: 150 → 300
+
+=== 2026-11-30 21:05:55  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-30 21-05-55.asset
+3 changes (old → new):
+  • Maps › Paint Red › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-30 21:08:32  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-30 21-08-32.asset
+3 changes (old → new):
+  • Maps › Height › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-30 21:12:02  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-30 21-12-02.asset
+4 changes (old → new):
+  • Maps › Height › Cells: edited
+  • Maps › Paint Red › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+
+=== 2026-11-30 21:25:08  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/RecoveredLandscapeMaps1901.asset
+Previous file kept as: 2026-11-30 21-25-08.asset
+4 changes (old → new):
+  • Maps › Height › Cells: edited
+  • Maps › Paint Red › Cells: edited
+  • Maps › Paint Blue › Cells: edited
+  • Maps › Paint Yellow › Cells: edited
+

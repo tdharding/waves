@@ -16,7 +16,7 @@ MonoBehaviour:
   - cameraLink: 57df095c6b8f48178d6c7fb2f183aeb0
     orbitPointLink: 
     endCameraLink: 47ffea64ebe648e38bd9a018c386bd56
-    viewTargetLink: d1b11b81e1914e2aa71c8031078f2d2f
+    viewTargetLink: c398bcd577e641a5b2c3c195896a4f73
     characterLinks: []
     shot:
       camera: {fileID: 0}
@@ -48,9 +48,13 @@ MonoBehaviour:
       overrideFogDistance: 0
       fogDistance: 0
       viewTarget: {fileID: 0}
-      viewTargetPath: RIVERPOOLS/RiverPool_d1f4c212-ee07-49cb-a8e1-c16696d20300/PoolTower_d1f4c212-ee07-49cb-a8e1-c16696d20300
-      viewTargetHeight: 16.5
+      viewTargetPath: SCRIPTS2/CameraSequence/SoulWellEncounter1/Shot 1 View Target
+      viewTargetPoint: 1
+      viewTargetPointAt: {x: 11.982616, y: 15.004747, z: 39.412277}
+      viewTargetHeight: 13.495252
       focusViewTarget: 0
+      focusTrackBoat: 0
+      blurDistance: 6.31
       volumeProfile: {fileID: 11400000, guid: ed68e7a24e2cc8a47ae12f940c811d3c, type: 2}
       animated: 0
       animation: 2
@@ -82,7 +86,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 102.62527, y: 28.5, z: 62.642483}
+    position: {x: 28.583279, y: 28.5, z: 52.687256}
     rotation: {x: -0.1336161, y: 0.85295606, z: -0.26566613, w: -0.4289921}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -101,10 +105,20 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 85.45515, y: 22.38063, z: 59.78178}
+    position: {x: 11.413158, y: 22.38063, z: 49.826553}
     rotation: {x: 0.008191563, y: -0.9391938, z: 0.34309685, w: 0.011515735}
     localScale: {x: 1, y: 1, z: 1}
     components:
     - type: Unity.Cinemachine.CinemachineCamera, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
       json: '{"MonoBehaviour":{"m_Enabled":false,"m_EditorHideFlags":0,"m_Name":"","m_EditorClassIdentifier":"Unity.Cinemachine::Unity.Cinemachine.CinemachineCamera","Priority":{"Enabled":false,"m_Value":0},"OutputChannel":1,"StandbyUpdate":2,"m_StreamingVersion":0,"m_LegacyPriority":0,"Target":{"TrackingTarget":{"instanceID":0},"LookAtTarget":{"instanceID":0},"CustomLookAtTarget":false},"Lens":{"FieldOfView":40.0,"OrthographicSize":10.0,"NearClipPlane":0.10000000149011612,"FarClipPlane":5000.0,"Dutch":0.0,"ModeOverride":0,"PhysicalProperties":{"GateFit":2,"SensorSize":{"x":21.945999145507813,"y":16.00200080871582},"LensShift":{"x":0.0,"y":0.0},"FocusDistance":10.0,"Iso":200,"ShutterSpeed":0.004999999888241291,"Aperture":16.0,"BladeCount":5,"Curvature":{"x":2.0,"y":11.0},"BarrelClipping":0.25,"Anamorphism":0.0}},"BlendHint":0}}'
       references: []
+  - linkId: c398bcd577e641a5b2c3c195896a4f73
+    name: Shot 1 View Target
+    parentPath: SCRIPTS2/CameraSequence/SoulWellEncounter1
+    tag: Untagged
+    layer: 0
+    active: 1
+    position: {x: 11.982616, y: 15.004748, z: 39.412277}
+    rotation: {x: -0, y: -0, z: -0, w: 1}
+    localScale: {x: 1, y: 1, z: 1}
+    components: []

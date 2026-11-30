@@ -19,7 +19,9 @@ Shader "Waves/SoulFishGate"
         {
             "RenderPipeline" = "UniversalPipeline"
             "RenderType"     = "Transparent"
-            "Queue"          = "Transparent"
+            // +1: always after the river water (BranchWaterShader, Transparent 3000), so the
+            // gate shows above it instead of the two swapping by distance.
+            "Queue"          = "Transparent+1"
         }
 
         Pass

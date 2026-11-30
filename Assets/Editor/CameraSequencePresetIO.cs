@@ -46,7 +46,8 @@ public static class CameraSequencePresetIO
                 cameraLink     = LinkId(shot.camera != null ? shot.camera.gameObject : null, assignLinks),
                 orbitPointLink = LinkId(shot.orbitPoint != null ? shot.orbitPoint.gameObject : null, assignLinks),
                 endCameraLink  = LinkId(shot.endCamera != null ? shot.endCamera.gameObject : null, assignLinks),
-                // Linked only, like the characters — never stored, so Load never moves or rebuilds it.
+                // A View Target point is stored like an orbit point; anything else (a character, or a target
+                // set before points) is linked only, so Load never moves or rebuilds it.
                 viewTargetLink = LinkId(shot.viewTarget != null ? shot.viewTarget.gameObject : null, assignLinks),
                 shot           = copy,
             };
@@ -61,6 +62,7 @@ public static class CameraSequencePresetIO
             if (shot.camera != null) Store(into, shot.camera.gameObject, ps.cameraLink, stored);
             if (shot.orbitPoint != null) Store(into, shot.orbitPoint.gameObject, ps.orbitPointLink, stored);
             if (shot.endCamera != null) Store(into, shot.endCamera.gameObject, ps.endCameraLink, stored);
+            if (shot.viewTargetPoint && shot.viewTarget != null) Store(into, shot.viewTarget.gameObject, ps.viewTargetLink, stored);
         }
 
         into.useAudio      = sequence.useAudio;
@@ -312,6 +314,9 @@ public static class CameraSequencePresetIO
     /// <summary>The camera sequence presets in <see cref="Folder"/>.</summary>
     public static CameraSequencePreset DrawPicker(GUIContent label, CameraSequencePreset current)
         => LevelSelectRiverPresetLibrary.DrawPicker(label, current, Folder);
+
+    public static CameraSequencePreset DrawPicker(GUIContent label, CameraSequencePreset current, params GUILayoutOption[] options)
+        => LevelSelectRiverPresetLibrary.DrawPicker(label, current, Folder, options);
 
     public static string EnsureFolder() => LevelSelectRiverPresetLibrary.EnsureFolder(Folder);
 }

@@ -1,0 +1,204 @@
+// GenerateArenas as it was before 2026-11-21 (head + entrance prefabs)
+    private void GenerateArenas(ICollection<string> onlyNodeIds = null)
+    {
+        if (_data.arenaEntrancePrefab == null)
+            Debug.LogWarning("[LevelSelectDesigner] arenaEntrancePrefab not set — entrance children will not be spawned.");
+
+        var arenasParent = FindOrCreateParent("ARENAS");
+
+        foreach (var arena in _data.arenas)
+        {
+            if (arena == null || (onlyNodeIds != null && !onlyNodeIds.Contains(arena.nodeId))) continue;
+            GameObject headPrefab = arena.arenaPrefabOverride != null
+                ? arena.arenaPrefabOverride : _data.arenaPrefab;
+            if (headPrefab == null) continue;
+
+            var node = _data.nodes.Find(n => n.id == arena.nodeId);
+            if (node == null) continue;
+
+            // ── Find branch path leading to this arena ────────────
+            var branchPath = _data.paths.FirstOrDefault(p =>
+                p.leadsToArena &&
+                p.nodeIds.Count > 0 &&
+                p.nodeIds[p.nodeIds.Count - 1] == arena.nodeId);
+
+            // Branch end tangent (last two nodes of branch)
+            Vector3 branchEndTangent = Vector3.forward;
+            Vector3 branchEndPos     = node.worldPosition;
+            if (branchPath != null && branchPath.nodeIds.Count >= 2)
+            {
+                Vector3 last = WorldPosOfNode(branchPath.nodeIds[branchPath.nodeIds.Count - 1]);
+                Vector3 prev = WorldPosOfNode(branchPath.nodeIds[branchPath.nodeIds.Count - 2]);
+                branchEndTangent = (last - prev).normalized;
+                branchEndPos     = last;
+            }
+
+            // ── Spawn / reuse arena head GO ───────────────────────
+            var existing = FindObjectsOfType<LevelSelectDesignerArenaTag>()
+                .FirstOrDefault(t => t.nodeId == arena.nodeId);
+
+            GameObject arenaGO;
+            if (existing != null)
+            {
+                arenaGO = existing.gameObject;
+                // Destroy old entrance children so we can respawn them
+                var oldEntrances = arenaGO.GetComponentsInChildren<LevelSelectArenaEntranceDirectionHint>();
+                foreach (var e in oldEntrances)
+                    Undo.DestroyObjectImmediate(e.transform.parent.gameObject);
+            }
+            else
+            {
+                arenaGO = (GameObject)PrefabUtility.InstantiatePrefab(headPrefab);
+                Undo.RegisterCreatedObjectUndo(arenaGO, "Generate Arena");
+                arenaGO.transform.SetParent(arenasParent.transform, false);
+                var tag = arenaGO.AddComponent<LevelSelectDesignerArenaTag>();
+                tag.nodeId = arena.nodeId;
+            }
+
+            // ── Flatten arrival tangent to XZ and compute Y angle ─
+            Vector3 arrivalDir = branchEndTangent;
+            arrivalDir.y = 0f;
+            if (arrivalDir.sqrMagnitude < 0.0001f) arrivalDir = Vector3.forward;
+            arrivalDir.Normalize();
+            float arrivalYAngle = Quaternion.LookRotation(arrivalDir, Vector3.up).eulerAngles.y;
+
+            // ── Arena head: offset along arrival direction from branch end ─
+            arenaGO.transform.position = new Vector3(
+                branchEndPos.x + arrivalDir.x * _data.arenaHeadOffset,
+                branchEndPos.y,
+                branchEndPos.z + arrivalDir.z * _data.arenaHeadOffset);
+            arenaGO.transform.rotation = Quaternion.Euler(0f, arrivalYAngle, 0f);
+
+            // ── Set gizmo north to canvas north (world -Z) ────────
+            //
+            // The gizmo's radius is taken from the wall that was just generated, the way
+            // ArenaWallsGenerator writes back to BaselineMarker.discRadius in-level. The wall
+            // IS the boundary, so everything reading the gizmo — the entrance direction lines,
+            // the ring on the canvas — measures against the surface really standing there.
+            var radiusGizmo = arenaGO.GetComponentInChildren<LevelSelectArenaRadiusGizmo>();
+            if (radiusGizmo != null)
+            {
+                Undo.RecordObject(radiusGizmo, "Set Gizmo North");
+                radiusGizmo.northOffset = 180f;
+                radiusGizmo.radius      = _data.ArenaWallFor(arena).radius;
+                EditorUtility.SetDirty(radiusGizmo);
+            }
+
+            // ── Wire GridData on controller ───────────────────────
+            var ctrl = arenaGO.GetComponentInChildren<LevelSelectArenaController>();
+            if (ctrl != null && arena.gridData != null)
+            {
+                Undo.RecordObject(ctrl, "Set Arena GridData");
+                ctrl.gridData = arena.gridData;
+                ctrl.portalLinks.Clear();
+                EditorUtility.SetDirty(ctrl);
+            }
+
+            // ── Spawn entrance at the branch end point ─────────────
+            if (_data.arenaEntrancePrefab == null) continue;
+
+            var entGO = (GameObject)PrefabUtility.InstantiatePrefab(_data.arenaEntrancePrefab);
+            Undo.RegisterCreatedObjectUndo(entGO, "Generate Arena Entrance");
+            entGO.transform.SetParent(arenaGO.transform, false);
+            Quaternion desiredWorld = Quaternion.Euler(-90f, arrivalYAngle, 0f);
+            if (TryEntranceInArchway(arena, arena.nodeId, arena.entranceIndex, out Vector3 entPos, ref desiredWorld))
+                entGO.transform.position = entPos;
+            else
+                entGO.transform.localPosition = Vector3.zero;
+            entGO.transform.localRotation = Quaternion.Inverse(arenaGO.transform.rotation) * desiredWorld;
+            entGO.name = "Entrance_0";
+
+            if (ctrl != null)
+            {
+                var trigger = entGO.GetComponentInChildren<LevelSelectEnter>();
+                var link    = new LevelSelectArenaController.PortalLink
+                {
+                    entranceIndex = 0,
+                    trigger       = trigger
+                };
+                StampBoatExit(link, arena, arena.nodeId);
+                ctrl.portalLinks.Add(link);
+
+                var proximity = entGO.GetComponentInChildren<LevelSelectArenaProximity>();
+                if (proximity != null)
+                {
+                    proximity.arenaController = ctrl;
+                    EditorUtility.SetDirty(proximity);
+                }
+
+                EditorUtility.SetDirty(ctrl);
+            }
+
+            // ── Secondary entrances ───────────────────────────────────
+            foreach (var secEnt in arena.secondaryEntrances)
+            {
+                var secNode = _data.nodes.Find(n => n.id == secEnt.nodeId);
+                if (secNode == null || _data.arenaEntrancePrefab == null) continue;
+
+                // Canvas angle: direction from true arena center to orbit node
+                Vector3 trueCenter = GetTrueArenaCenter(arena);
+                Vector3 secDir3 = secNode.worldPosition - trueCenter; secDir3.y = 0f;
+                if (secDir3.sqrMagnitude < 0.0001f) secDir3 = Vector3.forward;
+                float canvasAngle = Mathf.Atan2(secDir3.x, secDir3.z) * Mathf.Rad2Deg;
+
+                // Trigger always lands at rotationY - 180° (same as primary entrance).
+                // To get trigger at canvasAngle: rotationY = canvasAngle + 180°
+                float secRotationY = canvasAngle + 180f;
+
+                var secEntGO = (GameObject)PrefabUtility.InstantiatePrefab(_data.arenaEntrancePrefab);
+                Undo.RegisterCreatedObjectUndo(secEntGO, "Generate Secondary Arena Entrance");
+                secEntGO.transform.SetParent(arenaGO.transform, false);
+                Quaternion secRot = Quaternion.Euler(-90f, secRotationY, 0f);
+                if (TryEntranceInArchway(arena, secEnt.nodeId, secEnt.entranceIndex, out Vector3 secPos, ref secRot))
+                    secEntGO.transform.position = secPos;
+                else
+                    secEntGO.transform.localPosition = Vector3.zero;
+                secEntGO.transform.rotation = secRot;
+                secEntGO.name = $"Entrance_{secEnt.entranceIndex}";
+
+                if (ctrl != null)
+                {
+                    var secTrigger = secEntGO.GetComponentInChildren<LevelSelectEnter>();
+                    var secLink    = new LevelSelectArenaController.PortalLink
+                    {
+                        entranceIndex = secEnt.entranceIndex,
+                        trigger       = secTrigger
+                    };
+                    StampBoatExit(secLink, arena, secEnt.nodeId);
+                    ctrl.portalLinks.Add(secLink);
+
+                    var secProximity = secEntGO.GetComponentInChildren<LevelSelectArenaProximity>();
+                    if (secProximity != null)
+                    {
+                        secProximity.arenaController = ctrl;
+                        EditorUtility.SetDirty(secProximity);
+                    }
+
+                    EditorUtility.SetDirty(ctrl);
+                }
+            }
+            }
+            }
+
+            /// <summary>
+            /// Places the shops — all of them, or with <paramref name="only"/> just these (their
+
+// GetArenaRadius (read the head prefab's gizmo)
+    private float GetArenaRadius(LevelSelectDesignerData.DesignerArena arenaData)
+    {
+        if (arenaData.arenaRadius > 0.1f) return arenaData.arenaRadius;
+
+        GameObject prefab = arenaData.arenaPrefabOverride != null
+            ? arenaData.arenaPrefabOverride : _data?.arenaPrefab;
+        if (prefab != null)
+        {
+            var gizmo = prefab.GetComponentInChildren<LevelSelectArenaRadiusGizmo>();
+            if (gizmo != null)
+            {
+                arenaData.arenaRadius = gizmo.radius;
+                MarkDirty();
+                return arenaData.arenaRadius;
+            }
+        }
+        return 10f; // matches LevelSelectArenaRadiusGizmo default
+    }

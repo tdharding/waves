@@ -47,8 +47,8 @@ public class CatapultProjectile : MonoBehaviour
 
     private bool CacheWaterData()
     {
-        if (LevelDataController.Instance == null) return false;
-        _waterTransform = LevelDataController.Instance.GetWaveTransform();
+        if (LevelScene.Current == null) return false;
+        _waterTransform = LevelScene.Current.GetWaveTransform();
         if (_waterTransform == null) return false;
         var mr = _waterTransform.GetComponent<MeshRenderer>();
         if (mr == null) return false;

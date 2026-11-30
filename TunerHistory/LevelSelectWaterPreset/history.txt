@@ -1,0 +1,63 @@
+=== 2026-11-22 20:27:50  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-11-22 20-27-50.asset
+2 changes (old → new):
+  • Depth › Shadow Gradient: edited
+  • Depth › Light Gradient: edited
+
+=== 2026-11-29 20:20:56  ·  LevelSelectRiverTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-11-29 20-20-56.asset
+6 changes (old → new):
+  • Reflections › Strength: 0.5 → 0.628
+  • Reflections › Fade Distance: 6 → 50
+  • Reflections › Blur: 1 → 1.67
+  • Reflections › Steps: 24 → 6
+  • Reflections › Light Facing: 1 → 0.912
+  • Reflections › Shadow Darkness: 0.88 → 0.996
+
+=== 2026-11-29 20:29:07  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-11-29 20-29-07.asset
+10 changes (old → new):
+  • Reflections › Strength: 0.628 → 1
+  • Reflections › Fade Distance: 50 → 5.7
+  • Reflections › Fade Curve: 1 → 1.1
+  • Reflections › Blur: 1.67 → 2.27
+  • Reflections › Wave Wobble: 1 → 0.84
+  • Reflections › Steps: 6 → 38
+  • Reflections › Light Facing: 0.912 → 1
+  • Reflections › Shadow Darkness: 0.996 → 0.128
+  • Reflections › Angle Fade: 0 → 1
+  • Reflections › Shore Fade: 0 → 3.2
+
+=== 2026-11-29 20:31:50  ·  LevelSelectRiverTuner  ·  unsaved-changes prompt on close
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-11-29 20-31-50.asset
+1 change (old → new):
+  • Reflections › Fade Curve: 1.1 → 1.7
+
+=== 2026-11-29 21:28:19  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-11-29 21-28-18.asset
+5 changes (old → new):
+  • Reflections › Fade Curve: 1.7 → 1.5
+  • Reflections › Blur: 2.27 → 6
+  • Reflections › Light Facing: 1 → 0.798
+  • Reflections › Shadow Darkness: 0.128 → 0.209
+  • Reflections › Shore Fade: 3.2 → 3.11
+
+=== 2026-11-29 23:29:24  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-11-29 23-29-24.asset
+9 changes (old → new):
+  • Reflections › Strength: 1 → 0.651
+  • Reflections › Fade Distance: 5.7 → 31
+  • Reflections › Blur: 6 → 0
+  • Reflections › Wave Wobble: 0.84 → 0.98
+  • Reflections › Steps: 38 → 64
+  • Reflections › Light Facing: 0.798 → 0.402
+  • Reflections › Shadow Darkness: 0.209 → 0.221
+  • Reflections › Angle Fade: 1 → 0.022
+  • Reflections › Shore Fade: 3.11 → 0.65
+

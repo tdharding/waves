@@ -222,7 +222,7 @@ public static partial class RiverMeshBuilder
     }
 
     /// <summary>
-    /// The stone each part of a rim node takes, from the Run Shading Tuner's Rim Nodes section —
+    /// The stone each part of a rim node takes, from the NomKabar Structure Material Tuner's Rim Nodes section —
     /// as kinds ready to bake. A part left on Auto is 0, worked out the way a run's own faces are,
     /// so it follows the River Runs choices live. Wall dropping into the channel is the channel,
     /// whatever these say.

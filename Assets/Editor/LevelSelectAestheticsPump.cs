@@ -35,6 +35,13 @@ public static class LevelSelectAestheticsPump
 
         var data = Preview;
 
+        // The designer's world only drives the look while its own scene is the one open — with
+        // another scene open (an interior, with the Interior Designer pushing its own look) it stands
+        // aside, and whatever world controller that scene has is used instead.
+        if (data != null && !string.IsNullOrEmpty(data.targetScenePath) &&
+            UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().path != data.targetScenePath)
+            data = null;
+
         if (data == null)
         {
             // Searching the scene every tick is wasteful, so the controller is cached and only

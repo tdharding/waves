@@ -54,6 +54,10 @@ public static partial class RiverMeshBuilder
 
         /// <summary>The pool's own rim wall's thickness — 0 when the pool has none.</summary>
         public float   wallThickness;
+
+        /// <summary>The pool's Rim Height as it builds it (<see cref="PoolLift"/>) — the run's
+        /// wall lands on the pool's rim, which may stand off the run's own.</summary>
+        public float   rimLift;
     }
 
     /// <summary>Lowest a rim wall is built.</summary>
@@ -188,8 +192,11 @@ public static partial class RiverMeshBuilder
         if (!Hit(half + inset, out Vector3 inner) || !Hit(half + rim - inset, out Vector3 outer))
             return false;
 
-        inner.y = pool.centre.y - fallIn;
-        outer.y = pool.centre.y - fallOut;
+        // The falls are off the run's own rim top; this station stands on the pool's, which takes
+        // its Rim Height from the first river at it and may not be the run's.
+        float step = pool.rimLift - grid.profile.RimLift;
+        inner.y = pool.centre.y - fallIn + step;
+        outer.y = pool.centre.y - fallOut + step;
         station = new RimWallStation { inner = inner, outer = outer, top = pool.centre.y + height };
         return true;
     }

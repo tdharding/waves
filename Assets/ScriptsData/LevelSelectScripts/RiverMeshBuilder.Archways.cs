@@ -21,9 +21,10 @@ using UnityEngine;
 /// quarter circle each from the side up to the top.
 ///
 /// One closed piece per archway: the cross-section above, swept the archway's thickness along
-/// the run through every ring it covers — bending, climbing and widening with it, so it sits
-/// on the rims all the way through. Built into the same piece as the walkways, in the river
-/// material.
+/// the run through every ring it covers — bending and widening with it, so it sits on the rims
+/// all the way through. Where the river climbs through it, the archway stays level from the
+/// highest rim it covers and only its feet follow the rim down. Built into the same piece as
+/// the walkways, in the river material.
 /// </summary>
 public static partial class RiverMeshBuilder
 {
@@ -47,10 +48,10 @@ public static partial class RiverMeshBuilder
     }
 
     // Straight pieces round each half of the arch, springing to crown — kept low.
-    private const int ArchwaySegmentsPerSide = 5;
+    private static int ArchwaySegmentsPerSide => GeneratedMeshComplexity.Current.RiverArchwaySteps;      // was 5
 
     // Straight pieces round each curved top corner.
-    private const int ArchwayCornerSegments = 4;
+    private static int ArchwayCornerSegments => GeneratedMeshComplexity.Current.RiverArchwayCornerSteps;   // was 4
 
     private static void BuildArchway(MeshBuild b, RunGrid grid, Archway arch,
                                      RiverRunShadingSettings shading)
@@ -69,6 +70,14 @@ public static partial class RiverMeshBuilder
         if (stations.Count < 2) return;
         int ends = stations.Count - 1;
 
+        // On a slope the archway stays level: everything above the rim is measured from the
+        // highest rim top it covers, and only what sits on the rim or below follows each
+        // station's own rim down — so the pillars reach down the slope, the arch never shears.
+        // The section is measured from the rim top as it now stands — the river's Rim Height —
+        // so the pillars stand on a lowered rim, and the arch comes down with it.
+        float lift  = grid.profile.RimLift;
+        float level = ArchwayLevel(stations) + lift;
+
         float halfInner = grid.HalfInnerAtArc(s);
         float halfOuter = halfInner + grid.profile.rimWidth;
         float outerX    = halfInner + Mathf.Max(arch.pillarWidth, 0.005f);
@@ -82,7 +91,7 @@ public static partial class RiverMeshBuilder
         float rise    = jamb ? halfInner : height;
         float springY = jamb ? rimY + height - rise : rimY;   // exactly the rim when no jamb
         float topY    = rimY + height + Mathf.Max(arch.archDepth, 0.005f);
-        float baseY   = rimY - grid.profile.depth;
+        float baseY   = rimY - DepthBelowRim(grid.profile);   // the run's underside, which doesn't move
         bool  pastRim = outerX > halfOuter + 0.002f;
 
         // The top outer corner, square or curved: a quarter circle from the side up to the top,
@@ -183,12 +192,8 @@ public static partial class RiverMeshBuilder
         if ((loop[loop.Count - 1] - loop[0]).sqrMagnitude < 1e-12f) loop.RemoveAt(loop.Count - 1);
 
         // A point of the section at station k: on that station's own rim line, the way the run's
-        // mesh lays its rings, and moved with the channel's width there.
-        Vector3 At(Vector2 p, int k)
-        {
-            var t = stations[k];
-            return t.c + t.r * AcrossAt(p.x, halfInner, t.halfInner) + Vector3.up * p.y;
-        }
+        // mesh lays its rings, and moved with the channel's width there — held level above the rim.
+        Vector3 At(Vector2 p, int k) => ArchwayPoint(stations[k], p, halfInner, level, lift);
 
         // Across, and down the run, between two stations or at one.
         Vector3 Across(int k0, int k1)
@@ -277,6 +282,162 @@ public static partial class RiverMeshBuilder
         b.NextPart = 0;
         b.NextKind = 0f;
         b.NextLabel = null;
+    }
+
+    /// <summary>
+    /// The gate filling an archway's opening — the soul fish pools' gate, standing across the
+    /// river in the middle of the archway's thickness: the opening's own outline (jambs and the
+    /// arch over them, exactly as <see cref="BuildArchway"/> draws them), its sides carried on
+    /// straight down to <paramref name="drop"/> under the rim top, past the water, so nothing
+    /// swims under it. Below the rim its sides are inside the channel's stone.
+    ///
+    /// In the run's own local space. UVs are in world units — across and up from the rim top —
+    /// so a grid drawn on it keeps its size whatever the opening's. Hands back where it stands:
+    /// the rim-top middle, the way down the river through it, and half its width.
+    /// </summary>
+    public static Mesh BuildArchwayGate(RiverProfile profile, IList<Vector3> centres,
+                                        IList<Vector3> forwards, float edge, Archway arch, float drop,
+                                        out Vector3 centre, out Vector3 along, out float halfWidth)
+    {
+        var mesh = new Mesh { name = "ArchwayGate" };
+        centre = Vector3.zero;
+        along  = Vector3.forward;
+        halfWidth = 0f;
+        if (profile == null || centres == null || forwards == null || centres.Count < 2) return mesh;
+
+        var grid = new RunGrid(profile, centres, forwards, Mathf.Max(edge, 0.005f));
+        if (grid.Rings < 2) return mesh;
+
+        // Where the archway's middle is — as BuildArchway places it.
+        float hw    = Mathf.Max(arch.thickness, 0.005f) * 0.5f;
+        float first = grid.arc[0], last = grid.arc[grid.Rings - 1];
+        float s     = ArcOnCentreline(grid, arch.at) + arch.offsetAlong;
+        s = last - first > 2f * hw ? Mathf.Clamp(s, first + hw, last - hw) : (first + last) * 0.5f;
+
+        var stations = StationsBetween(grid, s, s);
+        if (stations.Count == 0) return mesh;
+        var station = stations[0];
+
+        // Level with the archway on a slope, as BuildArchway holds it.
+        // Stood on the rim as it now stands (Rim Height), as BuildArchway stands it.
+        float lift  = profile.RimLift;
+        float level = ArchwayLevel(StationsBetween(grid, s - hw, s + hw)) + lift;
+
+        float halfInner = grid.HalfInnerAtArc(s);
+        float height    = Mathf.Max(arch.archHeight, 0.01f);
+        bool  jamb      = height > halfInner + 0.002f;
+        float rise      = jamb ? halfInner : height;
+        float springY   = jamb ? height - rise : 0f;
+        // The drop is from the old rim top, where the water is measured from — the water doesn't
+        // move with the Rim Height, so the foot stays under it.
+        float foot      = Mathf.Min(-Mathf.Max(drop, 0.001f) - lift, -0.001f);
+
+        // The outline, anticlockwise looking down the run: across the foot, up the right side, over
+        // the arch's underside to the crown and down the left. A box under half an ellipse — convex,
+        // so a fan fills it.
+        int n = ArchwaySegmentsPerSide;
+        var outline = new List<Vector2> { new Vector2(-halfInner, foot), new Vector2(halfInner, foot) };
+        for (int k = 0; k <= n; k++)
+        {
+            float a = Mathf.PI * 0.5f * k / n;
+            outline.Add(new Vector2(k == n ? 0f : halfInner * Mathf.Cos(a), springY + rise * Mathf.Sin(a)));
+        }
+        for (int k = n - 1; k >= 0; k--)
+        {
+            float a = Mathf.PI * 0.5f * k / n;
+            outline.Add(new Vector2(-halfInner * Mathf.Cos(a), springY + rise * Mathf.Sin(a)));
+        }
+
+        Vector3 across = station.r; across.y = 0f;
+        across = across.sqrMagnitude < 1e-12f ? Vector3.right : across.normalized;
+        along  = Vector3.Cross(across, Vector3.up);
+
+        var verts = new List<Vector3>(outline.Count);
+        var uvs   = new List<Vector2>(outline.Count);
+        var norms = new List<Vector3>(outline.Count);
+        foreach (var p in outline)
+        {
+            verts.Add(ArchwayPoint(station, p, halfInner, level, lift));
+            uvs.Add(p);
+            norms.Add(along);
+        }
+
+        var tris = new List<int>();
+        for (int i = 1; i < outline.Count - 1; i++) { tris.Add(0); tris.Add(i); tris.Add(i + 1); }
+
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
+        mesh.SetNormals(norms);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+
+        centre    = station.c;
+        halfWidth = halfInner;
+        return mesh;
+    }
+
+    /// <summary>The highest rim top among an archway's stations — what it stands level from.</summary>
+    private static float ArchwayLevel(List<RunStation> stations)
+    {
+        float level = float.MinValue;
+        foreach (var t in stations) level = Mathf.Max(level, t.c.y);
+        return stations.Count == 0 ? 0f : level;
+    }
+
+    /// <summary>
+    /// A point of an archway's section (x across, y up from the rim top) at one station. On or
+    /// below the rim it follows that station's own rim; above it, it stands from
+    /// <paramref name="level"/>, so the archway is upright and level however the river climbs
+    /// through it. On a flat run the two are the same. The section's y = 0 is the rim top as it
+    /// now stands: <paramref name="lift"/> (the river's Rim Height) above the station's centre,
+    /// and <paramref name="level"/> already has it added.
+    /// </summary>
+    private static Vector3 ArchwayPoint(RunStation t, Vector2 p, float baseHalfInner, float level,
+                                        float lift)
+    {
+        Vector3 v = t.c + t.r * AcrossAt(p.x, baseHalfInner, t.halfInner);
+        v.y = (p.y > 1e-6f ? level : t.c.y + lift) + p.y;
+        return v;
+    }
+
+    /// <summary>
+    /// The archway gate as a solid for its collider: the gate's flat outline (as
+    /// <see cref="BuildArchwayGate"/> hands it back) pushed out <paramref name="thickness"/>/2 each
+    /// way along <paramref name="along"/>, capped both ends and closed round the sides. A flat
+    /// sheet only stops the boat from its front face — from behind the physics pushes the boat on
+    /// through — so the collider has to be a closed slab. The outline is convex, so the slab is too.
+    /// </summary>
+    public static Mesh BuildArchwayGateSlab(Mesh gate, Vector3 along, float thickness)
+    {
+        var slab = new Mesh { name = "ArchwayGateSlab" };
+        if (gate == null || gate.vertexCount < 3) return slab;
+
+        var   outline = gate.vertices;
+        int   n       = outline.Length;
+        Vector3 half  = along.normalized * Mathf.Max(thickness, 0.002f) * 0.5f;
+
+        var verts = new List<Vector3>(n * 2);
+        foreach (var p in outline) verts.Add(p + half);   // 0..n-1: front
+        foreach (var p in outline) verts.Add(p - half);   // n..2n-1: back
+
+        var tris = new List<int>();
+        for (int i = 1; i < n - 1; i++)
+        {
+            tris.Add(0);     tris.Add(i);         tris.Add(i + 1);       // front cap
+            tris.Add(n);     tris.Add(n + i + 1); tris.Add(n + i);       // back cap, wound the other way
+        }
+        for (int i = 0; i < n; i++)
+        {
+            int j = (i + 1) % n;
+            tris.Add(i); tris.Add(n + i); tris.Add(n + j);
+            tris.Add(i); tris.Add(n + j); tris.Add(j);
+        }
+
+        slab.SetVertices(verts);
+        slab.SetTriangles(tris, 0);
+        slab.RecalculateNormals();
+        slab.RecalculateBounds();
+        return slab;
     }
 
     /// <summary>

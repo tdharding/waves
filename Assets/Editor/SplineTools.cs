@@ -553,7 +553,7 @@ public class SplineToolsWindow : EditorWindow
     }
 
     // ══════════════════════════════════════════════════════════════
-    // PUBLIC API — callable by LevelSelectDesignerWindow
+    // PUBLIC API — callable by LevelDesigner
     // ══════════════════════════════════════════════════════════════
 
     /// <summary>

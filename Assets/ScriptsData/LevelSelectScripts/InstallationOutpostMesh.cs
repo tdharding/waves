@@ -8,7 +8,7 @@ using UnityEngine;
 /// The same job <see cref="LevelSelectArenaWallMesh"/> does for an arena wall — an edit to an
 /// outpost rebuilds the one in the scene from this, without a full regenerate.
 /// </summary>
-public class InstallationOutpostMesh : MonoBehaviour
+public partial class InstallationOutpostMesh : MonoBehaviour
 {
     [Tooltip("DesignerOutpost this block was built for.")]
     public string outpostId;
@@ -38,6 +38,9 @@ public class InstallationOutpostMesh : MonoBehaviour
     /// the walkway in front of it (z below 0): flat in front of the gap, then straight down along
     /// the walkway to its top.
     ///
+    /// <paramref name="portholes"/> bores round holes into the solid block under the floor, from
+    /// the face toward the river or the back face — see InstallationOutpostMesh.Portholes.cs.
+    ///
     /// Comes out carrying the river run stone shading — see <see cref="RiverMeshBuilder.ShadeAsStone"/>.
     /// </summary>
     public static Mesh Build(float width, float depth, float height, float drop,
@@ -45,7 +48,8 @@ public class InstallationOutpostMesh : MonoBehaviour
                              LollipopTower tower = null, Vector2 towerOffset = default,
                              RiverRunShadingSettings shading = null,
                              Columns columns = default, float columnRadius = 0.1f, float columnHeight = 0.2f,
-                             float rimTopY = 0f, Opening opening = default)
+                             float rimTopY = 0f, Opening opening = default,
+                             IList<Porthole> portholes = null)
     {
         float hw = Mathf.Max(0.005f, width) * 0.5f;
         float d  = Mathf.Max(0.01f, depth);
@@ -74,9 +78,24 @@ public class InstallationOutpostMesh : MonoBehaviour
         bool  spanned = OpeningSpan(hw, t, opening, out float g0, out float g1) && opening.on;
         bool  cut     = spanned && walled;
 
+        // The portholes, kept to the solid block under the floor.
+        var  holes      = PlacePortholes(portholes, hw, d, yB, yF);
+        bool frontHoles = holes.Exists(h => h.onFront);
+        bool backHoles  = holes.Exists(h => h.onBack);
+
         // ── Outside faces, rim top of the wall down to the drop ──
         // Facing the river.
-        if (!cut)
+        if (frontHoles)
+        {
+            // One piece round the holes, its outline the same edges the pieces below make —
+            // under the gap it stops at the floor, either side it carries on to the wall's top.
+            var outline = cut
+                ? new List<Vector2> { new(-hw, yB), new(hw, yB), new(hw, yT), new(g1, yT),
+                                      new(g1, yF),  new(g0, yF), new(g0, yT), new(-hw, yT) }
+                : new List<Vector2> { new(-hw, yB), new(hw, yB), new(hw, yT), new(-hw, yT) };
+            HoledFace(verts, norms, uvs, tris, Vector3.back, 0f, outline, holes, true, UvX);
+        }
+        else if (!cut)
         {
             Quad(verts, norms, uvs, tris, Vector3.back,
                  new Vector3(-hw, yB, 0f), new Vector3(hw, yB, 0f),
@@ -105,9 +124,14 @@ public class InstallationOutpostMesh : MonoBehaviour
                  new Vector3(hw, yT, 0f), new Vector3(g1, yT, 0f), UvX);
         }
         // Back, away from the river.
-        Quad(verts, norms, uvs, tris, Vector3.forward,
-             new Vector3(hw, yB, d),  new Vector3(-hw, yB, d),
-             new Vector3(-hw, yT, d), new Vector3(hw, yT, d), UvX);
+        if (backHoles)
+            HoledFace(verts, norms, uvs, tris, Vector3.forward, d,
+                      new List<Vector2> { new(hw, yB), new(-hw, yB), new(-hw, yT), new(hw, yT) },
+                      holes, false, UvX);
+        else
+            Quad(verts, norms, uvs, tris, Vector3.forward,
+                 new Vector3(hw, yB, d),  new Vector3(-hw, yB, d),
+                 new Vector3(-hw, yT, d), new Vector3(hw, yT, d), UvX);
         // The two ends, up and down the river.
         Quad(verts, norms, uvs, tris, Vector3.left,
              new Vector3(-hw, yB, d),  new Vector3(-hw, yB, 0f),
@@ -117,6 +141,13 @@ public class InstallationOutpostMesh : MonoBehaviour
              new Vector3(hw, yT, d),  new Vector3(hw, yT, 0f), UvZ);
         StoneFaces.Tag(kinds, tris, Choice(s => s.outpostOutsideWalls));
         PartLabels.Mark("Block", verts, tris);
+
+        if (holes.Count > 0)
+        {
+            AppendPortholeBores(verts, norms, uvs, tris, holes);
+            StoneFaces.Tag(kinds, tris, Choice(s => s.outpostPortholes));
+            PartLabels.Mark("Porthole", verts, tris);
+        }
 
         if (!walled)
         {
@@ -246,7 +277,42 @@ public class InstallationOutpostMesh : MonoBehaviour
         {
             float yW = opening.walkwayHeight;
             float zO = -Mathf.Max(0.001f, opening.slopeWidth);
-            if (yF - yW > 0.001f)
+            if (yF - yW > 0.001f && opening.slopeFront)
+            {
+                // Straight out from the face toward the river: flat from the face, then down.
+                // Slope Width is across, centred on the gap.
+                float xc = (g0 + g1) * 0.5f, hs = Mathf.Max(0.001f, opening.slopeWidth) * 0.5f;
+                float x0 = xc - hs, x1 = xc + hs;
+                float zL = -Mathf.Max(0f, opening.landing);                     // end of the flat
+                float L  = Mathf.Max(0.01f, opening.slopeLength);
+                float zS = zL - L;                                              // foot of the slope
+                Vector3 slopeUp = new Vector3(0f, L, -(yF - yW)).normalized;
+                bool  flat = zL < -0.0005f;
+
+                if (flat)
+                    Quad(verts, norms, uvs, tris, Vector3.up,
+                         new Vector3(x0, yF, 0f), new Vector3(x1, yF, 0f),
+                         new Vector3(x1, yF, zL), new Vector3(x0, yF, zL), UvTop);
+                Quad(verts, norms, uvs, tris, slopeUp,
+                     new Vector3(x0, yF, zL), new Vector3(x1, yF, zL),
+                     new Vector3(x1, yW, zS), new Vector3(x0, yW, zS), UvTop);
+                StoneFaces.Tag(kinds, tris, Choice(st => st.outpostSlopeTop));
+                PartLabels.Mark("Slope", verts, tris);
+
+                // Its two sides, facing along the river.
+                foreach (var (x, n) in new[] { (x0, Vector3.left), (x1, Vector3.right) })
+                {
+                    if (flat)
+                        Quad(verts, norms, uvs, tris, n,
+                             new Vector3(x, yW, 0f), new Vector3(x, yW, zL),
+                             new Vector3(x, yF, zL), new Vector3(x, yF, 0f), UvZ);
+                    Tri(verts, norms, uvs, tris, n,
+                        new Vector3(x, yW, zL), new Vector3(x, yW, zS), new Vector3(x, yF, zL), UvZ);
+                }
+                StoneFaces.Tag(kinds, tris, Choice(st => st.outpostSlopeSides));
+                PartLabels.Mark("Slope", verts, tris);
+            }
+            else if (yF - yW > 0.001f)
             {
                 float s  = opening.slopeSign >= 0f ? 1f : -1f;
                 float xA = s > 0f ? g0 : g1;                                    // far edge of the gap
@@ -303,11 +369,13 @@ public class InstallationOutpostMesh : MonoBehaviour
         // stands on the floor, moved off its centre by the offset. Their parts take the stone
         // colours the tower settings give them, and the tower Designation's Scale.
         var designations = new List<StoneDesignation>();
+        var towerParts   = new List<TowerScalePart>();
         StoneFaces.Designate(designations, tris, RiverRunShadingSettings.OutpostAs(shading));
         if (tower != null)
             foreach (var towerBase in TowerBases(width, depth, height, wallThickness, wallHeight,
                                                  towerOffset, columns, columnHeight))
-                tower.Append(verts, norms, uvs, tris, towerBase, kinds, shading, parts);
+                tower.Append(verts, norms, uvs, tris, towerBase, kinds, shading, parts,
+                             towerParts: towerParts, designations: designations);
         StoneFaces.Designate(designations, tris, RiverRunShadingSettings.TowerAs(shading));
 
         var mesh = new Mesh { name = "InstallationOutpost" };
@@ -321,7 +389,8 @@ public class InstallationOutpostMesh : MonoBehaviour
         // mesh's y = 0; the outpost's own lip is the top of its wall, which is what any part left
         // on Auto has its colour worked out from.
         return RiverMeshBuilder.ShadeAsStone(mesh, rimTopY, yT, kinds, parts,
-                                             faceDesignations: designations);
+                                             faceDesignations: designations,
+                                             faceTowerParts: towerParts);
     }
 
     /// <summary>
@@ -343,6 +412,7 @@ public class InstallationOutpostMesh : MonoBehaviour
         public bool  on;
         public float centre, width;          // the gap, along x
         public bool  slope;
+        public bool  slopeFront;             // straight out from the face (-z) instead of along x
         public float slopeSign;              // +1 runs toward +x from the gap
         public float landing, slopeLength;   // the flat part, then the slope, along x
         public float slopeWidth;             // how far the slope reaches out in front of the face
@@ -409,12 +479,15 @@ public class InstallationOutpostMesh : MonoBehaviour
         return t > 0.0001f && wallHeight > 0.0001f ? t : 0f;
     }
 
-    internal const int ColumnSides = 24;
+    // Procedural Generation > Complexity (GeneratedMeshComplexity) — was fixed at 24.
+    internal static int ColumnSides => GeneratedMeshComplexity.Current.OutpostColumnSides;
 
     // The column's round sides, smooth, one column of vertices doubled at the seam so u runs round unbroken.
+    // sides 0 = ColumnSides.
     internal static void AppendColumn(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
-                                      Vector3 centre, float r, float yBottom, float yTop, int sides = ColumnSides)
+                                      Vector3 centre, float r, float yBottom, float yTop, int sides = 0)
     {
+        if (sides <= 0) sides = ColumnSides;
         int start = verts.Count;
         for (int i = 0; i <= sides; i++)
         {
@@ -435,8 +508,9 @@ public class InstallationOutpostMesh : MonoBehaviour
 
     // The flat top of the column, which the tower stands on.
     internal static void AppendColumnCap(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
-                                         Vector3 top, float r, int sides = ColumnSides)
+                                         Vector3 top, float r, int sides = 0)
     {
+        if (sides <= 0) sides = ColumnSides;
         int centre = verts.Count;
         verts.Add(top); norms.Add(Vector3.up); uvs.Add(new Vector2(top.x, top.z));
         for (int i = 0; i <= sides; i++)

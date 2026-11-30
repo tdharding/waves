@@ -1,0 +1,42 @@
+    // ─────────────────────────────────────────────
+    // WALLS
+    // ─────────────────────────────────────────────
+
+    private void GenerateWalls(GameObject parent)
+    {
+        var shading = StoneShading;
+        foreach (var wall in _data.walls)
+        {
+            if (wall == null || wall.nodes.Count < 2) continue;
+
+            string name = $"Wall_{Sanitise(wall.wallId)}";
+            var go = NewChild(parent, name, new Vector3(0f, _data.waterlineY, 0f), Quaternion.identity);
+
+            var nodes  = WallBuilderNodes(wall);
+            var lip    = wall.hasLip && wall.lip != null && wall.lip.height > 0f ? wall.lip : null;
+            var chunks = WallMesh.BuildChunks(nodes, wall.closed, wall.thickness, -_data.depthBelowWater,
+                                              shading, null, null, null, lip);
+
+            for (int k = 0; k < chunks.Count; k++)
+            {
+                var mesh = SaveMesh($"{name}_Chunk{k + 1}", chunks[k]);
+                if (mesh == null) continue;
+                var chunk = MeshPiece(go, $"{name}_Chunk{k + 1}", mesh, _data.stoneMaterial);
+                chunk.AddComponent<MeshCollider>().sharedMesh = mesh;
+            }
+
+            // Lollipop towers on the wall's top — on the column, where the node has one.
+            for (int i = 0; i < wall.nodes.Count; i++)
+            {
+                var n = wall.nodes[i];
+                if (!n.hasTower || n.towerPreset == null) continue;
+
+                var tower = n.towerPreset.Build().Scaled(n.towerScale);
+                var mesh  = SaveMesh($"{name}_Tower{i + 1}", tower.Build(shading));
+                if (mesh == null) continue;
+                var piece = MeshPiece(go, $"{name}_Tower{i + 1}", mesh, _data.stoneMaterial);
+                piece.transform.localPosition = nodes[i].StandOn;
+            }
+        }
+    }
+

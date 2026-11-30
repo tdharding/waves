@@ -2,8 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// A saved copy of the scene's <see cref="LevelSelectLight"/> — where it stands and every number
-/// the Level Select Lighting window sets on it. Not the bakes: those are made from the light in
-/// the scene and saved with the scene.
+/// the Level Select Lighting window sets on it, the Distant Fade Planes included. Not the bakes:
+/// those are made from the light in the scene and saved with the scene.
 ///
 /// The scene's light is still what the world is lit by. The window's Load puts a preset's values
 /// on it; Save writes the light's values back. Kept in the river presets folder with the others.
@@ -29,6 +29,10 @@ public class LevelSelectLightingPreset : ScriptableObject
     [Range(0f, 8f)] public float shadowEdgeSoftness = 1f;
     public int shadowMapSize = 2048;
 
+    // Only the bake size: how the reflections look is on the river water preset now.
+    [Header("Reflections")]
+    public int reflectionMapSize = 2048;
+
     [Header("River Glow")]
     [Range(0f, 10f)] public float glowStrength = 1f;
     [Range(0f, 1f)] public float glowKeepColour = 0f;
@@ -39,6 +43,9 @@ public class LevelSelectLightingPreset : ScriptableObject
     [Header("Soul Path Glow")]
     [Range(1f, 2f)] public float soulGlowResolution = 1f;
     [Range(0f, 10f)] public float soulPoolGlowStrength = 1f;
+
+    [Header("Distant Fade Planes")]
+    public DistantFadeSettings distantFade = new DistantFadeSettings();
 
     /// <summary>Takes every saved value off <paramref name="light"/>.</summary>
     public void CopyFrom(LevelSelectLight light)
@@ -54,6 +61,7 @@ public class LevelSelectLightingPreset : ScriptableObject
         shadowDarkness      = light.shadowDarkness;
         shadowEdgeSoftness  = light.shadowEdgeSoftness;
         shadowMapSize       = light.shadowMapSize;
+        reflectionMapSize      = light.reflectionMapSize;
         glowStrength        = light.glowStrength;
         glowKeepColour      = light.glowKeepColour;
         glowFacing          = light.glowFacing;
@@ -61,6 +69,7 @@ public class LevelSelectLightingPreset : ScriptableObject
         riverGlowResolution = light.riverGlowResolution;
         soulGlowResolution  = light.soulGlowResolution;
         soulPoolGlowStrength = light.soulPoolGlowStrength;
+        (distantFade ??= new DistantFadeSettings()).CopyFrom(light.distantFade);
     }
 
     /// <summary>Puts every saved value on <paramref name="light"/>.</summary>
@@ -77,6 +86,7 @@ public class LevelSelectLightingPreset : ScriptableObject
         light.shadowDarkness      = shadowDarkness;
         light.shadowEdgeSoftness  = shadowEdgeSoftness;
         light.shadowMapSize       = shadowMapSize;
+        light.reflectionMapSize      = reflectionMapSize;
         light.glowStrength        = glowStrength;
         light.glowKeepColour      = glowKeepColour;
         light.glowFacing          = glowFacing;
@@ -84,5 +94,6 @@ public class LevelSelectLightingPreset : ScriptableObject
         light.riverGlowResolution = riverGlowResolution;
         light.soulGlowResolution  = soulGlowResolution;
         light.soulPoolGlowStrength = soulPoolGlowStrength;
+        (light.distantFade ??= new DistantFadeSettings()).CopyFrom(distantFade);
     }
 }

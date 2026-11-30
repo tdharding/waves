@@ -1,0 +1,183 @@
+// Slices of Assets/Editor/LevelDesigner.cs (2026-11-25, before Landscape Maps moved to the Landscape Maps Tuner).
+// Each block: the lines that called into the designer's Landscape Maps painting, with a little context.
+// Line numbers are as they were on that day.
+
+12-public partial class LevelDesigner : DesignerCore
+13-{
+14-    // ── Modes ─────────────────────────────────────────────────────
+15:    private enum DesignerMode { Draw, Select, Junction, Obstacle, Landscape, SoulRoute, Pipe, Perch, Wall, Spike, FogZone, Structure, RiverSelect, PipeSelect, LandscapeMaps, NomKabarTree, BlobStructure, StructureSphere, Lake, OrbOfOmalon, Cameras }
+16-
+17-    // ── Data ──────────────────────────────────────────────────────
+18-    private LevelSelectDesignerData _sourceData; // The actual asset on disk
+--
+60-        if (_sourceData == null || _data == null) return;
+61-
+62-        // The landscape maps live in their own preset — offered here so a Save doesn't leave them behind.
+63:        if (!SaveLandscapeMapsWithDesigner()) return;
+64-        if (!hasUnsavedChanges) { Repaint(); return; }   // only the maps needed saving
+65-
+66-        Undo.RecordObject(_sourceData, "Save Level Designer Changes");
+--
+525-        FogZoneSceneEnable();
+526-        CameraInfluenceSceneEnable();
+527-        ChangeLogEnable();
+528:        EditorApplication.update += LandscapeMapsRemindToSave;
+529-    }
+530-
+531-    private void OnDisable()
+--
+544-        CameraInfluenceSceneDisable();
+545-        FlushTowerRebuilds();
+546-        ChangeLogDisable();
+547:        EditorApplication.update -= LandscapeMapsRemindToSave;
+548-        DestroyLandscapeMap();
+549:        DestroyLandscapeMapsOverlay();
+550-
+551-        // Hand the world back to the scene's own data, which the pump reads once this is gone.
+552-        LevelSelectAestheticsPump.Preview = null;
+--
+565-        DropTowerRebuilds();
+566-
+567-        // A painted stroke undone (or redone) reaches the scene's tiles.
+568:        PushLandscapeMapsAfterUndo();
+569-
+570-        MarkDirtyUnlogged();
+571-        Repaint();
+--
+579-    private void OnGUI()
+580-    {
+581-        using var mapsTimingDbg = Event.current.type == EventType.Repaint
+582:            ? LandscapeMapsTimingDbg.Time(LandscapeMapsTimingDbg.Repaint) : default;   // TEMPORARY
+583-        WatchPlaytestPick();
+584-
+585-        // The Landscape Maps brush follows the mouse. Kept in step here, not only on a mode switch,
+586-        // because a recompile hands back the window with it off while the mode stays the same.
+587:        bool wantMoves = _mode == DesignerMode.LandscapeMaps;
+588-        if (wantsMouseMove != wantMoves) wantsMouseMove = wantMoves;
+589-
+590-        if (Event.current.type == EventType.Layout)
+--
+642-            }
+643-        }
+644-
+645:        if (hasUnsavedChanges || LandscapeMapsUnsaved)
+646-        {
+647-            GUI.backgroundColor = new Color(0.7f, 1f, 0.7f);
+648-            if (GUILayout.Button("Save", EditorStyles.toolbarButton, GUILayout.Width(40)))
+--
+794-        _addingRippleArea = false;
+795-        if (_mode == DesignerMode.FogZone || newMode == DesignerMode.FogZone) SceneView.RepaintAll();
+796-        _mode = newMode;
+797:        if (InLandscapeMode) _landscapeVariant = _mode;
+798:        _isPaintingLandscapeMap = false;
+799:        wantsMouseMove = _mode == DesignerMode.LandscapeMaps;   // the brush follows the mouse
+800-        ClearPicked();   // what the Select tool picked goes with it (the panel keeps what it shows)
+801-        if (_isDrawingPipe) FinishDrawingPipe();
+802-        if (_isDrawingWall) FinishDrawingWall();
+--
+1031-        }
+1032-
+1033-        // Landscape Maps shows only its own panel.
+1034:        if (_mode == DesignerMode.LandscapeMaps)
+1035-        {
+1036:            DrawLandscapeMapsPanel();
+1037-            EndSelectionScroll(_leftScroll);
+1038-            EditorGUILayout.EndVertical();
+1039-            return;
+--
+4912-        {
+4913-            Handles.BeginGUI();
+4914-            DrawLandscapeTilesOnCanvas();
+4915:            DrawLandscapeMapsOverlay();
+4916-
+4917-            // Landscape mode sees the ground through the river structures and can leave whole
+4918-            // layers out (Level Select Settings > Landscape > Landscape Mode).
+--
+4962-            DrawCanvasPings();   // the Cameras tab's Map buttons (CamerasTab.cs)
+4963-            DrawInProgressPath();
+4964-            DrawHillPointsOnTop();
+4965:            DrawLandscapeMapsBrush();
+4966-            Handles.EndGUI();
+4967-        }
+4968-
+--
+4983-                DesignerMode.Junction => "Click a node to toggle JunctionSplit",
+4984-                DesignerMode.Obstacle => "Click along a path to place an obstacle gate",
+4985-                DesignerMode.Landscape => "Landscape mode — set tile prefab & counts in left panel, then GENERATE",
+4986:                DesignerMode.LandscapeMaps => CanEditLandscapeMaps ? "Click and drag to paint the open map — Height or Noise tab in the left panel"
+4987-                                                                   : "Load the Active Preset in the left panel to paint",
+4988-                DesignerMode.SoulRoute => "Click points in travel order — arenas included — Shift+click sets the origin pool",
+4989-                DesignerMode.Perch     => "Click to drop an angel perch — click one to select — Delete to remove",
+--
+5048-        // Track Space key — consume it so it doesn't trigger Unity shortcuts (shared core)
+5049-        HandleSpaceKey(e, inCanvas);
+5050-
+5051:        if (!inCanvas && !_canvasFocused && !_isDraggingNode && !_isSlidingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree && !_isDraggingBlobStructure && !_isDraggingStructureSphere && !_isDraggingOrbOfOmalon &&!_isDraggingStructure && !_isDraggingLakePoint && !IsSelectDragging && !_isPanning && !_isPaintingLandscapeMap) return;
+5052-
+5053-        // Space + left-drag or middle-mouse pans, the scroll wheel zooms, and the hand cursor
+5054-        // shows while Space is held (shared core)
+--
+5058-        // Don't dispatch to mode handlers while space-panning
+5059-        if (_spaceHeld || _isPanning) return;
+5060-
+5061:        if (!inCanvas && !_isDraggingNode && !_isSlidingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree && !_isDraggingBlobStructure && !_isDraggingStructureSphere && !_isDraggingOrbOfOmalon &&!_isDraggingStructure && !_isDraggingFogZone && !_isDraggingLakePoint && !IsSelectDragging && !_isPaintingLandscapeMap) return;
+5062-
+5063-        // Picking the boat's start node takes the click before anything else.
+5064-        if (HandleBoatStartPick(e)) return;
+--
+5076-            case DesignerMode.Junction: HandleJunctionMode(e); break;
+5077-            case DesignerMode.Obstacle: HandleObstacleMode(e); break;
+5078-            case DesignerMode.Landscape: HandleLandscapeMode(e); break;
+5079:            case DesignerMode.LandscapeMaps: HandleLandscapeMapsMode(e); break;
+5080-            case DesignerMode.SoulRoute: HandleSoulRouteMode(e); break;
+5081-            case DesignerMode.Pipe:      HandlePipeMode(e);      break;
+5082-            case DesignerMode.Perch:     HandlePerchMode(e);     break;
+--
+8127-        genTiming.Step("Wire scene objects");
+8128-
+8129-        // Map painting held back by Lock Generate reaches the ground, and what stands on it is re-stood.
+8130:        if (HeldChanges.Contains(new HeldChange(LandscapeMapsKind, "", "").Key)) HandHeldLandscapeMaps(settle: true);
+8131-        GenerateLandscapeTiles();
+8132-        genTiming.Step("Landscape tiles");
+8133-        RefreshLandscapeInfluence(placeSpikes: false);   // the hill sync below places them
+--
+12174-
+12175-        // The painted maps follow the tile area wherever it is moved or resized.
+12176-        if (_mapTool == null) _mapTool = FindLandscapeTool();
+12177:        KeepLandscapeMapAreaInStep();
+12178-
+12179-        // The height map, when on, stands in for the flat tile fill and the hill discs.
+12180-        bool mapShown = DrawLandscapeMapOnCanvas();
+
+// ── Assets/Editor/LevelDesigner.GenerateLock.cs ──
+60-        { "ApplyLandscapeHeight",       ("Landscape",       0) },
+61-        { "ApplyLandscapeSubdivisions", ("Landscape",       0) },
+62:        { LandscapeMapsKind,            ("Landscape",       0) },
+63-        { "ApplyRunType",               ("Rivers",          1) },
+64-        { "RebuildRunMeshes",           ("Rivers",          2) },
+--
+147-            case "ApplyLandscapeHeight":       return "Landscape height";
+148-            case "ApplyLandscapeSubdivisions": return "Landscape subdivisions";
+149:            case LandscapeMapsKind:            return "Landscape maps (painted height and noise)";
+150-            case "RefreshLandscapeInfluence":  return "River influence on the landscape";
+151-            case "ApplyRunType":               return "Run type — " + Path(c.id);
+--
+271-            case "ApplyLandscapeHeight":       ApplyLandscapeHeight(); break;
+272-            case "ApplyLandscapeSubdivisions": ApplyLandscapeSubdivisions(); break;
+273:            case LandscapeMapsKind:            HandHeldLandscapeMaps(settle: true); break;
+274-            case "RefreshLandscapeInfluence":  RefreshLandscapeInfluence(c.extra != "False"); break;
+275-            case "ApplyRunType":               ApplyRunType(_data.paths.Find(p => p.pathId == id)); break;
+
+// ── Assets/Editor/LevelDesigner.NewLevel.cs ──
+65-
+66-        // World2's unsaved edits: saved first, so the new level starts from them, or left behind.
+67:        if (hasUnsavedChanges || LandscapeMapsUnsaved)
+68-        {
+69-            int pick = EditorUtility.DisplayDialogComplex("New Level",
+
+// ── Assets/Editor/LevelDesigner.LandscapeMap.cs ──
+62-        if (_data.landscapeTilesX <= 0 || _data.landscapeTilesZ <= 0 || _data.landscapeTileSize <= 0) return false;
+63-
+64:        bool interacting = _isDraggingHillPoint || _isPaintingLandscapeMap || GUIUtility.hotControl != 0;
+65-        UpdateLandscapeMap(interacting);
+66-        if (_mapTexture == null) return false;

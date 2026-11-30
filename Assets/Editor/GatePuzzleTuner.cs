@@ -13,9 +13,9 @@ using UnityEngine;
 ///
 /// The shape is baked into the generated puzzle, so a shape edit asks the designer to rebuild the
 /// rim nodes whose screens wear the preset (as the Doorway Tuner does for pool walls). The stone of
-/// each part is picked in the Run Shading Tuner's Gate Puzzles Designation.
+/// each part is picked in the NomKabar Structure Material Tuner's Gate Puzzles Designation.
 /// </summary>
-public class GatePuzzleTuner : EditorWindow
+public class GatePuzzleTuner : EditorWindow, ITunerFreshLoad
 {
     public const string Folder = "Assets/ScriptsData/DataScripts/GatePuzzlePresets";
 
@@ -28,7 +28,7 @@ public class GatePuzzleTuner : EditorWindow
     public static void Open(GatePuzzlePreset preset)
     {
         var w = GetWindow<GatePuzzleTuner>("Gate Puzzle Tuner");
-        if (preset != null && preset != w.activePreset) w.SetActivePreset(preset);
+        if (preset != null && preset != w.activePreset && PresetEditing.ConfirmLeave(w)) w.SetActivePreset(preset);
         w.Show();
     }
 
@@ -43,6 +43,9 @@ public class GatePuzzleTuner : EditorWindow
     // asks for a rebuild and an edit to play, sound or cinematic alone does not.
     private GatePuzzlePreset _builtShape;
 
+    // The Lock beside Apply Live: shape edits wait for Generate instead of rebuilding.
+    [SerializeField] private TunerGenerateLock _generateLock = new TunerGenerateLock();
+
     private SerializedObject _so;
     private readonly TunerUnsavedReminder _saveReminder = new TunerUnsavedReminder(nameof(GatePuzzleTuner));
     private Vector2          _scroll;
@@ -53,6 +56,9 @@ public class GatePuzzleTuner : EditorWindow
 
     private void OnEnable()
     {
+        _generateLock ??= new TunerGenerateLock();
+        _generateLock.ForWindow(nameof(GatePuzzleTuner));
+
         if (working == null)
         {
             working = CreateInstance<GatePuzzlePreset>();
@@ -98,13 +104,13 @@ public class GatePuzzleTuner : EditorWindow
             GatePuzzlePreset.SetLive(activePreset, working);
         else
             GatePuzzlePreset.EndLive();
-        Refresh();
+        _generateLock.Bypass(Refresh);
     }
 
     private void HandBack()
     {
         GatePuzzlePreset.EndLive();
-        Refresh();
+        _generateLock.Bypass(Refresh);
     }
 
     // Anything showing the live values is drawn again; the screens' puzzles are rebuilt by the
@@ -131,13 +137,15 @@ public class GatePuzzleTuner : EditorWindow
     {
         if (activePreset == null || _builtShape == null) return;
         var shown = GatePuzzlePreset.Resolve(activePreset);
-        if (shown.SameShape(_builtShape)) return;
+        if (shown.SameShape(_builtShape)) { _generateLock.Clear(); return; }
+        if (_generateLock.Hold()) return;   // locked: waits for Generate
 
         _builtShape.CopySettingsFrom(shown);
         GatePuzzlePreset.ShapeEdited(activePreset);
     }
 
-    private bool ApplyLive
+    /// <summary>The Apply Live switch — also flipped by the Editor Load Monitor.</summary>
+    public bool ApplyLive
     {
         get => applyLive;
         set
@@ -175,6 +183,7 @@ public class GatePuzzleTuner : EditorWindow
         using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
         {
             GUILayout.FlexibleSpace();
+            _generateLock.DrawToolbar(applyLive, RebuildIfShapeMoved);
             ApplyLive = GUILayout.Toggle(applyLive, "Apply Live",
                                          EditorStyles.toolbarButton, GUILayout.Width(80));
         }
@@ -189,7 +198,7 @@ public class GatePuzzleTuner : EditorWindow
 
         EditorGUILayout.HelpBox(
             "The shape is built into the river: with Apply Live on, the screens wearing this preset " +
-            "rebuild after the Rebuild Delay (the Level Select Designer must be open). Each part's stone is picked in the Run Shading Tuner > Designation: Gate Puzzles.",
+            "rebuild after the Rebuild Delay (the Level Designer must be open). Each part's stone is picked in the NomKabar Structure Material Tuner > Designation: Gate Puzzles.",
             MessageType.None);
 
         Section("Backdrop", "The slab across the screen the grooves and cups are cut into.");
@@ -221,7 +230,7 @@ public class GatePuzzleTuner : EditorWindow
         Field(nameof(GatePuzzlePreset.rodLength), "Length");
         Field(nameof(GatePuzzlePreset.rodWidth),  "Width");
 
-        Section("Material", "Over the Run Shading Tuner's Gate Puzzles Designation, on these screens only. Live — no rebuild.");
+        Section("Material", "Over the NomKabar Structure Material Tuner's Gate Puzzles Designation, on these screens only. Live — no rebuild.");
         Field(nameof(GatePuzzlePreset.overrideScale), "Override Scale");
         using (new EditorGUI.DisabledScope(!working.overrideScale))
             Field(nameof(GatePuzzlePreset.textureScale), "Scale");
@@ -275,7 +284,7 @@ public class GatePuzzleTuner : EditorWindow
             var picked = LevelSelectRiverPresetLibrary.DrawPicker(
                 new GUIContent("Active Preset",
                                "The gate puzzle presets kept in " + Folder + ". A screen wears whichever " +
-                               "the Level Select Designer gives it."),
+                               "the Level Designer gives it."),
                 activePreset, Folder);
 
             var chosen = (GatePuzzlePreset)EditorGUILayout.ObjectField(
@@ -300,7 +309,7 @@ public class GatePuzzleTuner : EditorWindow
         {
             EditorGUILayout.HelpBox(
                 "Assign a preset to enable Load and Save, or tune first and Save as New. Apply Live " +
-                "drives the screens wearing the active preset (Level Select Designer > a rim node's " +
+                "drives the screens wearing the active preset (Level Designer > a rim node's " +
                 "Screen > Interact > Shows: Gate Puzzle > Preset).",
                 MessageType.Info);
         }
@@ -333,6 +342,16 @@ public class GatePuzzleTuner : EditorWindow
             AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(activePreset)));
     }
 
+    // Unity just opened: throw away the values the window carried over and load them fresh from
+    // the preset in the Active Preset row (the designer names none for this tuner as a whole).
+    public void FreshLoad(LevelSelectDesignerData designer)
+    {
+        TunerFreshLoad.Logged(nameof(GatePuzzleTuner), activePreset, false);
+        if (activePreset == null) return;
+
+        LoadFromPreset();
+    }
+
     private void LoadFromPreset()
     {
         if (activePreset == null) return;
@@ -361,7 +380,7 @@ public class GatePuzzleTuner : EditorWindow
         EditorUtility.SetDirty(activePreset);
         AssetDatabase.SaveAssetIfDirty(activePreset);
         GatePuzzlePreset.Changed();
-        Refresh();
+        _generateLock.Bypass(Refresh);
 
         Debug.Log($"[GatePuzzleTuner] Saved to {activePreset.name}");
     }

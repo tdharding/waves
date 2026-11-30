@@ -28,10 +28,14 @@ float4 _LandscapeSpikeGroove;
 // Colour   : the spike, in its variant, grained, lit and grooved.
 // BentNormal : Normal bent by the spikes' variant's normal map decal groups — the one the
 //            light is worked out from, handed out for the River Glow.
+// ShadowKey : the spikes' variant's Shadow Gradient, for the Level Select Shadow.
 void LevelSelectSpikeShading_float(float3 Normal, float3 WorldPos, float4 UV2,
-                                   out float3 Colour, out float3 BentNormal)
+                                   out float3 Colour, out float3 BentNormal, out float4 ShadowKey)
 {
     float3 n = normalize(Normal);
+
+    float spikeRow = LandscapeVariantIndex(_LandscapeSpikeVariant);
+    ShadowKey = float4(LSSHADOW_SHEET_LANDSCAPE, spikeRow, spikeRow, 0.0);
 
     float3 stone = LandscapeVariant(_LandscapeSpikeVariant, WorldPos, n);
 
@@ -54,12 +58,14 @@ void LevelSelectSpikeShading_float(float3 Normal, float3 WorldPos, float4 UV2,
 }
 
 void LevelSelectSpikeShading_half(half3 Normal, half3 WorldPos, half4 UV2,
-                                  out half3 Colour, out half3 BentNormal)
+                                  out half3 Colour, out half3 BentNormal, out half4 ShadowKey)
 {
     float3 colour, bent;
-    LevelSelectSpikeShading_float(Normal, WorldPos, UV2, colour, bent);
+    float4 key;
+    LevelSelectSpikeShading_float(Normal, WorldPos, UV2, colour, bent, key);
     Colour     = colour;
     BentNormal = bent;
+    ShadowKey  = key;
 }
 
 #endif

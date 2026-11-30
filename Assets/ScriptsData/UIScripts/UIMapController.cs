@@ -230,7 +230,7 @@ public void ApplyRefPlaneRotation()
 
     if (!MapProjection.IsReady) return;
 
-    Transform boat = LevelDataController.Instance?.GetBoatRoot();
+    Transform boat = LevelScene.Current?.GetBoatRoot();
 
     UpdateMapZoom(boat);
     UpdateSplineLineWidths();

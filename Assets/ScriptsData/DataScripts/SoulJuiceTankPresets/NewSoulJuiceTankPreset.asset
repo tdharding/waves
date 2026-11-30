@@ -50,6 +50,7 @@ MonoBehaviour:
       splashCellDensityEnd: 71.8
       splashMaxRadius: 3.02
       poolFillRadius: 0.075
+      poolFillEdgeSoftness: 0.886
       poolFillBrightness: 1.71
       poolFillGrainSize: 0.1
       poolFillGrainStrength: 0.356

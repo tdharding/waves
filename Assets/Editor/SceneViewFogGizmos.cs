@@ -82,7 +82,8 @@ static class SceneViewFogGizmos
         Vector2 b2 = mgr.BoatCentreXZ;
         Vector3 boat = new Vector3(b2.x, y, b2.y);
 
-        using (new Handles.DrawingScope())
+        // With no arguments the struct's constructor never runs and Dispose zeroes Handles.matrix.
+        using (new Handles.DrawingScope(Handles.color))
         {
             if (Get(Layer.PaintedArea))
             {

@@ -16,11 +16,11 @@ public class OrbOfOmalonVisual : MonoBehaviour
 
     void Start()
     {
-        if (LevelDataController.Instance == null)
+        if (LevelScene.Current == null)
             return;
 
-        waterTransform = LevelDataController.Instance.GetWaveTransform();
-        boatRoot = LevelDataController.Instance.GetBoatRoot();
+        waterTransform = LevelScene.Current.GetWaveTransform();
+        boatRoot = LevelScene.Current.GetBoatRoot();
 
         if (!waterTransform || !boatRoot)
             return;

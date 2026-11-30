@@ -20,6 +20,7 @@ public class LevelSelectCameraControllerEditor : Editor
         EditorGUILayout.PropertyField(serializedObject.FindProperty("followTargetVerticalOffset"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("defaultZoom"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("followCatchUpTime"));
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("resetToFollowDefaultDuration"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("defaultVerticalFOV"));
         bool followSettingsChanged = EditorGUI.EndChangeCheck();
 
@@ -46,6 +47,25 @@ public class LevelSelectCameraControllerEditor : Editor
 
         EditorGUILayout.Space();
 
+        // 1d. Angel View — the key's camera above the angel, looking down the line to the boat
+        EditorGUILayout.LabelField("Angel View Settings", EditorStyles.boldLabel);
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("angelViewKey"));
+        var angelPreset = serializedObject.FindProperty("angelCameraPreset");
+        var pickedAngel = DesignerCore.DrawPresetRow(
+            new GUIContent("Angel Camera Preset", angelPreset.tooltip),
+            (AngelCameraPreset)angelPreset.objectReferenceValue, AngelCameraTuner.Folder, "Angel Camera",
+            () => DesignerCore.CopyOfPreset((AngelCameraPreset)angelPreset.objectReferenceValue),
+            made =>
+            {
+                if (controller == null) return;
+                Undo.RecordObject(controller, "New Angel Camera Preset");
+                controller.angelCameraPreset = made;
+                EditorUtility.SetDirty(controller);
+            });
+        if (pickedAngel != angelPreset.objectReferenceValue) angelPreset.objectReferenceValue = pickedAngel;
+
+        EditorGUILayout.Space();
+
         // 2. Other Properties
         EditorGUILayout.LabelField("Base Settings", EditorStyles.boldLabel);
         EditorGUILayout.PropertyField(serializedObject.FindProperty("cam"));
@@ -54,6 +74,7 @@ public class LevelSelectCameraControllerEditor : Editor
         EditorGUILayout.PropertyField(serializedObject.FindProperty("zoomSpeed"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("boatControl"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("orbitSpeed"));
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("orbitingMouseSensitivity"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("pitchMin"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("pitchMax"));
         EditorGUILayout.PropertyField(serializedObject.FindProperty("lockCursorWhileOrbiting"));

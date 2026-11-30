@@ -1,0 +1,37 @@
+    /// <summary>
+    /// The lake's banks for the boat: a wall wherever its stone — or an island's ground — comes
+    /// up through the water, traced off the faces themselves as a pool's are, each looking out
+    /// over the water it holds in. Open across each river's mouth, where that river's own banks
+    /// carry on.
+    /// </summary>
+    public static Mesh BuildLakeBanks(LakeSettings s, IList<LakeShape.Island> islands)
+    {
+        var walls = new MeshBuild();
+        var stone = LakeStone(s, out _);
+
+        float botY = -Mathf.Max(0.01f, s.floorDepth) - 0.05f;
+        foreach (var m in s.mouths) if (m.profile != null) botY = Mathf.Min(botY, -m.profile.riverDepth);
+        float topY = 0.05f;
+
+        Vector2 mid = Vector2.zero;
+        foreach (var p in s.outline) mid += p;
+        if (s.outline.Count > 0) mid /= s.outline.Count;
+
+        foreach (var piece in stone.Shoreline(-s.waterLevel, new Vector3(mid.x, 0f, mid.y)))
+            Wall(walls, piece.a, piece.c, botY, topY, piece.water);
+
+        if (islands != null)
+            foreach (var isl in islands)
+            {
+                if (isl?.nodes == null || isl.nodes.Length == 0) continue;
+                var ground = new MeshBuild();
+                var mesh   = BuildLakeIsland(isl, s.edge);
+                var v = mesh.vertices; var t = mesh.triangles;
+                for (int i = 0; i + 2 < t.Length; i += 3) ground.Tri(v[t[i]], v[t[i + 1]], v[t[i + 2]]);
+                Rect box = isl.Bounds();
+                foreach (var piece in ground.Shoreline(-s.waterLevel, new Vector3(box.xMin, 0f, box.yMin)))
+                    Wall(walls, piece.a, piece.c, botY, topY, piece.water);
+            }
+
+        return walls.ToMesh("LakeBanks");
+    }

@@ -79,6 +79,11 @@ public class SoulJuiceTap
              "by the soul zone's Width.")]
     [Range(0f, 1f)] public float poolFillRadius = 1f;
 
+    [Tooltip("How much of the pool fill fades out softly at its edge, as a part of its radius in from " +
+             "the edge: 0 = a hard edge, 1 = soft all the way from the middle. In place of the soul " +
+             "zone's Fade Start (0.886 = its 0.114).")]
+    [Range(0f, 1f)] public float poolFillEdgeSoftness = 0.886f;
+
     [Tooltip("Brightness of the zone filling the pool's water round the tower, in place of the soul " +
              "zone's Brightness. Above 1 pushes it brighter than the image. Only the colour — how " +
              "much of the water it covers stays the same.")]
@@ -92,7 +97,8 @@ public class SoulJuiceTap
              "its lightest flecks are white.")]
     [Range(0f, 1f)] public float poolFillGrainStrength = 0.5f;
 
-    [Tooltip("World units per second the grain flows across the pool fill.")]
+    [Tooltip("World units per second the grain spreads out across the pool fill in circles from where " +
+             "the tap's waterfall meets the water (the tank's middle with no waterfall).")]
     public float poolFillGrainSpeed = 0.3f;
 
     public SoulJuiceTap Clone() => (SoulJuiceTap)MemberwiseClone();

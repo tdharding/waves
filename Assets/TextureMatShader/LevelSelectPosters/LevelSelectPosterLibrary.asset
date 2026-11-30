@@ -17,3 +17,5 @@ MonoBehaviour:
     image: {fileID: 3586721709750568807, guid: 96bc969302a83f94db9b92d537cf5958, type: 3}
   - posterName: 2ndPoster
     image: {fileID: 3401968630788758777, guid: ab2c1f099e6623a448c67fd3898f4fa9, type: 3}
+  - posterName: PuzzleLife1
+    image: {fileID: -6098842019043694381, guid: 7f0cd0ec83a77ea438dee7068643916b, type: 3}

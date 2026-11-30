@@ -196,7 +196,7 @@ public Camera mainCamera;
     {
         if (boat == null) return;
 
-        var ldc = LevelDataController.Instance;
+        var ldc = LevelScene.Current;
         if (ldc == null) return;
 
         // Try to get thresholds from the BaselineMarker
@@ -228,7 +228,7 @@ public Camera mainCamera;
 #if UNITY_EDITOR
     private void OnDrawGizmosSelected()
     {
-        var ldc = LevelDataController.Instance;
+        var ldc = LevelScene.Current;
         Vector3 centre = ldc != null ? ldc.GetArenaCentre() : transform.position;
 
         var spawner = Object.FindFirstObjectByType<LevelSpawner>();

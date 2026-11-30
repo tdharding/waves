@@ -27,13 +27,17 @@ public static class TunerLoadedPreset
         return before;
     }
 
-    /// <summary>The red box under the row, while the row's preset is not the one loaded.</summary>
-    public static void DrawNotLoaded(Object active, Object loaded, string loadButton = "Load")
+    /// <summary>
+    /// The red box under the row, while the row's preset is not the one loaded.
+    /// <paramref name="reason"/> replaces "the fields may hold defaults" when the tuner knows why.
+    /// </summary>
+    public static void DrawNotLoaded(Object active, Object loaded, string loadButton = "Load",
+                                     string reason = null)
     {
         if (active == null || active == loaded) return;
 
         EditorGUILayout.HelpBox(
-            $"Values not loaded from '{active.name}' — the fields may hold defaults. " +
+            $"Values not loaded from '{active.name}' — {reason ?? "the fields may hold defaults"}. " +
             $"Press {loadButton} before Save.",
             MessageType.Error);
     }

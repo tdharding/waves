@@ -116,6 +116,16 @@ public class FogMap : ScriptableObject
              "its Circle Radius and Circle Feather.")]
     public bool screenCircleOcclusion = true;
 
+    [Tooltip("The fog's Screen Circle with the camera zoomed all the way OUT (its Max Distance), as " +
+             "a share of the screen's height. The fog's own: other Screen Circle pieces keep the " +
+             "CameraOccluderFader's Circle Radius, and the fog keeps its Circle Feather.")]
+    [Range(0f, 1f)] public float screenCircleRadiusMin = 0.2f;
+
+    [Tooltip("The fog's Screen Circle with the camera zoomed all the way IN (its Min Distance, or " +
+             "closer), as a share of the screen's height. In between, the circle follows the " +
+             "camera's distance in a straight line from this to Min Radius.")]
+    [Range(0f, 1f)] public float screenCircleRadiusMax = 0.2f;
+
     [Header("Boat Mask")]
     [Tooltip("How far from the boat fog is drawn at all. Beyond this a mass paints nothing, so a " +
              "map can allocate fog across open water and only the near ones cost anything.")]
@@ -424,6 +434,10 @@ public class FogMap : ScriptableObject
              "hundreds gives a fine tooth; under ten is broad cloudy blotching.")]
     [Range(0.5f, 400f)] public float grainScale = 12f;
 
+    [Tooltip("The colour the grain's specks lean toward, and away from in between. Black is the " +
+             "plain lighten-and-darken grain; white on dark fog gives light specks.")]
+    public Color grainColour = Color.black;
+
     [Header("Edge Shadow")]
     [Tooltip("How far in from the fog's edge the shadow reaches. Small hugs the outline; large " +
              "spreads it into the body.")]
@@ -433,6 +447,46 @@ public class FogMap : ScriptableObject
              "so a lit rim and lamp glow still show over it. Above 1 the black spreads further in " +
              "and the body darkens more.")]
     [Range(0f, 4f)] public float edgeShadowStrength = 0.5f;
+
+    [Header("Shadow")]
+    [Tooltip("What the fog turns into in the Level Select Light's baked shadows: each pixel's " +
+             "brightness is looked up along the gradient — dark tones at its left, light at its " +
+             "right — and takes that colour, by as much as the light's Shadow Darkness. Solid " +
+             "black is the plain shadow. Not on the material: pushed by the fog manager every " +
+             "frame, whether or not Override Look is on.")]
+    public Gradient shadowGradient = LevelSelectShadowGradients.Black();
+
+    // Whether the Shadow Gradient has been set at all. Off on a map saved before there were
+    // Shadow Gradients, which then gets the plain black one.
+    [HideInInspector] public bool shadowGradientSet;
+
+    [Header("Light")]
+    [Tooltip("What the fog turns into out in the Level Select Light's light: each pixel's " +
+             "brightness is looked up along the gradient — dark tones at its left, light at its " +
+             "right — and takes that colour, in full wherever the light falls. Black to white " +
+             "leaves a grey fog as it is. Not on the material: pushed by the fog manager every " +
+             "frame, whether or not Override Look is on.")]
+    public Gradient lightGradient = LevelSelectShadowGradients.BlackToWhite();
+
+    // Whether the Light Gradient has been set at all. Off on a map saved before the fog had one,
+    // which then gets black to white — the fog as it was.
+    [HideInInspector] public bool lightGradientSet;
+
+    /// <summary>A map saved before Shadow Gradients takes the plain black one — the plain shadow
+    /// it always had — and one saved before Light Gradients takes black to white.</summary>
+    public void EnsureShadowGradient()
+    {
+        if (!shadowGradientSet || shadowGradient == null)
+        {
+            shadowGradient    = LevelSelectShadowGradients.Black();
+            shadowGradientSet = true;
+        }
+        if (!lightGradientSet || lightGradient == null)
+        {
+            lightGradient    = LevelSelectShadowGradients.BlackToWhite();
+            lightGradientSet = true;
+        }
+    }
 
     /// <summary>
     /// The reverse of ApplyLook: read every Look value OFF the material and into this map.
@@ -462,6 +516,8 @@ public class FogMap : ScriptableObject
         edgeShadowStrength  = fogMaterial.GetFloat("_EdgeShadowStrength");
         fogColour           = fogMaterial.GetColor("_FogColor");
         litColour           = fogMaterial.GetColor("_LightColor");
+        if (fogMaterial.HasProperty("_GrainColor"))
+            grainColour     = fogMaterial.GetColor("_GrainColor");
     }
 
     public void ApplyLook()
@@ -485,6 +541,7 @@ public class FogMap : ScriptableObject
         fogMaterial.SetFloat("_EdgeShadowStrength", edgeShadowStrength);
         fogMaterial.SetColor("_FogColor", fogColour);
         fogMaterial.SetColor("_LightColor", litColour);
+        fogMaterial.SetColor("_GrainColor", grainColour);
     }
 
     void OnValidate()

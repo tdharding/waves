@@ -1,0 +1,7 @@
+=== 2026-11-29 14:54:34  ·  LevelSelectLightingWindow  ·  unsaved-changes prompt on close
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/InteriorLevelLightingPreset1.asset
+Previous file kept as: 2026-11-29 14-54-34.asset
+2 changes (old → new):
+  • Reflection Gradient: edited
+  • Reflection Gradient Set: Off → On
+

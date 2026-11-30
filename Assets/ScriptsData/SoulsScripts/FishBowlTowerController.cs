@@ -89,7 +89,7 @@ public class FishBowlTowerController : MonoBehaviour
     void Start()
     {
         // Resolve the real water surface (the wave mesh) — the same source the fish follow.
-        var ldc = LevelDataController.Instance;
+        var ldc = LevelScene.Current;
         if (ldc != null) _waterTransform = ldc.GetWaveTransform();
         if (_waterTransform != null)
         {

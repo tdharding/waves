@@ -1,0 +1,141 @@
+    /// <summary>
+    /// The lake's floor inside the foot of the bank: Basin Rings rings, each the foot of the bank
+    /// drawn in toward the lake's middle (the point furthest from any shore) and a little deeper,
+    /// down to that middle at Basin Depth below the foot. Each ring carries points in step with
+    /// its length — fewer the further in — so the middle stays light. No rings is the old flat
+    /// floor. Returns how far below the foot the middle went.
+    /// </summary>
+    private static float BuildLakeBasin(MeshBuild b, LakeFrame f, LakeSettings s, List<Vector3> foot)
+    {
+        int n     = foot.Count;
+        int rings = Mathf.Max(0, s.basinRings);
+        if (rings == 0 || n < 3) { FillFlat(b, foot, up: true); return 0f; }
+
+        float depth = Mathf.Max(0f, s.basinDepth);
+        float top   = f.hs[f.K - 1];
+
+        var loop = new List<Vector2>(n);
+        foreach (var p in foot) loop.Add(Flat2(p));
+
+        // How far round the foot each of its points is, 0 to 1 — every ring is read off this, so
+        // a ring's points stand straight in from the foot's toward the middle.
+        var   u     = new float[n];
+        float total = 0f;
+        for (int i = 1; i < n; i++) { total += Vector2.Distance(loop[i - 1], loop[i]); u[i] = total; }
+        total += Vector2.Distance(loop[n - 1], loop[0]);
+        if (total < 1e-5f) { FillFlat(b, foot, up: true); return 0f; }
+        for (int i = 1; i < n; i++) u[i] /= total;
+
+        Vector2 FootAt(float t)
+        {
+            int lo = 0, hi = n;                       // u[lo] <= t < u[lo + 1] (u[n] = 1)
+            while (hi - lo > 1) { int m = (lo + hi) >> 1; if (u[m] <= t) lo = m; else hi = m; }
+            float a = u[lo], c = lo + 1 < n ? u[lo + 1] : 1f;
+            float k = c - a > 1e-9f ? (t - a) / (c - a) : 0f;
+            return Vector2.Lerp(loop[lo], loop[(lo + 1) % n], k);
+        }
+
+        Vector2 middle = BasinMiddle(loop);
+        float   reach  = 0f;
+        foreach (var p in loop) reach += Vector2.Distance(p, middle);
+        reach /= n;
+
+        // Points round a ring about as far apart as the rings are, never finer than the mesh.
+        float spacing = Mathf.Max(reach / (rings + 1), 2f * Mathf.Max(0.005f, s.edge));
+
+        // Deepest in the middle, levelling off there: a bowl.
+        float DepthAt(float t) => top - depth * (1f - (1f - t) * (1f - t));
+
+        var outer  = foot;
+        var outerU = u;
+        for (int j = 1; j <= rings; j++)
+        {
+            float t     = (float)j / (rings + 1);
+            int   count = Mathf.Max(8, Mathf.CeilToInt(total * (1f - t) / spacing));
+            var   pts   = new List<Vector3>(count);
+            var   us    = new float[count];
+            float y     = DepthAt(t);
+            for (int k = 0; k < count; k++)
+            {
+                us[k] = (float)k / count;
+                Vector2 q = Vector2.Lerp(FootAt(us[k]), middle, t);
+                pts.Add(new Vector3(q.x, y, q.y));
+            }
+
+            if (j == 1)
+                foreach (var p in pts)
+                    if (!LakeShape.Contains(loop, Flat2(p)))
+                    {
+                        f.problems += "The lake bends round too far for its basin to step in evenly to its middle — " +
+                                      "its rings cross the foot of the bank. ";
+                        break;
+                    }
+
+            ZipByArc(b, outer, outerU, pts, us);
+            outer  = pts;
+            outerU = us;
+        }
+
+        Vector3 centre = new Vector3(middle.x, top - depth, middle.y);
+        for (int k = 0; k < outer.Count; k++)
+            Up(b, outer[k], outer[(k + 1) % outer.Count], centre);
+
+        return depth;
+    }
+
+    // The point inside an outline furthest from it: the best of a coarse grid, then closed in on.
+    private static Vector2 BasinMiddle(List<Vector2> loop)
+    {
+        Vector2 lo = loop[0], hi = loop[0];
+        foreach (var p in loop) { lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
+
+        const int Grid = 32;
+        Vector2 best  = LakeShape.Centre(loop);
+        float   bestD = LakeShape.DepthInside(loop, best);
+        Vector2 cell  = (hi - lo) / Grid;
+        for (int ix = 0; ix <= Grid; ix++)
+            for (int iz = 0; iz <= Grid; iz++)
+            {
+                var   p = lo + new Vector2(ix * cell.x, iz * cell.y);
+                float d = LakeShape.DepthInside(loop, p);
+                if (d > bestD) { bestD = d; best = p; }
+            }
+
+        for (int pass = 0; pass < 6; pass++)
+        {
+            Vector2 at = best;
+            for (int ix = -2; ix <= 2; ix++)
+                for (int iz = -2; iz <= 2; iz++)
+                {
+                    var   p = at + new Vector2(ix * cell.x, iz * cell.y) * 0.5f;
+                    float d = LakeShape.DepthInside(loop, p);
+                    if (d > bestD) { bestD = d; best = p; }
+                }
+            cell *= 0.5f;
+        }
+        return best;
+    }
+
+    // Stitches a ring to the one outside it, both read off the same 0-to-1 round the foot and
+    // both starting at 0: whichever ring's next point comes first round takes the triangle.
+    private static void ZipByArc(MeshBuild b, List<Vector3> outer, float[] uo, List<Vector3> inner, float[] ui)
+    {
+        int no = outer.Count, ni = inner.Count;
+        int o = 0, i = 0;
+        while (o < no || i < ni)
+        {
+            float nextO = o + 1 < no ? uo[o + 1] : 1f;
+            float nextI = i + 1 < ni ? ui[i + 1] : 1f;
+            if (i >= ni || (o < no && nextO <= nextI))
+            {
+                Up(b, outer[o % no], outer[(o + 1) % no], inner[i % ni]);
+                o++;
+            }
+            else
+            {
+                Up(b, outer[o % no], inner[(i + 1) % ni], inner[i % ni]);
+                i++;
+            }
+        }
+    }
+

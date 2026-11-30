@@ -17,6 +17,10 @@ public class LevelSelectCinematicTrigger : MonoBehaviour
     [Tooltip("The camera sequence this box plays. Written by the designer from the node's Cinematic.")]
     public CameraSequencePreset preset;
 
+    [Tooltip("The Event (EventLibrary id) that has to have been triggered before this box plays. " +
+             "Empty = always. Written by the designer from the node's Needs Event.")]
+    public string needsEvent = "";
+
     private static CameraSequence s_sequence;
 
     private void OnTriggerEnter(Collider other)
@@ -25,6 +29,12 @@ public class LevelSelectCinematicTrigger : MonoBehaviour
         if (preset == null)
         {
             Debug.LogWarning($"[LevelSelectCinematic] Boat entered node {nodeId}'s box, but it has no preset.", this);
+            return;
+        }
+        if (!string.IsNullOrEmpty(needsEvent) && !EventProgress.IsTriggered(needsEvent))
+        {
+            Debug.Log($"[LevelSelectCinematic] Boat entered node {nodeId}'s box — its Needs Event " +
+                      $"'{needsEvent}' isn't triggered yet, so '{preset.name}' doesn't play.");
             return;
         }
 

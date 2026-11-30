@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b013349d795004593c6a87b2761f94, type: 3}
+  m_Name: BoatDesignProcedural1
+  m_EditorClassIdentifier: Assembly-CSharp::BoatDesignPreset
+  design:
+    boatOverallScale: 1.5
+    boatHeightOffset: -0.037
+    boatWidth: 0.11
+    boatHeight: 0.058
+    boatLength: 0.2
+    boatRimWidth: 0.008
+    boatRimHeight: 0.012
+    boatFrontPointLength: 0
+    boatBackPointLength: 0
+    boatCenterRadius: 0.035
+    boatMastRamp: 0.02
+    boatMastStemHeight: 0.035
+    boatMastStemRadius: 0.017
+    boatMastShoulderSegment: 0.025
+    boatMastShoulderInsetHoleRadius: 0.007
+    boatMastArmRadius: 0.0035
+    boatMastArmLength: 0.025
+    boatMastHandRadius: 0.007
+    boatMastStemNeckRadius: 0.004
+    boatMastStemNeckHeight: 0.02
+    boatMastHeadRadius: 0.01
+    boatStoneType: 4
+    boatStoneScale: 0.01
+    hullStepsAlong: 24
+    hullStepsDown: 7
+    mastSides: 24
+    shoulderStepsUp: 3
+    shoulderHoleRings: 3
+    armSides: 12
+    ballSides: 12
+    ballRings: 8

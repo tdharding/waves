@@ -113,7 +113,7 @@ public class LevelSelectMusicController : MonoBehaviour
         foreach (var node in _triggers)
             if (!boxes.Contains(node.id))
                 Debug.LogWarning($"[LevelSelectMusic] Node {node.id} has Audio on but no box across the " +
-                                 "river in the scene — Generate in the Level Select Designer to build it.");
+                                 "river in the scene — Generate in the Level Designer to build it.");
 
         if (data.startingAudio != null && data.startingAudioLooped && _triggers.Count == 0)
             Debug.LogWarning("[LevelSelectMusic] Starting audio loops but no river node has Audio on — it will never stop.");

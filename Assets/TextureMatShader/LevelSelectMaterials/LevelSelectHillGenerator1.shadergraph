@@ -554,6 +554,20 @@
                 },
                 "m_SlotId": 1874220934
             }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "683981bc3f12425cb6474ce8e864d05c"
+                },
+                "m_SlotId": 2
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "e8d620be77ac4a9ab99ae421e8985d6f"
+                },
+                "m_SlotId": 1717986001
+            }
         }
     ],
     "m_VertexContext": {
@@ -2100,6 +2114,9 @@
         },
         {
             "m_Id": "511377d91d264bdeac8d472fba7e9d1f"
+        },
+        {
+            "m_Id": "683981bc3f12425cb6475ad0ce4b0002"
         }
     ],
     "synonyms": [],
@@ -4389,6 +4406,9 @@
         },
         {
             "m_Id": "6d2fb7b2b2754015a64d332e029eea24"
+        },
+        {
+            "m_Id": "e8d620be77ac4a9ab99a5ad0ce4b0001"
         }
     ],
     "synonyms": [],
@@ -4402,11 +4422,13 @@
     "m_SerializedSubGraph": "{\n    \"subGraph\": {\n        \"fileID\": -5475051401550479605,\n        \"guid\": \"033fe8cad46c4b4e800a3745b6fd88e4\",\n        \"type\": 3\n    }\n}",
     "m_PropertyGuids": [
         "dda8faac-9a72-4fcd-a1fd-44b64b59a29b",
-        "920f64c2-cdfc-43d1-a90c-420b58e1ac92"
+        "920f64c2-cdfc-43d1-a90c-420b58e1ac92",
+        "6b3f2a90-5c1d-4e7a-9b84-2d0c7e61a5f3"
     ],
     "m_PropertyIds": [
         1395866147,
-        1874220934
+        1874220934,
+        1717986001
     ],
     "m_Dropdowns": [],
     "m_DropdownSelectedEntries": []
@@ -4633,6 +4655,60 @@
         "x": 0.0,
         "y": 0.0,
         "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector4MaterialSlot",
+    "m_ObjectId": "e8d620be77ac4a9ab99a5ad0ce4b0001",
+    "m_Id": 1717986001,
+    "m_DisplayName": "Shadow Key",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_HideConnector": false,
+    "m_ShaderOutputName": "_Shadow_Key",
+    "m_StageCapability": 3,
+    "m_CustomBinding": "",
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector4MaterialSlot",
+    "m_ObjectId": "683981bc3f12425cb6475ad0ce4b0002",
+    "m_Id": 2,
+    "m_DisplayName": "ShadowKey",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_HideConnector": false,
+    "m_ShaderOutputName": "ShadowKey",
+    "m_StageCapability": 3,
+    "m_CustomBinding": "",
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 0.0
     },
     "m_Labels": []
 }

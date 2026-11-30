@@ -24,7 +24,7 @@ public class LevelSelectBoatToShaders : MonoBehaviour
     [SerializeField] private LevelSelectBoatControl boatControl;
 
     static readonly int BoatCentreId      = Shader.PropertyToID("_BoatWorldCenter");
-    static readonly int WhiteFadeCentreId = Shader.PropertyToID("_WhiteFadeCentre");
+    static readonly int DistantFadeCentreId = Shader.PropertyToID("_DistantFadeCentre");
     static readonly int BoatLightCentreId = Shader.PropertyToID("_LevelSelectBoatPosition");
 
     private bool _warned;
@@ -84,9 +84,9 @@ public class LevelSelectBoatToShaders : MonoBehaviour
 
         Shader.SetGlobalVector(BoatCentreId, visual.position);
 
-        // The same position again for WhiteFade.hlsl, which can't declare _BoatWorldCenter
+        // The same position again for DistantFadePlane.hlsl, which can't declare _BoatWorldCenter
         // itself: RiverRunShader already declares it as a graph property, and the two would clash.
-        Shader.SetGlobalVector(WhiteFadeCentreId, visual.position);
+        Shader.SetGlobalVector(DistantFadeCentreId, visual.position);
 
         // And once more for the boat light (LevelSelectBoatLight.hlsl), which RiverRunShading.hlsl
         // includes — for the same reason.

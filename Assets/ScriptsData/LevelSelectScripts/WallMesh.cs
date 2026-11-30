@@ -66,8 +66,8 @@ public class WallMesh : MonoBehaviour
     [Tooltip("Name of the generated mesh asset this wall writes to.")]
     public string meshAssetName;
 
-    /// <summary>How many pieces each curved stretch is cut into.</summary>
-    public const int CurveSteps = 12;
+    /// <summary>How many pieces each curved stretch is cut into — Procedural Generation > Complexity (was fixed at 12).</summary>
+    public static int CurveSteps => GeneratedMeshComplexity.Current.WallCurveSteps;
 
     /// <summary>One node as the builder takes it: where it stands, the wall top's height there, and the stretch on to the next.</summary>
     public struct Node
@@ -75,6 +75,12 @@ public class WallMesh : MonoBehaviour
         public Vector3 top;        // x, z on the map; y = the wall's top here
         public bool    curvedToNext;
         public bool    gapToNext;
+
+        // A Round wall: the stretch on to the next node runs round the circle about circleCentre
+        // (x, z), circleSweep radians (counter-clockwise positive). Curved/straight plays no part.
+        public bool    onCircle;
+        public Vector2 circleCentre;
+        public float   circleSweep;
 
         public bool  archway;      // an archway cut through the wall here, centred on the node
         public float archWidth;    // across the opening, measured along the wall
@@ -107,17 +113,20 @@ public class WallMesh : MonoBehaviour
         public Vector3 StandOn => top + Vector3.up * (Mathf.Max(0f, lipHeight) + (column ? Mathf.Max(0f, columnHeight) : 0f));
     }
 
+    // These four, and CornerSteps and SpikeSteps below, are Procedural Generation > Complexity
+    // (GeneratedMeshComplexity). They were fixed at 32, 12, 16 and 64.
+
     /// <summary>How many sides a node's column is built with.</summary>
-    public const int ColumnSides = 32;
+    public static int ColumnSides => GeneratedMeshComplexity.Current.WallColumnSides;
 
-    /// <summary>How many pieces an archway is cut into across its width.</summary>
-    public const int ArchSteps = 12;
+    /// <summary>How many pieces an archway is cut into across its width (always even).</summary>
+    public static int ArchSteps => GeneratedMeshComplexity.Current.WallArchSteps;
 
-    /// <summary>How many pieces a porthole's circle is cut into along the wall, each half round.</summary>
-    public const int PortholeSteps = 16;
+    /// <summary>How many pieces a porthole's circle is cut into along the wall, each half round (always even).</summary>
+    public static int PortholeSteps => GeneratedMeshComplexity.Current.WallPortholeSteps;
 
     /// <summary>How many pieces a Destruction hole's edge is cut into, from one side of its top round to the other.</summary>
-    public const int HoleSteps = 64;
+    public static int HoleSteps => GeneratedMeshComplexity.Current.WallHoleSteps;
 
     /// <summary>
     /// The wall's centre line along its top, as unbroken pieces — a gap ends one and starts the
@@ -170,7 +179,29 @@ public class WallMesh : MonoBehaviour
             }
 
             int a = s, b = (s + 1) % n;
-            if (nodes[s].curvedToNext)
+            if (nodes[s].onCircle)
+            {
+                // Round the circle, a curve's worth of pieces for each quarter turn.
+                Vector2 c     = nodes[s].circleCentre;
+                float   sweep = nodes[s].circleSweep;
+                Vector2 from  = new Vector2(nodes[a].top.x, nodes[a].top.z);
+                float   r     = Vector2.Distance(from, c);
+                float   angle = Mathf.Atan2(from.y - c.y, from.x - c.x);
+                int     steps = Mathf.Max(1, Mathf.CeilToInt(CurveSteps * Mathf.Abs(sweep) / (Mathf.PI * 0.5f)));
+                for (int step = 0; step <= steps; step++)
+                {
+                    float   t  = step / (float)steps;
+                    Vector3 xz = step == 0 ? nodes[a].top : step == steps ? nodes[b].top : Vector3.zero;
+                    if (step > 0 && step < steps)
+                    {
+                        float ang = angle + sweep * t;
+                        xz = new Vector3(c.x + Mathf.Cos(ang) * r, 0f, c.y + Mathf.Sin(ang) * r);
+                    }
+                    xz.y = Mathf.Lerp(nodes[a].top.y, nodes[b].top.y, t);
+                    AddPoint(piece, marks, xz, step == 0 ? a : step == steps ? b : -1);
+                }
+            }
+            else if (nodes[s].curvedToNext)
             {
                 int before = closed ? (a - 1 + n) % n : Mathf.Max(a - 1, 0);
                 int after  = closed ? (b + 1) % n     : Mathf.Min(b + 1, n - 1);
@@ -202,6 +233,227 @@ public class WallMesh : MonoBehaviour
         }
 
         return pieces;
+    }
+
+    /// <summary>
+    /// Where on the wall's centre line a point <paramref name="offset"/> along from node
+    /// <paramref name="node"/> falls — on toward the next node when positive, back when negative,
+    /// round a loop, stopped at an open line's ends — and which way the line runs there, flat.
+    /// False for a node standing alone between two gaps.
+    /// </summary>
+    public static bool PlaceAlong(IList<Node> nodes, bool closed, int node, float offset,
+                                  out Vector3 point, out Vector3 along)
+    {
+        point = Vector3.zero; along = Vector3.forward;
+        foreach (var (points, nodeAt, loop) in CentreLinesWithNodes(nodes, closed))
+        {
+            int at = nodeAt.IndexOf(node);
+            if (at < 0 || points.Count < 2) continue;
+
+            int   count = points.Count;
+            int   step  = offset >= 0f ? 1 : -1;
+            float left  = Mathf.Abs(offset);
+            int   i     = at;
+            bool  turned = false;
+            point = points[i];
+            while (true)
+            {
+                int j = i + step;
+                if (loop) j = (j + count) % count;
+                else if (j < 0 || j >= count) break;   // the line's end
+
+                Vector3 leg    = Flat(points[j] - points[i]);
+                float   length = leg.magnitude;
+                if (length > 1e-6f) { along = leg / length * step; turned = true; }
+                if (left <= length)
+                {
+                    point = Vector3.Lerp(points[i], points[j], length > 1e-6f ? left / length : 0f);
+                    break;
+                }
+                left -= length;
+                point = points[j];
+                i     = j;
+                if (loop && i == at) break;   // all the way round
+            }
+
+            // Standing on a node with nothing walked yet: face the way the line leaves it.
+            if (!turned)
+            {
+                int next = loop ? (at + 1) % count : Mathf.Min(at + 1, count - 1);
+                int prev = loop ? (at - 1 + count) % count : Mathf.Max(at - 1, 0);
+                Vector3 leg = Flat(points[next] - points[prev]);
+                if (leg.sqrMagnitude > 1e-12f) along = leg.normalized;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// What node <paramref name="node"/> cuts into the wall — its archway, porthole and Destruction
+    /// hole — and its column, as lines in the wall's own frame (y up from the rim top), for the
+    /// Designer Overlay to draw before anything is built. Placed the way <see cref="BuildChunks"/>
+    /// places them: each opening outlined on both faces of the wall, <paramref name="thickness"/>
+    /// apart, kept between the wall's base (<paramref name="bottomY"/>) and its top; the column as
+    /// a ring at its foot and one at its top, joined by four uprights. Only reads — builds nothing.
+    /// </summary>
+    public static List<Vector3[]> FeatureOutlines(IList<Node> nodes, bool closed, int node, float thickness,
+                                                  float bottomY)
+    {
+        var lines = new List<Vector3[]>();
+        if (nodes == null || node < 0 || node >= nodes.Count) return lines;
+        var   n    = nodes[node];
+        float half = Mathf.Max(0.0005f, thickness * 0.5f);
+
+        // The column stands on the node whatever the line does: base up to past the top.
+        if (n.column && n.columnRadius > 0f)
+        {
+            float footY = bottomY, headY = n.StandOn.y;
+            int   sides = Mathf.Max(8, ColumnSides);
+            foreach (float y in new[] { footY, headY })
+            {
+                var ring = new Vector3[sides + 1];
+                for (int k = 0; k <= sides; k++)
+                {
+                    float a = k * Mathf.PI * 2f / sides;
+                    ring[k] = new Vector3(n.top.x + Mathf.Cos(a) * n.columnRadius, y, n.top.z + Mathf.Sin(a) * n.columnRadius);
+                }
+                lines.Add(ring);
+            }
+            for (int k = 0; k < 4; k++)
+            {
+                float   a   = k * Mathf.PI * 0.5f;
+                Vector3 spoke = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * n.columnRadius;
+                lines.Add(new[] { new Vector3(n.top.x, footY, n.top.z) + spoke, new Vector3(n.top.x, headY, n.top.z) + spoke });
+            }
+        }
+
+        bool archway   = n.archway && n.archWidth * 0.5f > 1e-4f && n.archHeight > 0f;
+        bool porthole  = n.porthole && n.portholeRadius > 1e-4f;
+        bool damage    = n.destruction && n.holeWidth * 0.5f > 1e-4f && n.holeHeight > 0f;
+        if (!archway && !porthole && !damage) return lines;
+
+        foreach (var (points, nodeAt, loop) in CentreLinesWithNodes(nodes, closed))
+        {
+            int at = nodeAt.IndexOf(node);
+            if (at < 0 || points.Count < 2) continue;
+            var walk = new LineWalk(points, loop);
+            float s0 = walk.along[at];
+
+            foreach (int side in new[] { 1, -1 })
+            {
+                // An archway: straight sides up from the base, its round top — as Reach has it.
+                if (archway)
+                {
+                    float halfW = n.archWidth * 0.5f, round = Mathf.Min(halfW, n.archHeight);
+                    int   steps = Mathf.Max(8, ArchSteps * 2);
+                    var   arch  = new List<Vector3> { walk.On(s0 - halfW, side, half, bottomY, out _) };
+                    for (int k = 0; k <= steps; k++)
+                    {
+                        float d = Mathf.Lerp(-halfW, halfW, k / (float)steps);
+                        float u = d / halfW;
+                        float y = bottomY + n.archHeight - round + round * Mathf.Sqrt(Mathf.Max(0f, 1f - u * u));
+                        Vector3 p = walk.On(s0 + d, side, half, y, out float topY);
+                        if (y > topY) p.y = topY;   // past the top: the wall is open there
+                        arch.Add(p);
+                    }
+                    arch.Add(walk.On(s0 + halfW, side, half, bottomY, out _));
+                    lines.Add(arch.ToArray());
+                }
+
+                // A porthole: its circle round its centre, up from the base.
+                if (porthole)
+                {
+                    float r = n.portholeRadius, c = bottomY + n.portholeHeight;
+                    int   steps = Mathf.Max(16, PortholeSteps * 2);
+                    var   circle = new Vector3[steps + 1];
+                    for (int k = 0; k <= steps; k++)
+                    {
+                        float   a = k * Mathf.PI * 2f / steps;
+                        float   y = Mathf.Max(bottomY, c + r * Mathf.Sin(a));
+                        Vector3 p = walk.On(s0 + r * Mathf.Cos(a), side, half, y, out float topY);
+                        if (y > topY) p.y = topY;
+                        circle[k] = p;
+                    }
+                    lines.Add(circle);
+                }
+
+                // A Destruction hole: its edge exactly as HoleOf works it out, down from the very top.
+                if (damage)
+                {
+                    var hole = HoleOf(n, s0);
+                    var edge = new Vector3[hole.xs.Length];
+                    for (int k = 0; k < hole.xs.Length; k++)
+                    {
+                        Vector3 p = walk.On(hole.middle + hole.xs[k], side, half, 0f, out float topY);
+                        p.y = Mathf.Max(bottomY, topY + Mathf.Max(0f, n.lipHeight) - hole.depths[k]);
+                        edge[k] = p;
+                    }
+                    lines.Add(edge);
+                }
+            }
+            break;
+        }
+        return lines;
+    }
+
+    /// <summary>One piece of the centre line, walked by how far along it a point is — for <see cref="FeatureOutlines"/>.</summary>
+    sealed class LineWalk
+    {
+        readonly List<Vector3> _points;
+        readonly bool          _loop;
+        public readonly float[] along;
+        public readonly float   length;
+
+        public LineWalk(List<Vector3> points, bool loop)
+        {
+            _points = points;
+            _loop   = loop;
+            int count = points.Count, legs = loop ? count : count - 1;
+            along = new float[count + 1];
+            for (int i = 0; i < legs; i++)
+                along[i + 1] = along[i] + Flat(points[(i + 1) % count] - points[i]).magnitude;
+            length = along[legs];
+        }
+
+        int Legs => _loop ? _points.Count : _points.Count - 1;
+
+        // Left of leg i, looking along it, flat.
+        Vector3 LeftOf(int i)
+        {
+            int count = _points.Count;
+            Vector3 leg = Flat(_points[(i + 1) % count] - _points[i]);
+            return leg.sqrMagnitude > 1e-12f ? Vector3.Cross(leg.normalized, Vector3.up) : Vector3.zero;
+        }
+
+        /// <summary>
+        /// The point <paramref name="s"/> along the piece (round a loop, stopped at an open line's
+        /// ends), out on the face to its left (<paramref name="side"/> 1) or right (-1) by
+        /// <paramref name="half"/> — mitred where it lands on a corner — at height <paramref name="y"/>;
+        /// and the wall's top there.
+        /// </summary>
+        public Vector3 On(float s, int side, float half, float y, out float topY)
+        {
+            int legs = Legs;
+            s = _loop ? Mathf.Repeat(s, length) : Mathf.Clamp(s, 0f, length);
+            int i = 0;
+            while (i < legs - 1 && along[i + 1] < s) i++;
+            float   span = along[i + 1] - along[i];
+            float   t    = span > 1e-9f ? Mathf.Clamp01((s - along[i]) / span) : 0f;
+            Vector3 p    = Vector3.Lerp(_points[i], _points[(i + 1) % _points.Count], t);
+            topY = p.y;
+
+            Vector3 left = LeftOf(i);
+            int other = t <= 1e-4f ? i - 1 : t >= 1f - 1e-4f ? i + 1 : -2;
+            if (_loop && other != -2) other = (other + legs) % legs;
+            if (other >= 0 && other < legs)
+            {
+                Vector3 mitre = left + LeftOf(other);
+                float   dot   = Vector3.Dot(mitre.normalized, left);
+                if (mitre.sqrMagnitude > 1e-12f && dot > 0.2f) left = mitre.normalized / dot;
+            }
+            return new Vector3(p.x, y, p.z) + left * (side * half);
+        }
     }
 
     static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
@@ -430,8 +682,148 @@ public class WallMesh : MonoBehaviour
         }
 
         GroupSurfaces(nodes, closed, bottomY, meshes, chunkSurfaces, faceGroups, report);
+        EvenJoinFades(meshes, chunkSurfaces);
         return meshes;
     }
+
+    /// <summary>How far apart a line and the one on the other side of a chunk join may lie and still be the same line.</summary>
+    const float JoinReach = 0.001f;
+
+    /// <summary>
+    /// Makes the line where one chunk meets the next fade the same way to both sides of it. Every
+    /// chunk is shaded alone, so each side of a join sizes its fade off its own surface's width,
+    /// and a chunk with an opening in it is a narrower surface than the plain chunk beside it — on
+    /// World2's long wall most joins faded twice as far one way as the other, some four times.
+    ///
+    /// Each side keeps every other seam exactly as it was: only its distances to the join line are
+    /// scaled, so on the narrower side that one line reaches as far as it does on the wider side.
+    /// Runs after the face groups, so it evens out the widths the chunks actually end up with.
+    /// A join where the wall turns a corner is left alone — those are two surfaces, each drawing
+    /// its own side of the line.
+    /// </summary>
+    static void EvenJoinFades(List<Mesh> meshes, List<RiverMeshBuilder.StoneSurfaces> chunkSurfaces)
+    {
+        int chunkCount = meshes.Count;
+        if (chunkCount < 2) return;
+
+        var verts = new Vector3[chunkCount][];
+        var tris  = new int[chunkCount][];
+        var uv2   = new List<Vector4>[chunkCount];
+        var lo    = new Vector3[chunkCount];
+        var hi    = new Vector3[chunkCount];
+
+        // Every open side of every chunk: where it runs, its face's normal and its surface's
+        // width as it stands now (UV2.y, face groups included).
+        var sides = new List<(int chunk, int seam, int surface, Vector3 a, Vector3 b, Vector3 n, float width)>();
+        var first = new int[chunkCount + 1];
+        for (int k = 0; k < chunkCount; k++)
+        {
+            first[k] = sides.Count;
+            var info = chunkSurfaces[k];
+            if (info.Slots == null || info.SeamOpenFace == null || info.Surface == null) continue;
+
+            verts[k] = meshes[k].vertices;
+            tris[k]  = meshes[k].triangles;
+            uv2[k]   = new List<Vector4>();
+            meshes[k].GetUVs(2, uv2[k]);
+            if (uv2[k].Count != verts[k].Length) continue;
+
+            lo[k] = hi[k] = verts[k].Length > 0 ? verts[k][0] : Vector3.zero;
+            foreach (Vector3 v in verts[k]) { lo[k] = Vector3.Min(lo[k], v); hi[k] = Vector3.Max(hi[k], v); }
+
+            for (int s = 0; s < info.SeamOpenFace.Length; s++)
+            {
+                int f = info.SeamOpenFace[s];
+                if (f < 0 || f * 3 + 2 >= tris[k].Length) continue;
+
+                Vector3 p = verts[k][tris[k][f * 3]], q = verts[k][tris[k][f * 3 + 1]], r = verts[k][tris[k][f * 3 + 2]];
+                Vector3 n = Vector3.Cross(q - p, r - q);
+                if (n.sqrMagnitude < 1e-12f) continue;
+
+                sides.Add((k, s, info.Surface[f], info.SeamFrom[s], info.SeamTo[s], n.normalized,
+                           uv2[k][tris[k][f * 3]].y));
+            }
+        }
+        first[chunkCount] = sides.Count;
+
+        // Whether two open sides of different chunks are the one line — lying along each other,
+        // overlapping, with the surface running on straight across the join.
+        float cosRunsOn = Mathf.Cos(45f * Mathf.Deg2Rad);
+        bool SameLine(int i, int j)
+        {
+            var o = sides[i];
+            var p = sides[j];
+            if (Vector3.Dot(o.n, p.n) < cosRunsOn) return false;
+
+            Vector3 along = o.b - o.a;
+            float   len   = along.magnitude;
+            if (len < JoinReach) return false;
+            along /= len;
+
+            Vector3 da = p.a - o.a, db = p.b - o.a;
+            if ((da - along * Vector3.Dot(da, along)).sqrMagnitude > JoinReach * JoinReach) return false;
+            if ((db - along * Vector3.Dot(db, along)).sqrMagnitude > JoinReach * JoinReach) return false;
+
+            float t0 = Vector3.Dot(da, along), t1 = Vector3.Dot(db, along);
+            return Mathf.Min(len, Mathf.Max(t0, t1)) - Mathf.Max(0f, Mathf.Min(t0, t1)) > JoinReach;
+        }
+
+        // The width each side's join line takes: the wider of the two sides.
+        var reach = new Dictionary<(int chunk, int seam), (int surface, float factor)>();
+        for (int i = 0; i < sides.Count; i++)
+        {
+            var   o      = sides[i];
+            float shared = o.width;
+            for (int k = 0; k < chunkCount; k++)
+            {
+                if (k == o.chunk || first[k] == first[k + 1]) continue;
+                if (!Overlaps(lo[k], hi[k], Vector3.Min(o.a, o.b), Vector3.Max(o.a, o.b), JoinReach)) continue;
+                for (int j = first[k]; j < first[k + 1]; j++)
+                    if (SameLine(i, j)) shared = Mathf.Max(shared, sides[j].width);
+            }
+            if (o.width > 0f && shared > o.width * 1.001f)
+                reach[(o.chunk, o.seam)] = (o.surface, o.width / shared);
+        }
+        if (reach.Count == 0) return;
+
+        // The narrower side's distances to its join line, scaled down so that line reaches as far
+        // as the wider side's. Only the faces of the surface running up to the join — anything
+        // else carrying the line keeps it as it was.
+        var uv1 = new List<Vector4>();
+        for (int k = 0; k < chunkCount; k++)
+        {
+            var info = chunkSurfaces[k];
+            if (info.Slots == null || tris[k] == null) continue;
+
+            bool changed = false;
+            uv1.Clear();
+            meshes[k].GetUVs(1, uv1);
+            if (uv1.Count != verts[k].Length) continue;
+
+            int faces = Mathf.Min(info.Surface.Length, tris[k].Length / 3);
+            for (int f = 0; f < faces; f++)
+            for (int slot = 0; slot < 3; slot++)
+            {
+                int seam = info.Slots[f * 3 + slot];
+                if (seam < 0 || !reach.TryGetValue((k, seam), out var by) || info.Surface[f] != by.surface) continue;
+                for (int e = 0; e < 3; e++)
+                {
+                    int     v = tris[k][f * 3 + e];
+                    Vector4 d = uv1[v];
+                    d[slot] *= by.factor;
+                    uv1[v]   = d;
+                }
+                changed = true;
+            }
+            if (changed) meshes[k].SetUVs(1, uv1);
+        }
+    }
+
+    /// <summary>Whether two boxes overlap, each grown by <paramref name="by"/>.</summary>
+    static bool Overlaps(Vector3 loA, Vector3 hiA, Vector3 loB, Vector3 hiB, float by) =>
+        loA.x - by <= hiB.x && loB.x - by <= hiA.x &&
+        loA.y - by <= hiB.y && loB.y - by <= hiA.y &&
+        loA.z - by <= hiB.z && loB.z - by <= hiA.z;
 
     /// <summary>
     /// Gives every surface in a face group the group's width — the widest of them, which is the
@@ -1360,10 +1752,10 @@ public class WallMesh : MonoBehaviour
         };
     }
 
-    const int CornerSteps = 32;
+    static int CornerSteps => GeneratedMeshComplexity.Current.WallHoleCornerSteps;   // was 32
 
-    /// <summary>Points along a spike — enough that its two sides and tip keep their shape.</summary>
-    const int SpikeSteps = 16;
+    /// <summary>Points along a spike — enough that its two sides and tip keep their shape (was 16).</summary>
+    static int SpikeSteps => GeneratedMeshComplexity.Current.WallHoleSpikeSteps;
 
     /// <summary>
     /// Curves the plain edge's right-hand top corner away: from where the edge is Hole Corner
@@ -2652,5 +3044,111 @@ public class WallMesh : MonoBehaviour
         if (face.sqrMagnitude < 1e-14f) return;
         if (Vector3.Dot(face, n) >= 0f) { tris.Add(a); tris.Add(b); tris.Add(c); }
         else                            { tris.Add(a); tris.Add(c); tris.Add(b); }
+    }
+
+    // ─────────────────────────────────────────────
+    // FACES — a modelled face set on a wall's side
+    // ─────────────────────────────────────────────
+
+    /// <summary>
+    /// A face model as Tools/Blender/export_wall_face.py writes it: points in the face's own frame,
+    /// in Blender metres — x across (to the right standing in front of it), y up, z out towards you —
+    /// centred across and up, z = 0 at its flat open back. Triangles wound for Unity.
+    /// </summary>
+    [System.Serializable]
+    public class FaceShape
+    {
+        public string  source;
+        public float   width, height, depth;
+        public float[] positions;
+        public int[]   triangles;
+
+        // Where each point sits on the baked normal map (u, v per point) — written by the export
+        // script since the bake was added. Missing on an older export, which then has no normal map.
+        public float[] uvs;
+
+        /// <summary>Whether every point has its place on the normal map.</summary>
+        public bool HasUVs => uvs != null && positions != null && uvs.Length == positions.Length / 3 * 2;
+
+        public static FaceShape FromJson(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return null;
+            var shape = JsonUtility.FromJson<FaceShape>(json);
+            return shape != null && shape.positions != null && shape.positions.Length >= 9 &&
+                   shape.triangles != null && shape.triangles.Length >= 3 ? shape : null;
+        }
+    }
+
+    /// <summary>
+    /// A face set on the wall, built in the wall's own frame like its chunks: its back's middle at
+    /// <paramref name="centre"/>, looking out along <paramref name="facing"/> (flat), upright,
+    /// <paramref name="scale"/> times its modelled size. One part, its stone the Walls section's
+    /// Face (Auto = D); shaded like the chunks, waterline off the rim top at y = 0.
+    /// </summary>
+    public static Mesh BuildFace(FaceShape shape, Vector3 centre, Vector3 facing, float scale,
+                                 RiverRunShadingSettings shading = null)
+    {
+        if (shape == null) return null;
+
+        Vector3 o = Flat(facing);
+        if (o.sqrMagnitude < 1e-12f) return null;
+        o.Normalize();
+        Vector3 r = Vector3.Cross(Vector3.up, -o).normalized;   // the right hand of someone looking at it
+        float   s = Mathf.Max(0.001f, scale);
+
+        int count = shape.positions.Length / 3;
+        var verts = new List<Vector3>(count);
+        for (int i = 0; i < count; i++)
+        {
+            float x = shape.positions[i * 3], y = shape.positions[i * 3 + 1], z = shape.positions[i * 3 + 2];
+            verts.Add(centre + (r * x + Vector3.up * y + o * z) * s);
+        }
+
+        var tris = new List<int>(shape.triangles.Length);
+        for (int i = 0; i + 2 < shape.triangles.Length; i += 3)
+        {
+            int a = shape.triangles[i], b = shape.triangles[i + 1], c = shape.triangles[i + 2];
+            if (a < 0 || b < 0 || c < 0 || a >= count || b >= count || c >= count) continue;
+            tris.Add(a); tris.Add(b); tris.Add(c);
+        }
+        if (tris.Count == 0) return null;
+
+        var kind = shading != null ? shading.wallFace : StoneFaceKind.D;
+        if (kind == StoneFaceKind.Auto) kind = StoneFaceKind.D;
+
+        var kinds = new List<float>();
+        var parts = new List<int>();
+        StoneFaces.Tag(kinds, tris, kind);
+        PartLabels.Mark("Face", verts, tris);
+        StoneFaces.Part(parts, tris, 0);
+
+        // Its place on the baked normal map, and which way it looks, on UV3 — see
+        // RiverMeshBuilder.WallFaceMarkZ. Always baked; the tuner's Face Normal Map tick turns the
+        // map on and off live.
+        List<Vector4> corners = null;
+        if (shape.HasUVs)
+        {
+            float facingZ = RiverMeshBuilder.WallFaceMarkZ - (Mathf.Atan2(o.x, o.z) + Mathf.PI);
+            corners = new List<Vector4>(count);
+            for (int i = 0; i < count; i++)
+                corners.Add(new Vector4(shape.uvs[i * 2], shape.uvs[i * 2 + 1], facingZ, RiverMeshBuilder.WallFaceMarkW));
+        }
+
+        // Face Seams off: every seam line left undrawn. The corners stay as hard as they were.
+        RiverMeshBuilder.StoneSeamLines seamLines = null;
+        if (shading != null && !shading.wallFaceSeams)
+            seamLines = new RiverMeshBuilder.StoneSeamLines
+            {
+                Remove = lines => { var all = new bool[lines.Count]; System.Array.Fill(all, true); return all; }
+            };
+
+        var mesh = new Mesh { name = "WallFace" };
+        mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.SetVertices(verts);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return RiverMeshBuilder.ShadeAsStone(mesh, 0f, null, kinds, parts, seamLines,
+                                             designation: StoneDesignation.Walls, cornerData: corners);
     }
 }

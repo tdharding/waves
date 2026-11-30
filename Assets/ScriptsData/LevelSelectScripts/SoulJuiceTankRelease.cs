@@ -68,7 +68,7 @@ public class SoulJuiceTankRelease : LevelSelectInteractAction
         if (string.IsNullOrEmpty(PoolNodeId))
         {
             Debug.LogWarning($"[SoulJuiceTankRelease] '{name}' has no SoulJuiceTankBowl beside it saying " +
-                             "which pool it stands in — Generate in the Level Select Designer.", this);
+                             "which pool it stands in — Generate in the Level Designer.", this);
             return false;
         }
 

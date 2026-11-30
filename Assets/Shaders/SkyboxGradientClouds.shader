@@ -43,11 +43,12 @@ Shader "Waves/Skybox/Gradient Clouds"
             #pragma fragment frag
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Assets/TextureMatShader/LevelSelectMaterials/WhiteFade.hlsl"
+            #include "Assets/TextureMatShader/LevelSelectMaterials/DistantFadePlane.hlsl"
 
-            // 1 = the white fade reaches the sky (Fade Sky in the White Fade foldout). A bare
-            // $Global like the rest of the fade, pushed every frame by WhiteFadeSettings.
-            float _WhiteFadeSky;
+            // 1 = the far Distant Fade Plane reaches the sky (Fade Sky in the Distant Fade Planes
+            // foldout). A bare $Global like the rest of the fade, pushed every frame by
+            // DistantFadeSettings.
+            float _DistantFadeSky;
 
             #define MAX_CLOUDS 64
 
@@ -129,13 +130,18 @@ Shader "Waves/Skybox/Gradient Clouds"
                     col = lerp(col, cloud.rgb, cloud.a * _CloudOpacity);
                 }
 
-                // The white fade. The sky is endlessly far from the boat, so it is past Radius
-                // everywhere: the full fade at Opacity, as the far landscape gets. The picture is
-                // read through a point 1 m out along this direction, which lands on the same spot
-                // of the screen. No rising gradient — the sky has no world height.
-                float4 picture = WhiteFadeScreenPicture(_WorldSpaceCameraPos + d);
-                col = lerp(col, lerp(col, picture.rgb, picture.a), _WhiteFadeOpacity * _WhiteFadeSky);
-                col = WhiteFadeSaturate(col, _WhiteFadeSky);
+                // The far Distant Fade Plane (Plane 2). The sky is endlessly far from the boat, so
+                // it is past Radius everywhere: the full fade at Opacity, as the far landscape
+                // gets: the sky's brightness on Plane 2's Gradient Map, with its grain and waves.
+                // The grain is found through a point 1 m out along this direction: only the line of
+                // sight matters, so it meets Plane 2's grain sphere where the landscape's does. No
+                // rising gradient — the sky has no world height.
+                float4 mapped = DistantFadeMapped(col, DISTANT_FADE_ROW_2, _WorldSpaceCameraPos + d,
+                                                  _DistantFadeRadius2, _DistantFadeGrain2, _DistantFadeWaves2);
+                col = DistantFadeBlend(col, mapped, _DistantFadeOpacity2 * _DistantFadeSky);
+                col = DistantFadeBlend(col, DistantFadeOverlay(_WorldSpaceCameraPos + d, DISTANT_FADE_ROW_2),
+                                       _DistantFadeOverlayOpacity2 * _DistantFadeSky);
+                col = DistantFadeSaturate(col, _DistantFadeSaturationShift2 * _DistantFadeSky);
 
                 return half4(col, 1.0);
             }

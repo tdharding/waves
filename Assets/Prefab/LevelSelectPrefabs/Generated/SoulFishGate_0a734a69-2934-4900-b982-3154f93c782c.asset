@@ -1,0 +1,196 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!43 &4300000
+Mesh:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: SoulFishGate_0a734a69-2934-4900-b982-3154f93c782c
+  serializedVersion: 12
+  m_SubMeshes:
+  - serializedVersion: 2
+    firstByte: 0
+    indexCount: 165
+    topology: 0
+    baseVertex: 0
+    firstVertex: 0
+    vertexCount: 57
+    localAABB:
+      m_Center: {x: -8.254587, y: 4.645, z: -0.10057676}
+      m_Extent: {x: 0.20495129, y: 5.225, z: 2.5023007}
+  m_Shapes:
+    vertices: []
+    shapes: []
+    channels: []
+    fullWeights: []
+  m_BindPose: []
+  m_BoneNameHashes: 
+  m_RootBoneNameHash: 0
+  m_BonesAABB: []
+  m_VariableBoneCountWeights:
+    m_Data: 
+  m_MeshCompression: 0
+  m_IsReadable: 1
+  m_KeepVertices: 0
+  m_KeepIndices: 0
+  m_IndexFormat: 0
+  m_IndexBuffer: 380000000100380001000200380002000300380003000400380004000500380005000600380006000700380007000800380008000900380009000a0038000a000b0038000b000c0038000c000d0038000d000e001000110012001000120013000f00100013000f00130014000f00140015000e000f0015000e001500160038000e001600380016001700380017001800380018001900380019001a0038001a001b0038001b001c001c001d001e001c001e001f001c001f0020001c00200021001c00210022001c00220023001c00230024001c00240025001c00250026001c00260027001c00270028001c00280029001c0029002a001c002a002b001c002b002c001c002c002d001c002d002e001c002e002f001c002f0030001c00300031001c00310032001c00320033001c003300340038001c003400380034003500350036003700350037003800y
+  m_VertexData:
+    serializedVersion: 3
+    m_VertexCount: 57
+    m_Channels:
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 3
+    - stream: 0
+      offset: 12
+      format: 0
+      dimension: 3
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 24
+      format: 0
+      dimension: 2
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    m_DataSize: 1824
+    _typelessdata: 4fcb00c1e17a14bf8c9526c0149573bf00000000c1869dbe000020c0e17a14bff96101c1b6b0f13eb01e1fc007b274bf00000000cd7796be8a9d18c0b6b0f13e06f101c1b6b0713fcea817c093c075bf00000000c3698fbe143b11c0b6b0713f937802c18844b53fe53310c0efc076bf00000000a65c88be9ed809c08844b53fb9f802c1b6b0f13fefbf08c04ab377bf000000006d5081be277602c0b6b0f13f8f7103c1710e1740ec4c01c0d49778bf00000000378a74be6227f6bf710e17402fe303c188443540abb5f3bfb76e79bf00000000517566be7662e7bf88443540ab4d04c19f7a534056d3e4bf1c387abf000000002c6258be8a9dd8bf9f7a534019b104c1b6b07140d0f2d5bf28f47abf00000000bb504abe9dd8c9bfb6b071408c0d05c166f387401a14c7bffea27bbf0000000000413cbeb113bbbf66f38740126305c1710e97402c37b8bfbf447cbf00000000f6322ebec54eacbf710e9740bdb105c17d29a640015ca9bf87d97cbf00000000962620bed8899dbf7d29a6409bf905c18844b54098829abf73617dbf00000000df1b12beecc48ebf8844b540bb3a06c1935fc440edaa8bbf9cdc7dbf00000000cd1204be000080bf935fc440012506c150ebc94080ca90bf86b37dbf0000000010eb08be4c1985bf50ebc94092e805c1adcccd4091289ebf3d417dbf00000000118f15be056692bfadcccd405c8b05c1e5c5d0406ec4b0bff2907cbf00000000e52727be66e7a4bfe5c5d0404a1605c13399d340a29cc5bf89b37bbf00000000f3dd3abeac9eb9bf3399d340d19804c1d508d74006aed9bf3cc67abf0000000001d84dbe128dcdbfd508d740cb2904c10ad7db408ff3e9bf41f479bf00000000093b5dbed8b3ddbf0ad7db40c27803c10e7ce940a4d700c06fa578bf0000000067ac73becd3ef5bf0e7ce940622503c1651ef8403c0c06c0c20778bf00000000ae847dbe2091ffbf651ef840b24103c10c7a0341f84d04c04c3d78bf00000000ac387abe5c1cfcbf0c7a03418dc703c135980a41066bf7bf763a79bf000000000ff769be3610ebbf35980a41309a04c1720711418278d9bfd4c87abf0000000066a54dbef057cdbf720711413a8d05c1f56e16413a6ab0bf78947cbf0000000098d226beb88da4bff56e1641e86e06c128841a4178007dbf4b3f7ebf00000000c73eefbd01c965bf28841a41bf1207c1b40e1d4171e70cbf28757fbf000000001c3e85bd8e26ecbeb40e1d41455a07c185eb1d41bcfcb4bd6dfc7fbf0000000076252bbc2ebd3b3485eb1d417e3a07c1b40e1d41f4e5be3e53c07fbf00000000b984343d8e26ec3eb40e1d4193bd06c128841a4124f74e3f11d47ebf0000000041b6c33d01c9653f28841a41a20006c1f56e1641affa983fbd6e7dbf0000000045a9103eb88da43ff56e1641fe2d05c1720711410794c13f5de07bbf000000007e0d373ef057cd3f72071141947404c135980a417420df3fb3817abf000000009dfe523e3610eb3f35980a41ecfd03c10c7a03414810f03f48a179bf00000000ae02633e5c1cfc3f0c7a0341c3e403c1651ef840057ff33fb37179bf00000000a341663e2091ff3f651ef840cb2e04c10e7ce940683ee93fb8fd79bf00000000be8f5c3ecd3ef53f0e7ce9404bcb04c10ad7db40aad8d13fb3257bbf00000000af6f463ed8b3dd3f0ad7db40cb2c05c1d508d740e1c8c13f18de7bbf00000000783f373e128dcd3fd508d740249a05c13399d34004f4ad3fe4ac7cbf00000000a67e243eac9eb93f3399d3400aff05c1e5c5d0400054993fb96b7dbf00000000bbfd103e66e7a43fe5c5d040414e06c1adcccd4095e4863f8a017ebf00000000d91dff3d0566923fadcccd40dc8006c150ebc9404646733f3d617ebf00000000fa0be63d4c19853f50ebc940db9206c1935fc4409a1b693f48837ebf00000000d46edc3d0000803f935fc440965c06c18844b540b246833fa51c7ebf00000000c346f83decc48e3f8844b540cc1f06c17d29a640e9fd913fada97dbf00000000c20d0a3ed8899d3f7d29a64077dc05c1710e974071b3a03f562a7dbf000000008bf6173ec54eac3f710e97408d9205c166f387404767af3f8d9e7cbf00000000bcdd253eb113bb3f66f38740094205c1b6b071406719be3f43067cbf000000004ac3333e9dd8c93fb6b07140ddea04c19f7a5340d2c9cc3f68617bbf000000003ea7413e8a9dd83f9f7a5340018d04c1884435408378db3fe5af7abf0000000090894f3e7662e73f88443540692804c1710e17407725ea3fa5f179bf000000003c6a5d3e6227f63f710e174007bd03c1b6b0f13facd0f83f8f2679bf0000000042496b3e27760240b6b0f13fcd4a03c18844b53f0fbd0340874e78bf000000009e26793e9ed809408844b53facd102c1b6b0713fe4100b40716977bf000000002581833e143b1140b6b0713f945102c1b6b0f13ed36312402f7776bf00000000226e8a3e8a9d1840b6b0f13e71ca01c1e17a14bfd9b519409d7775bf00000000435a913e00002040e17a14bf
+  m_CompressedMesh:
+    m_Vertices:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_UV:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_Normals:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_Tangents:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_Weights:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_NormalSigns:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_TangentSigns:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_FloatColors:
+      m_NumItems: 0
+      m_Range: 0
+      m_Start: 0
+      m_Data: 
+      m_BitSize: 0
+    m_BoneIndices:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_Triangles:
+      m_NumItems: 0
+      m_Data: 
+      m_BitSize: 0
+    m_UVInfo: 0
+  m_LocalAABB:
+    m_Center: {x: -8.254587, y: 4.645, z: -0.10057676}
+    m_Extent: {x: 0.20495129, y: 5.225, z: 2.5023007}
+  m_CookingOptions: 30
+  m_PreBakeConvexCollisionMesh: 0
+  m_PreBakeTriangleCollisionMesh: 0
+  m_BakedConvexCollisionMesh: 
+  m_BakedTriangleCollisionMesh: 
+  'm_MeshMetrics[0]': 1
+  'm_MeshMetrics[1]': 1
+  m_MeshOptimizationFlags: 1
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 
+  m_MeshLodInfo:
+    serializedVersion: 2
+    m_LodSelectionCurve:
+      serializedVersion: 1
+      m_LodSlope: 0
+      m_LodBias: 0
+    m_NumLevels: 1
+    m_SubMeshes:
+    - serializedVersion: 2
+      m_Levels:
+      - serializedVersion: 1
+        m_IndexStart: 0
+        m_IndexCount: 0
+--- !u!114 &2219448964440474508
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83931b66b1514b7428d9e37ba9a4cf4a, type: 3}
+  m_Name: SoulFishGate_0a734a69-2934-4900-b982-3154f93c782c Labels
+  m_EditorClassIdentifier: Assembly-CSharp::GeneratedPartLabelSet
+  labels: []
+  presets:
+  - NewDoorwayPreset2

@@ -1,0 +1,34 @@
+// From ExternalEnvironmentDesigner.cs (removed 2026-11-21)
+// DrawUIScriptPrefabsSection field:
+        _data.arenaSoulsWindowPrefab = (GameObject)EditorGUILayout.ObjectField(
+            "Arena Souls Window", _data.arenaSoulsWindowPrefab,         typeof(GameObject), false);
+// Setup deploy row (UI Scripts):
+        DrawDeployRow("Arena Souls Window", GameObject.Find("ArenaSoulsWindow") != null,
+            () => { },
+            () => DeployArenaSoulsWindow());
+// Called from the full deploy, after DeployMusicController():  DeployArenaSoulsWindow();
+    private void DeployArenaSoulsWindow()
+    {
+        // Found first: a missing prefab only matters when there is nothing standing.
+        if (GameObject.Find("ArenaSoulsWindow") != null) return;
+
+        if (_data.arenaSoulsWindowPrefab == null)
+        {
+            Debug.LogWarning("[LevelSelectDesigner] Arena Souls Window prefab not assigned.");
+            return;
+        }
+        if (ScriptsLocked("deploying the Arena Souls Window")) return;
+
+        var parent = FindOrCreateParent("LEVELSELECT_SCRIPTS");
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(_data.arenaSoulsWindowPrefab, parent.transform);
+        Undo.RegisterCreatedObjectUndo(go, "Deploy Arena Souls Window");
+        go.name = "ArenaSoulsWindow";
+    }
+// Generate wired each entrance's proximity to its controller:
+
+                var proximity = entGO.GetComponentInChildren<LevelSelectArenaProximity>();
+                if (proximity != null)
+                {
+                    proximity.arenaController = ctrl;
+                    EditorUtility.SetDirty(proximity);
+                }

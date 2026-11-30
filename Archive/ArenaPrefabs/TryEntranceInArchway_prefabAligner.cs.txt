@@ -1,0 +1,70 @@
+    /// <summary>
+    /// Where an entrance prefab stands when its arena has archways, and which way it faces. False
+    /// when there is no arch there — the entrance then keeps its old place at the arena centre.
+    ///
+    /// Placed off the prefab's PrefabBaselineAlignment. Its wall-depth disc — the aligner, carried
+    /// Wall Depth along its wall axis — lands on the water surface on the arch's centreline, as
+    /// far into the arch as the door sheet stands (<see cref="DoorAlong"/>). With a forward
+    /// override the prefab turns so FORWARD points down the river, away from the arena, and UP
+    /// points world-up — the OPPOSITE of LevelSpawner in-level, where FORWARD faces the arena
+    /// centre. Without one it keeps <paramref name="rotation"/> as handed in.
+    /// </summary>
+    private bool TryEntranceInArchway(LevelSelectDesignerData.DesignerArena arena,
+                                      string entranceNodeId, int entranceIndex,
+                                      out Vector3 position, ref Quaternion rotation)
+    {
+        position = Vector3.zero;
+        if (arena == null || !arena.archwayOnEntrances) return false;
+
+        var site = ArenaEntranceSites(arena).FirstOrDefault(s => s.entranceIndex == entranceIndex);
+        if (site.outward.sqrMagnitude < 0.0001f) return false;   // no door of that index
+
+        // On the centreline, on the water - the arch's y = 0 is the rim top, the water is
+        // BoatSplineDrop below it - at the depth the door sheet stands. Read off the run the
+        // arch follows, as the arch and its door are; straight out from the arena without one.
+        float      along   = DoorAlong(arena, entranceNodeId, entranceIndex);
+        var        frames  = ArchwayRunFrames(arena, site, ArchDepthAt(arena, entranceIndex));
+        Vector3    archPos;
+        Quaternion archRot;
+        if (frames != null)
+        {
+            var at  = ArchwayFrameAt(frames, along);
+            archPos = at.origin;
+            archRot = ArchwayFrameRotation(at.right);
+        }
+        else
+        {
+            archRot = Quaternion.LookRotation(site.outward, Vector3.up);
+            archPos = GetTrueArenaCenter(arena) + site.outward * _data.ArenaWallFor(arena).radius
+                    + archRot * new Vector3(0f, 0f, along);
+        }
+        Vector3 target = archPos + archRot * new Vector3(0f, -BoatSplineDrop, 0f);
+
+        var prefab  = _data.arenaEntrancePrefab;
+        var aligner = prefab != null ? prefab.GetComponentInChildren<PrefabBaselineAlignment>(true) : null;
+        if (aligner == null)
+        {
+            Debug.LogWarning($"[LevelSelectDesigner] {(prefab != null ? prefab.name : "Entrance prefab")} " +
+                             "has no PrefabBaselineAlignment — placed by its root instead.");
+            position = target;
+            return true;
+        }
+
+        // What the aligner says, in the prefab root's own frame.
+        Transform  root   = prefab.transform;
+        Quaternion toRoot = Quaternion.Inverse(root.rotation);
+        Vector3    disc   = toRoot * (aligner.transform.position - root.position);
+        if (aligner.UseWallDepth)
+            disc += toRoot * aligner.transform.TransformDirection(aligner.WallDepthLocalAxis).normalized
+                           * aligner.WallDepth;
+
+        if (aligner.UseForwardOverride)
+        {
+            Vector3 fwd = toRoot * aligner.transform.TransformDirection(aligner.LocalForward);
+            Vector3 up  = toRoot * aligner.transform.TransformDirection(aligner.LocalUp);
+            rotation = archRot * Quaternion.Inverse(Quaternion.LookRotation(fwd, up));
+        }
+
+        position = target - rotation * disc;
+        return true;
+    }

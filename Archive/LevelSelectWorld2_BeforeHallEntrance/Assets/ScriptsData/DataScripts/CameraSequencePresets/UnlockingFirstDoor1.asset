@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4357627f9937304899c8369ae27b593, type: 3}
+  m_Name: UnlockingFirstDoor1
+  m_EditorClassIdentifier: Assembly-CSharp::CameraSequencePreset
+  shots:
+  - cameraLink: 522c59cbf696463e832555091414c16b
+    orbitPointLink: 
+    endCameraLink: 32d5c8d0e1c8486dba0e18ddefe84604
+    viewTargetLink: 
+    characterLinks: []
+    shot:
+      camera: {fileID: 0}
+      duration: 3
+      blendIn:
+        Style: 0
+        Time: 1
+        CustomCurve:
+          serializedVersion: 2
+          m_Curve: []
+          m_PreInfinity: 0
+          m_PostInfinity: 0
+          m_RotationOrder: 0
+      pressAnyKey: 1
+      lines: []
+      textFades: 0
+      audio: {fileID: 0}
+      fogCentre: 0
+      overrideFogDistance: 0
+      fogDistance: 0
+      viewTarget: {fileID: 0}
+      viewTargetPath: 
+      viewTargetHeight: 0
+      focusViewTarget: 0
+      volumeProfile: {fileID: 11400000, guid: 65ec08f61d2f14f489eba165ed05363b, type: 2}
+      animated: 1
+      animation: 2
+      endCamera: {fileID: 0}
+      zoomDistance: 1
+      orbitPoint: {fileID: 0}
+      orbitStartDegrees: 0
+      orbitDegrees: 90
+      animationTime: 20
+      easing: 2
+      characterAnimations: []
+  useAudio: 0
+  sequenceAudio: {fileID: 0}
+  audioFadeOut: 4
+  endBlend:
+    Style: 0
+    Time: 2
+    CustomCurve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  playOnce: 1
+  storedObjects:
+  - linkId: 522c59cbf696463e832555091414c16b
+    name: Shot 1 Camera
+    parentPath: SCRIPTS2/CameraSequence/UnlockingFirstDoor1
+    tag: Untagged
+    layer: 0
+    active: 1
+    position: {x: 16.635372, y: 35.169167, z: 22.67848}
+    rotation: {x: 0.261725, y: -0.5777052, z: 0.20264916, w: 0.74611664}
+    localScale: {x: 1, y: 1, z: 1}
+    components:
+    - type: Unity.Cinemachine.CinemachineCamera, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      json: '{"MonoBehaviour":{"m_Enabled":true,"m_EditorHideFlags":0,"m_Name":"","m_EditorClassIdentifier":"Unity.Cinemachine::Unity.Cinemachine.CinemachineCamera","Priority":{"Enabled":false,"m_Value":0},"OutputChannel":1,"StandbyUpdate":2,"m_StreamingVersion":20241001,"m_LegacyPriority":0,"Target":{"TrackingTarget":{"instanceID":0},"LookAtTarget":{"instanceID":0},"CustomLookAtTarget":false},"Lens":{"FieldOfView":40.0,"OrthographicSize":10.0,"NearClipPlane":0.10000000149011612,"FarClipPlane":5000.0,"Dutch":0.0,"ModeOverride":0,"PhysicalProperties":{"GateFit":2,"SensorSize":{"x":21.945999145507813,"y":16.00200080871582},"LensShift":{"x":0.0,"y":0.0},"FocusDistance":10.0,"Iso":200,"ShutterSpeed":0.004999999888241291,"Aperture":16.0,"BladeCount":5,"Curvature":{"x":2.0,"y":11.0},"BarrelClipping":0.25,"Anamorphism":0.0}},"BlendHint":0}}'
+      references: []
+    - type: Unity.Cinemachine.CinemachineVolumeSettings, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      json: '{"MonoBehaviour":{"m_Enabled":true,"m_EditorHideFlags":0,"m_Name":"","m_EditorClassIdentifier":"Unity.Cinemachine::Unity.Cinemachine.CinemachineVolumeSettings","Weight":1.0,"FocusTracking":0,"FocusTarget":{"instanceID":0},"FocusOffset":0.0,"Profile":{"fileID":11400000,"guid":"9eafecbf7740f374b941e60136993d6f","type":2}}}'
+      references:
+      - propertyPath: Profile
+        globalId: GlobalObjectId_V1-3-9eafecbf7740f374b941e60136993d6f-11400000-0
+        linkId: 
+  - linkId: 32d5c8d0e1c8486dba0e18ddefe84604
+    name: Shot 1 End Camera
+    parentPath: SCRIPTS2/CameraSequence/UnlockingFirstDoor1
+    tag: Untagged
+    layer: 0
+    active: 1
+    position: {x: 12.394248, y: 31.664604, z: 23.775309}
+    rotation: {x: 0.261725, y: -0.5777052, z: 0.20264916, w: 0.74611664}
+    localScale: {x: 1, y: 1, z: 1}
+    components:
+    - type: Unity.Cinemachine.CinemachineCamera, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      json: '{"MonoBehaviour":{"m_Enabled":false,"m_EditorHideFlags":0,"m_Name":"","m_EditorClassIdentifier":"Unity.Cinemachine::Unity.Cinemachine.CinemachineCamera","Priority":{"Enabled":false,"m_Value":0},"OutputChannel":1,"StandbyUpdate":2,"m_StreamingVersion":0,"m_LegacyPriority":0,"Target":{"TrackingTarget":{"instanceID":0},"LookAtTarget":{"instanceID":0},"CustomLookAtTarget":false},"Lens":{"FieldOfView":40.0,"OrthographicSize":10.0,"NearClipPlane":0.10000000149011612,"FarClipPlane":5000.0,"Dutch":0.0,"ModeOverride":0,"PhysicalProperties":{"GateFit":2,"SensorSize":{"x":21.945999145507813,"y":16.00200080871582},"LensShift":{"x":0.0,"y":0.0},"FocusDistance":10.0,"Iso":200,"ShutterSpeed":0.004999999888241291,"Aperture":16.0,"BladeCount":5,"Curvature":{"x":2.0,"y":11.0},"BarrelClipping":0.25,"Anamorphism":0.0}},"BlendHint":0}}'
+      references: []

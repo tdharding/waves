@@ -24,9 +24,13 @@ public class MainMenuController : MonoBehaviour
 
     public void OnLoadGamePressed()
     {
-        Debug.Log("[MainMenuController] Loading existing save data.");
+        // Back into the level the boat is in, when the save knows it and it can be loaded.
+        string boatScene = GameProgressData.GetBoatScene();
+        string scene     = !string.IsNullOrEmpty(boatScene) && Application.CanStreamedLevelBeLoaded(boatScene)
+            ? boatScene : nextSceneName;
+        Debug.Log($"[MainMenuController] Loading existing save data — into '{scene}'.");
 
         Screen.fullScreen = true;
-        SceneManager.LoadScene(nextSceneName);
+        SceneManager.LoadScene(scene);
     }
 }

@@ -16,6 +16,10 @@ public class LevelSelectCinematicInteract : LevelSelectInteractAction
     [Tooltip("The camera sequence this plays. Written by the designer from the node's Cinematic.")]
     public CameraSequencePreset preset;
 
+    [Tooltip("The Event (EventLibrary id) that has to have been triggered before the prompt comes up. " +
+             "Empty = always. Written by the designer from the node's Needs Event.")]
+    public string needsEvent = "";
+
     private static CameraSequence s_sequence;
 
     private static CameraSequence Sequence
@@ -28,8 +32,8 @@ public class LevelSelectCinematicInteract : LevelSelectInteractAction
     }
 
     /// <summary>
-    /// Not offered while another sequence is running, or once a Play Once preset has played on
-    /// this save — the prompt would come up and nothing would happen.
+    /// Not offered while another sequence is running, once a Play Once preset has played on
+    /// this save — the prompt would come up and nothing would happen — or before its Needs Event.
     /// </summary>
     public override bool IsAvailable
     {
@@ -37,6 +41,7 @@ public class LevelSelectCinematicInteract : LevelSelectInteractAction
         {
             var sequence = Sequence;
             if (preset == null || sequence == null || sequence.IsPlaying) return false;
+            if (!string.IsNullOrEmpty(needsEvent) && !EventProgress.IsTriggered(needsEvent)) return false;
             return !(preset.playOnce && GameProgressData.HasSequencePlayed(sequence.PresetKey(preset)));
         }
     }

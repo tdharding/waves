@@ -69,7 +69,8 @@ public class TurretTower
         return copy;
     }
 
-    const int NoseSides = 24;
+    // Procedural Generation > Complexity (GeneratedMeshComplexity) — was fixed at 24.
+    static int NoseSides => GeneratedMeshComplexity.Current.TurretNoseSides;
 
     /// <summary>The base tiers and stem, base at the origin — everything that stands still.</summary>
     public Mesh BuildBody(RiverRunShadingSettings shading = null)

@@ -1,0 +1,14 @@
+=== 2026-11-22 20:29:36  ·  FogMapWindow  ·  Save button, during play mode
+Preset: Assets/Resources/FogMaps/LevelSelectFogMap1.asset
+Previous file kept as: 2026-11-22 20-29-35.asset
+2 changes (old → new):
+  • Shadow Gradient: edited
+  • Light Gradient: edited
+
+=== 2026-11-22 20:32:45  ·  FogMapWindow  ·  Save button, during play mode
+Preset: Assets/Resources/FogMaps/LevelSelectFogMap1.asset
+Previous file kept as: 2026-11-22 20-32-45.asset
+2 changes (old → new):
+  • Shadow Gradient: edited
+  • Light Gradient: edited
+

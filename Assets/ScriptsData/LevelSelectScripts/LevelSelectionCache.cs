@@ -16,4 +16,9 @@ public static class LevelSelectionCache
     public static int SelectedEntranceIndex { get; set; } = -1;
 
     public static string CurrentWorldScene { get; set; }
+
+    // The level a door is taking the boat into, and the door there it comes out of (a door key,
+    // LevelSelectDoors). Read and cleared by that level's LevelSelectDataController as it loads.
+    public static string ArrivalScene   { get; set; }
+    public static string ArrivalDoorKey { get; set; }
 }

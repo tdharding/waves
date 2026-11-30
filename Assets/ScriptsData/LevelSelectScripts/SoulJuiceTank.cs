@@ -256,7 +256,7 @@ public class SoulJuiceTank
     // FLOW
     // ─────────────────────────────────────────────
 
-    const int FlowSides = 16;
+    static int FlowSides => GeneratedMeshComplexity.Current.TankFlowSides;   // was 16
 
     // What the flow tells the river water's edge lines (UV1): both waterlines this far away, so
     // no bank lines fall on it — it has no banks.

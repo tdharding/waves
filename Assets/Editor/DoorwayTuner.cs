@@ -12,7 +12,7 @@ using UnityEngine;
 /// moves (after its usual rebuild pause). Nothing reaches the preset asset until Save. Turning the
 /// toggle off, loading, or closing the window hands the pools back to the preset's saved settings.
 /// </summary>
-public class DoorwayTuner : EditorWindow
+public class DoorwayTuner : EditorWindow, ITunerFreshLoad
 {
     public const string Folder = "Assets/ScriptsData/DataScripts/DoorwayPresets";
 
@@ -22,7 +22,7 @@ public class DoorwayTuner : EditorWindow
     public static void Open(DoorwayPreset preset)
     {
         var w = GetWindow<DoorwayTuner>("Doorway Tuner");
-        if (preset != null && preset != w.activePreset) w.SetActivePreset(preset);
+        if (preset != null && preset != w.activePreset && PresetEditing.ConfirmLeave(w)) w.SetActivePreset(preset);
         w.Show();
     }
 
@@ -50,6 +50,9 @@ public class DoorwayTuner : EditorWindow
     // edit asks for a rebuild and an edit to the gate's look alone does not.
     private DoorwayPreset _builtShape;
 
+    // The Lock beside Apply Live: shape edits wait for Generate instead of rebuilding.
+    [SerializeField] private TunerGenerateLock _generateLock = new TunerGenerateLock();
+
     private SerializedObject _so;
     private readonly TunerUnsavedReminder _saveReminder = new TunerUnsavedReminder(nameof(DoorwayTuner));
     private Vector2          _scroll;
@@ -60,6 +63,9 @@ public class DoorwayTuner : EditorWindow
 
     private void OnEnable()
     {
+        _generateLock ??= new TunerGenerateLock();
+        _generateLock.ForWindow(nameof(DoorwayTuner));
+
         if (working == null)
         {
             working = CreateInstance<DoorwayPreset>();
@@ -104,13 +110,13 @@ public class DoorwayTuner : EditorWindow
             DoorwayPreset.SetLive(activePreset, working);
         else
             DoorwayPreset.EndLive();
-        Refresh();
+        _generateLock.Bypass(Refresh);
     }
 
     private void HandBack()
     {
         DoorwayPreset.EndLive();
-        Refresh();
+        _generateLock.Bypass(Refresh);
     }
 
     // The gates look again in their own Update, which the editor only runs when asked; the walls
@@ -137,13 +143,15 @@ public class DoorwayTuner : EditorWindow
     {
         if (activePreset == null || _builtShape == null) return;
         var shown = DoorwayPreset.Resolve(activePreset);
-        if (shown.SameShape(_builtShape)) return;
+        if (shown.SameShape(_builtShape)) { _generateLock.Clear(); return; }
+        if (_generateLock.Hold()) return;   // locked: waits for Generate
 
         _builtShape.CopySettingsFrom(shown);
         DoorwayPreset.ShapeEdited(activePreset);
     }
 
-    private bool ApplyLive
+    /// <summary>The Apply Live switch — also flipped by the Editor Load Monitor.</summary>
+    public bool ApplyLive
     {
         get => applyLive;
         set
@@ -181,6 +189,7 @@ public class DoorwayTuner : EditorWindow
         using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
         {
             GUILayout.FlexibleSpace();
+            _generateLock.DrawToolbar(applyLive, RebuildIfShapeMoved);
             ApplyLive = GUILayout.Toggle(applyLive, "Apply Live",
                                          EditorStyles.toolbarButton, GUILayout.Width(80));
         }
@@ -239,7 +248,7 @@ public class DoorwayTuner : EditorWindow
             var picked = LevelSelectRiverPresetLibrary.DrawPicker(
                 new GUIContent("Active Preset",
                                "The doorway presets kept in " + Folder + ". A pool wears whichever the " +
-                               "Level Select Designer gives it."),
+                               "Level Designer gives it."),
                 activePreset, Folder);
 
             var chosen = (DoorwayPreset)EditorGUILayout.ObjectField(
@@ -264,7 +273,7 @@ public class DoorwayTuner : EditorWindow
         {
             EditorGUILayout.HelpBox(
                 "Assign a preset to enable Load and Save, or tune first and Save as New. Apply Live " +
-                "drives the pools wearing the active preset (Level Select Designer > a pool's Rim Wall " +
+                "drives the pools wearing the active preset (Level Designer > a pool's Rim Wall " +
                 "> Doorway Preset).",
                 MessageType.Info);
         }
@@ -296,6 +305,16 @@ public class DoorwayTuner : EditorWindow
             AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(activePreset)));
     }
 
+    // Unity just opened: throw away the values the window carried over and load them fresh from
+    // the preset in the Active Preset row (the designer names none for this tuner as a whole).
+    public void FreshLoad(LevelSelectDesignerData designer)
+    {
+        TunerFreshLoad.Logged(nameof(DoorwayTuner), activePreset, false);
+        if (activePreset == null) return;
+
+        LoadFromPreset();
+    }
+
     private void LoadFromPreset()
     {
         if (activePreset == null) return;
@@ -324,7 +343,7 @@ public class DoorwayTuner : EditorWindow
         EditorUtility.SetDirty(activePreset);
         AssetDatabase.SaveAssetIfDirty(activePreset);
         DoorwayPreset.Changed();
-        Refresh();
+        _generateLock.Bypass(Refresh);
 
         Debug.Log($"[DoorwayTuner] Saved to {activePreset.name}");
     }

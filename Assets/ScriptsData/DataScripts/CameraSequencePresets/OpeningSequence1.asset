@@ -16,7 +16,7 @@ MonoBehaviour:
   - cameraLink: 9c8a13080c9549c685999ba275f48944
     orbitPointLink: be00e934db784bae8d8b199dbddcac87
     endCameraLink: 
-    viewTargetLink: 8226ead511b84d0c805d3906b57c74e9
+    viewTargetLink: 7b2eb5a3b0094626b9363223a10b8d11
     characterLinks: []
     shot:
       camera: {fileID: 0}
@@ -39,13 +39,17 @@ MonoBehaviour:
         fadeOut: 1
       textFades: 1
       audio: {fileID: 0}
-      fogCentre: 0
+      fogCentre: 1
       overrideFogDistance: 1
       fogDistance: 339.2
       viewTarget: {fileID: 0}
-      viewTargetPath: RIVERPOOLS/RiverPool_b0265fc9-851b-4e74-806c-7a603759acdd/RiverPool_b0265fc9-851b-4e74-806c-7a603759acdd
-      viewTargetHeight: 2.674757
+      viewTargetPath: RIVERBRANCHES/Branch_20/RiverRun_Branch_20
+      viewTargetPoint: 0
+      viewTargetPointAt: {x: 0, y: 0, z: 0}
+      viewTargetHeight: -9.325243
       focusViewTarget: 0
+      focusTrackBoat: 0
+      blurDistance: 0
       volumeProfile: {fileID: 11400000, guid: 0acd8ed02f6620d448786b46c2df865e, type: 2}
       animated: 1
       animation: 1
@@ -60,7 +64,7 @@ MonoBehaviour:
   - cameraLink: 5296ba54a3da4c3b9a06b9d42c87d2b1
     orbitPointLink: 
     endCameraLink: 0b9c50acaddf421cbde99d496b657559
-    viewTargetLink: d010c057d56e43d580b2379bad1803b3
+    viewTargetLink: 76207f3fcc6e4047866266e405ef2fea
     characterLinks:
     - d010c057d56e43d580b2379bad1803b3
     shot:
@@ -88,11 +92,15 @@ MonoBehaviour:
       overrideFogDistance: 1
       fogDistance: 175.8
       viewTarget: {fileID: 0}
-      viewTargetPath: AngelPrefab
-      viewTargetHeight: -0.27130127
+      viewTargetPath: SCRIPTS2/CameraSequence/OpeningSequence1/Shot 2 View Target
+      viewTargetPoint: 1
+      viewTargetPointAt: {x: 160.44176, y: -10.465921, z: -99.972275}
+      viewTargetHeight: -0.25056648
       focusViewTarget: 1
+      focusTrackBoat: 0
+      blurDistance: 27.715298
       volumeProfile: {fileID: 11400000, guid: cf9526c5a6f420b4a99a593f0ba2c860, type: 2}
-      animated: 1
+      animated: 0
       animation: 2
       endCamera: {fileID: 0}
       zoomDistance: 1
@@ -109,7 +117,7 @@ MonoBehaviour:
   - cameraLink: 465e624b78f34dd79320cd0bed36efa2
     orbitPointLink: 
     endCameraLink: 
-    viewTargetLink: c1f5109c4ae049d283e77f1599c794ff
+    viewTargetLink: 119eddc83a934fccb8a1d5ba16b5aef0
     characterLinks: []
     shot:
       camera: {fileID: 0}
@@ -136,9 +144,13 @@ MonoBehaviour:
       overrideFogDistance: 0
       fogDistance: 0
       viewTarget: {fileID: 0}
-      viewTargetPath: PlayerBoat/LevelSelectBoat/Boat/TheBoat1v3/BoatDesign2026/BoatDesign2026
-      viewTargetHeight: 0.46818066
-      focusViewTarget: 1
+      viewTargetPath: SPIKES/Spike_e3473f80-9987-450c-9f79-f29ef5bb3fb1
+      viewTargetPoint: 0
+      viewTargetPointAt: {x: 0, y: 0, z: 0}
+      viewTargetHeight: 4.2702055
+      focusViewTarget: 0
+      focusTrackBoat: 1
+      blurDistance: 70.61104
       volumeProfile: {fileID: 11400000, guid: 60fc8b446785c9a4a889a24339711819, type: 2}
       animated: 0
       animation: 0
@@ -182,10 +194,14 @@ MonoBehaviour:
       fogDistance: 144.8
       viewTarget: {fileID: 0}
       viewTargetPath: AngelPrefab
+      viewTargetPoint: 0
+      viewTargetPointAt: {x: 0, y: 0, z: 0}
       viewTargetHeight: -0.048995018
       focusViewTarget: 1
+      focusTrackBoat: 0
+      blurDistance: 0
       volumeProfile: {fileID: 11400000, guid: fd327535fab806943bbef02450d3c788, type: 2}
-      animated: 1
+      animated: 0
       animation: 2
       endCamera: {fileID: 0}
       zoomDistance: 0.3
@@ -230,10 +246,14 @@ MonoBehaviour:
       fogDistance: 0
       viewTarget: {fileID: 0}
       viewTargetPath: 
+      viewTargetPoint: 0
+      viewTargetPointAt: {x: 0, y: 0, z: 0}
       viewTargetHeight: 0
       focusViewTarget: 0
+      focusTrackBoat: 0
+      blurDistance: 0
       volumeProfile: {fileID: 11400000, guid: ed425cedfb6c10149bc508b141ccb88e, type: 2}
-      animated: 1
+      animated: 0
       animation: 2
       endCamera: {fileID: 0}
       zoomDistance: 2
@@ -274,8 +294,12 @@ MonoBehaviour:
       fogDistance: 167
       viewTarget: {fileID: 0}
       viewTargetPath: RIVERBRANCHES/Branch_09/RiverRun_Branch_09/RiverWalkways_Branch_09_Occ_Archway_cd43a64c-0bad-4584-8e26-74aa70256149
+      viewTargetPoint: 0
+      viewTargetPointAt: {x: 0, y: 0, z: 0}
       viewTargetHeight: -7.4313526
       focusViewTarget: 1
+      focusTrackBoat: 0
+      blurDistance: 0
       volumeProfile: {fileID: 11400000, guid: 9cd8013ab9ce5e249bffd914ffa73290, type: 2}
       animated: 1
       animation: 2
@@ -290,7 +314,7 @@ MonoBehaviour:
   - cameraLink: 5cdbe577502f4de69a3c6593c7a378a3
     orbitPointLink: 
     endCameraLink: 
-    viewTargetLink: c1f5109c4ae049d283e77f1599c794ff
+    viewTargetLink: 
     characterLinks: []
     shot:
       camera: {fileID: 0}
@@ -318,8 +342,12 @@ MonoBehaviour:
       fogDistance: 163.3
       viewTarget: {fileID: 0}
       viewTargetPath: PlayerBoat/LevelSelectBoat/Boat/TheBoat1v3/BoatDesign2026/BoatDesign2026
+      viewTargetPoint: 0
+      viewTargetPointAt: {x: 0, y: 0, z: 0}
       viewTargetHeight: 2.0166435
       focusViewTarget: 1
+      focusTrackBoat: 0
+      blurDistance: 0
       volumeProfile: {fileID: 11400000, guid: 6ed69aef34f16604ebc9d755a46c0d09, type: 2}
       animated: 0
       animation: 0
@@ -351,8 +379,8 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 166.86093, y: -9.325243, z: -110.10584}
-    rotation: {x: -0.0385588, y: -0.30743605, z: -0.01246902, w: 0.95070547}
+    position: {x: 176.29854, y: -9.325243, z: -123.09729}
+    rotation: {x: -0.028409613, y: -0.30755162, z: -0.00918701, w: 0.95106286}
     localScale: {x: 1, y: 1, z: 1}
     components:
     - type: Unity.Cinemachine.CinemachineCamera, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -380,7 +408,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 154.92767, y: -10.685204, z: -84.75594}
+    position: {x: 162.01863, y: -10.716488, z: -100.124146}
     rotation: {x: -0.07221167, y: -0.67747366, z: -0.076225616, w: 0.7280141}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -402,21 +430,31 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 154.22559, y: -10.535141, z: -84.704384}
+    position: {x: 152.36685, y: -10.219565, z: -111.02653}
     rotation: {x: -0.07221167, y: -0.67747366, z: -0.076225616, w: 0.7280141}
     localScale: {x: 1, y: 1, z: 1}
     components:
     - type: Unity.Cinemachine.CinemachineCamera, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
       json: '{"MonoBehaviour":{"m_Enabled":false,"m_EditorHideFlags":0,"m_Name":"","m_EditorClassIdentifier":"Unity.Cinemachine::Unity.Cinemachine.CinemachineCamera","Priority":{"Enabled":false,"m_Value":0},"OutputChannel":1,"StandbyUpdate":2,"m_StreamingVersion":0,"m_LegacyPriority":0,"Target":{"TrackingTarget":{"instanceID":0},"LookAtTarget":{"instanceID":0},"CustomLookAtTarget":false},"Lens":{"FieldOfView":33.900001525878906,"OrthographicSize":10.0,"NearClipPlane":0.10000000149011612,"FarClipPlane":5000.0,"Dutch":0.0,"ModeOverride":0,"PhysicalProperties":{"GateFit":2,"SensorSize":{"x":21.945999145507813,"y":16.00200080871582},"LensShift":{"x":0.0,"y":0.0},"FocusDistance":10.0,"Iso":200,"ShutterSpeed":0.004999999888241291,"Aperture":16.0,"BladeCount":5,"Curvature":{"x":2.0,"y":11.0},"BarrelClipping":0.25,"Anamorphism":0.0}},"BlendHint":0}}'
       references: []
+  - linkId: 76207f3fcc6e4047866266e405ef2fea
+    name: Shot 2 View Target
+    parentPath: SCRIPTS2/CameraSequence/OpeningSequence1
+    tag: Untagged
+    layer: 0
+    active: 1
+    position: {x: 160.44177, y: -10.465921, z: -99.972275}
+    rotation: {x: -0, y: -0, z: -0, w: 1}
+    localScale: {x: 1, y: 1, z: 1}
+    components: []
   - linkId: 465e624b78f34dd79320cd0bed36efa2
     name: Shot 5 Camera
     parentPath: SCRIPTS2/CameraSequence
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 159.2211, y: -12.011819, z: -91.91085}
-    rotation: {x: 0.03789247, y: -0.89645797, z: 0.08620924, w: 0.43300727}
+    position: {x: 147.95155, y: -8.329431, z: -83.84767}
+    rotation: {x: -0.02052186, y: -0.91810375, z: 0.04795507, w: -0.3928927}
     localScale: {x: 1, y: 1, z: 1}
     components:
     - type: Unity.Cinemachine.CinemachineCamera, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -434,7 +472,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 154.446, y: -10.462898, z: -86.13309}
+    position: {x: 161.53696, y: 97.74484, z: -101.50129}
     rotation: {x: -0.03356588, y: -0.33215487, z: -0.018939303, w: 0.9424372}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -456,7 +494,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 153.69855, y: -10.332001, z: -85.20263}
+    position: {x: 153.69855, y: -10.363285, z: -85.20263}
     rotation: {x: -0.03356588, y: -0.33215487, z: -0.018939303, w: 0.9424372}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -469,8 +507,8 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 85.626236, y: 40.051746, z: 49.49627}
-    rotation: {x: 0.0077255354, y: -0.70706457, z: 0.70706457, w: 0.0077255354}
+    position: {x: 12.014418, y: 126.18355, z: 59.29107}
+    rotation: {x: 0.0067720897, y: -0.7592213, z: 0.6507401, w: 0.008633443}
     localScale: {x: 1, y: 1, z: 1}
     components:
     - type: Unity.Cinemachine.CinemachineCamera, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -488,7 +526,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 55.144886, y: 32.731804, z: 86.84123}
+    position: {x: -18.897102, y: 32.731804, z: 76.886}
     rotation: {x: 0.0077255354, y: -0.70706457, z: 0.70706457, w: 0.0077255354}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -501,8 +539,8 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 130.05353, y: -7.4313526, z: -61.297745}
-    rotation: {x: -0.037171848, y: -0.5397163, z: -0.022839643, w: 0.84071577}
+    position: {x: 136.92043, y: -9.026022, z: -67.28774}
+    rotation: {x: -0.007883425, y: -0.54023486, z: -0.004034785, w: 0.84146774}
     localScale: {x: 1, y: 1, z: 1}
     components:
     - type: Unity.Cinemachine.CinemachineCamera, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -520,8 +558,8 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 108.71453, y: -5.9210186, z: -50.49446}
-    rotation: {x: -0.037171848, y: -0.5397163, z: -0.022839643, w: 0.84071577}
+    position: {x: 119.2446, y: -12.248204, z: -60.806202}
+    rotation: {x: -0.007883425, y: -0.54023486, z: -0.004034785, w: 0.84146774}
     localScale: {x: 1, y: 1, z: 1}
     components:
     - type: Unity.Cinemachine.CinemachineCamera, Unity.Cinemachine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
@@ -533,7 +571,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 163.77945, y: -10.463356, z: -100.78238}
+    position: {x: 173.98195, y: -10.463356, z: -113.21322}
     rotation: {x: -0.03356588, y: -0.33215487, z: -0.018939303, w: 0.9424372}
     localScale: {x: 1, y: 1, z: 1}
     components:

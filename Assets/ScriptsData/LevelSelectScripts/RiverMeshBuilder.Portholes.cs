@@ -28,7 +28,7 @@ using UnityEngine;
 public static partial class RiverMeshBuilder
 {
     /// <summary>How many rings the designer places across a porthole's width, at the least.</summary>
-    public const int RiverPortholeSteps = 16;
+    public static int RiverPortholeSteps => GeneratedMeshComplexity.Current.RiverPortholeSteps;   // was 16
 
     // The face part a walkway's porthole tube is, so it meets the walls it bores through at a seam.
     private const int WalkPortholePart = 3;

@@ -1,0 +1,20 @@
+=== 2026-11-22 20:26:02  ·  LevelSelectLandscapeTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LandscapingPreset1.asset
+Previous file kept as: 2026-11-22 20-26-02.asset
+2 changes (old → new):
+  • Landscape Shading › Variants › Element 2 › Shadow Gradient: edited
+  • Landscape Shading › Variants › Element 2 › Light Gradient: edited
+
+=== 2026-11-22 20:43:33  ·  LevelSelectLandscapeTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LandscapingPreset1.asset
+Previous file kept as: 2026-11-22 20-43-33.asset
+2 changes (old → new):
+  • Landscape Shading › Variants › Element 3 › Shadow Gradient: edited
+  • Landscape Shading › Variants › Element 3 › Light Gradient: edited
+
+=== 2026-11-30 21:17:36  ·  LevelSelectLandscapeTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Landscape/LandscapingPreset1.asset
+Previous file kept as: 2026-11-30 21-17-36.asset
+1 change (old → new):
+  • Landscape Shading › Normal Decal Groups › RocksNormals › Strength: 33.6 → 4.7
+

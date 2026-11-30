@@ -138,9 +138,28 @@ public class FogSheetMesh : MonoBehaviour
     OcclusionFade _occlusion;
     MeshCollider  _occlusionCollider;
 
+    // The fog's own Screen Circle radius (Fog Map Min/Max Radius, by camera distance), written
+    // into this sheet's property block over the CameraOccluderFader's shared global. The fader
+    // reads the block before writing its fade, so the two share it.
+    static readonly int CircleRadiusId = Shader.PropertyToID("_OccluderCircleRadius");
+    MaterialPropertyBlock _circleBlock;
+    Renderer              _circleRenderer;
+
     void SyncOcclusion()
     {
         bool on = FogFieldManager.ScreenCircleOcclusion && Shown;
+
+        if (on)
+        {
+            if (_circleRenderer == null) _circleRenderer = GetComponent<Renderer>();
+            if (_circleBlock == null)    _circleBlock    = new MaterialPropertyBlock();
+            if (_circleRenderer != null)
+            {
+                _circleRenderer.GetPropertyBlock(_circleBlock);
+                _circleBlock.SetFloat(CircleRadiusId, FogFieldManager.ScreenCircleRadius);
+                _circleRenderer.SetPropertyBlock(_circleBlock);
+            }
+        }
 
         if (_occlusion == null)
         {

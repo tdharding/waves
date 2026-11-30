@@ -47,7 +47,7 @@ public sealed class TunerUnsavedReminder
             return;
         if (!Due()) return;
 
-        Remind(unsaved(), save);
+        Remind(EditedSinceOpen && unsaved(), save);
     }
 
     /// <summary>
@@ -65,7 +65,9 @@ public sealed class TunerUnsavedReminder
         if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
         if (!Due()) return;
 
-        var list = preset != null ? changes() : null;
+        // Nothing counts as unsaved until something is edited after Unity opened — the values a
+        // window carried over from the last session are never what it asks to save.
+        var list = preset != null && EditedSinceOpen ? changes() : null;
         bool unsaved = list != null && list.Count > 0;
 
         if (unsaved)
@@ -81,8 +83,17 @@ public sealed class TunerUnsavedReminder
     }
 
     /// <summary>Call when something in the tuner was edited: the next check comes a moment later.</summary>
-    public void Edited() =>
+    public void Edited()
+    {
+        SessionState.SetBool(_key + "_Edited", true);
         _nextCheck = Math.Min(_nextCheck, EditorApplication.timeSinceStartup + AfterEdit);
+    }
+
+    /// <summary>
+    /// True once the tuner has been edited since Unity opened. Kept in SessionState, so a script
+    /// reload keeps it and only a fresh open of Unity clears it.
+    /// </summary>
+    private bool EditedSinceOpen => SessionState.GetBool(_key + "_Edited", false);
 
     // ─────────────────────────────────────────────────────────────
 

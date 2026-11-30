@@ -63,7 +63,7 @@ Material:
     - _AddLighting: 0
     - _AddWhiteFade: 1
     - _DoubleSided: 1
-    - _FaceWindow_Transparency: 0.362
+    - _FaceWindow_Transparency: 0.225
     - _NoiseScale: 40
     - _NoiseStrength: 0.5
     - _QueueControl: 0

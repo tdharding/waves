@@ -1,0 +1,84 @@
+    private void DrawJunctionPathField(LevelSelectDesignerData.DesignerJunction junc, bool isRiverField,
+                                       bool isMirrorField = false)
+    {
+        string assignedId  = isMirrorField ? junc.mirrorBranchPathId
+                           : isRiverField  ? junc.riverPathId : junc.branchPathId;
+        var    assignedPath = _data.paths.Find(p => p.pathId == assignedId);
+        string fieldLabel  = isMirrorField ? "↙ Mirror" : isRiverField ? "≋ River" : "↗ Branch";
+        string tooltip     = isMirrorField
+            ? "A second branch leaving straight across from the branch — a crossroads. It has to " +
+              "start at the junction and be the branch's width."
+            : isRiverField
+            ? "The continuing river path this junction sits on"
+            : "The branch path extruded from the junction node";
+        string pathLabel   = assignedPath != null ? PathDisplayName(assignedPath) : "(none)";
+
+        EditorGUILayout.BeginHorizontal();
+        EditorGUILayout.LabelField(new GUIContent(fieldLabel, tooltip),
+            EditorStyles.miniLabel, GUILayout.Width(52));
+
+        var prev = GUI.backgroundColor;
+        GUI.backgroundColor = assignedPath != null
+            ? Color.Lerp(assignedPath.editorColor, Color.black, 0.3f)
+            : isMirrorField ? Color.white : new Color(1f, 0.5f, 0.5f);   // no mirror is the usual
+
+        if (GUILayout.Button(pathLabel, EditorStyles.miniButton))
+        {
+            var capturedJunc    = junc;
+            bool capturedIsRiver = isRiverField;
+            bool capturedMirror  = isMirrorField;
+
+            var menu = new GenericMenu();
+            menu.AddItem(new GUIContent("(none)"), string.IsNullOrEmpty(assignedId), () =>
+            {
+                Undo.RecordObject(_data, capturedMirror ? "Clear Junction Mirror Branch"
+                                       : capturedIsRiver ? "Clear Junction River" : "Clear Junction Branch");
+                if      (capturedMirror)  capturedJunc.mirrorBranchPathId = null;
+                else if (capturedIsRiver) capturedJunc.riverPathId        = null;
+                else                      capturedJunc.branchPathId       = null;
+                MarkDirty();
+                Repaint();
+            });
+            menu.AddSeparator("");
+            foreach (var path in _data.paths)
+            {
+                var  capturedPath = path;
+                // A "/" in a lore name would open a submenu, so it's swapped for a lookalike.
+                string name = PathDisplayName(capturedPath).Replace('/', '∕');
+                bool  on    = capturedPath.pathId == assignedId;
+
+                // A mirror has to start on the junction, opposite a branch it already has.
+                string why = capturedMirror && !on ? WhyCannotBeMirrorBranch(capturedJunc, capturedPath) : null;
+                if (why != null)
+                {
+                    menu.AddDisabledItem(new GUIContent($"{name}  ({why})"));
+                    continue;
+                }
+
+                menu.AddItem(new GUIContent(name), on, () =>
+                {
+                    Undo.RecordObject(_data, capturedMirror ? "Set Junction Mirror Branch"
+                                           : capturedIsRiver ? "Set Junction River" : "Set Junction Branch");
+                    if      (capturedMirror)  capturedJunc.mirrorBranchPathId = capturedPath.pathId;
+                    else if (capturedIsRiver) capturedJunc.riverPathId        = capturedPath.pathId;
+                    else                      capturedJunc.branchPathId       = capturedPath.pathId;
+                    if (!capturedJunc.pathIds.Contains(capturedPath.pathId))
+                        capturedJunc.pathIds.Add(capturedPath.pathId);
+                    if (capturedMirror) { RefreshJunctionLeadIns(capturedJunc); MarkDirty(); }
+                    else EditorUtility.SetDirty(_data);
+                    Repaint();
+                });
+            }
+            menu.ShowAsContext();
+        }
+        GUI.backgroundColor = prev;
+        EditorGUILayout.EndHorizontal();
+
+        // A mirror the width of its branch or not at all — say so here, not only at Generate.
+        if (isMirrorField && assignedPath != null)
+        {
+            string mismatch = MirrorWidthMismatch(FirstBranchOf(junc), assignedPath);
+            if (mismatch != null) EditorGUILayout.HelpBox(mismatch + ".", MessageType.Warning);
+        }
+    }
+

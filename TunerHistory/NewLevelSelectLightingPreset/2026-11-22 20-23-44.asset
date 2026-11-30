@@ -1,0 +1,117 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 543bd502426c2614e82f49cea0595f9e, type: 3}
+  m_Name: NewLevelSelectLightingPreset
+  m_EditorClassIdentifier: Assembly-CSharp::LevelSelectLightingPreset
+  position: {x: 213.8, y: 123.8, z: 394.9}
+  strength: 0.25
+  boatLightRadius: 0.1
+  boatLightSoftness: 1.21
+  boatLightStrength: 0.08
+  boatLightFacing: 0.44
+  boatLightColour: {r: 0.9098039, g: 0.95281965, b: 0.98039216, a: 1}
+  boatLightWaterLines: 0.956
+  shadowDarkness: 0.88
+  shadowEdgeSoftness: 0.41
+  shadowMapSize: 8192
+  glowStrength: 0.58
+  glowKeepColour: 1
+  glowFacing: 0.21
+  glowReach: 7.31
+  riverGlowResolution: 1
+  soulGlowResolution: 1
+  soulPoolGlowStrength: 5.37
+  distantFade:
+    plane1:
+      radius: 105.15
+      opacity: 1
+      fadeSharpness: 0.618
+      saturation: 1
+      gradientMap:
+        serializedVersion: 2
+        key0: {r: 0.31470272, g: 0.3649309, b: 0.4528302, a: 1}
+        key1: {r: 0.21532118, g: 0.3042849, b: 0.33954003, a: 1}
+        key2: {r: 0.6591906, g: 0.68250006, b: 0.69182384, a: 0}
+        key3: {r: 0.39231032, g: 0.4525158, b: 0.47798735, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 2409
+        ctime1: 27410
+        ctime2: 45933
+        ctime3: 65535
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: 0
+        m_NumColorKeys: 4
+        m_NumAlphaKeys: 2
+      grainSize: 0.06
+      grainAmount: 0.26
+      scrollSpeed: 0.01
+      waveSize: 0.43
+      waveStrength: 0.14
+      waveSpeed: 0
+    plane2:
+      radius: 388.8
+      opacity: 1
+      fadeSharpness: 0.758
+      saturation: 1.208
+      gradientMap:
+        serializedVersion: 2
+        key0: {r: 0.3647059, g: 0.42352942, b: 0.44705883, a: 1}
+        key1: {r: 0.44909215, g: 0.4625197, b: 0.5471698, a: 1}
+        key2: {r: 1, g: 1, b: 1, a: 0}
+        key3: {r: 0, g: 0, b: 0, a: 0}
+        key4: {r: 0, g: 0, b: 0, a: 0}
+        key5: {r: 0, g: 0, b: 0, a: 0}
+        key6: {r: 0, g: 0, b: 0, a: 0}
+        key7: {r: 0, g: 0, b: 0, a: 0}
+        ctime0: 30400
+        ctime1: 49587
+        ctime2: 63458
+        ctime3: 0
+        ctime4: 0
+        ctime5: 0
+        ctime6: 0
+        ctime7: 0
+        atime0: 0
+        atime1: 65535
+        atime2: 0
+        atime3: 0
+        atime4: 0
+        atime5: 0
+        atime6: 0
+        atime7: 0
+        m_Mode: 0
+        m_ColorSpace: 0
+        m_NumColorKeys: 3
+        m_NumAlphaKeys: 2
+      grainSize: 0.3
+      grainAmount: 0.53
+      scrollSpeed: 0.01
+      waveSize: 0.2
+      waveStrength: 0.1
+      waveSpeed: 0
+    gradientBottom: -180.2
+    fadeSky: 1

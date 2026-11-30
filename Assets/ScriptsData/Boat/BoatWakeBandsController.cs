@@ -13,6 +13,12 @@ using UnityEngine;
 //
 // Deliberately NOT routed through WaveState/presets: these follow the boat, not the level.
 //
+// EXCEPT on the level select map: there the Mask Shape / Wave Pattern / Turning / Wave Band
+// Disruption numbers (Disruption added 2026-11-21) come from
+// the world's river water preset (BoatTrailSettings, tuned in the Level Select River Tuner ▸ Boat
+// Trail), and this component's own fields in those four groups are not read. Inside a level
+// nothing pushes a BoatTrailSettings, so these fields are used as before.
+//
 // Runs on either boat. The arena boat is BoatMovement, the map boat LevelSelectBoatControl —
 // different scripts, and a scene only ever has one of them, so both references are here and
 // whichever is wired supplies the speed. Everything else is the same wake on the same water.
@@ -129,7 +135,35 @@ public class BoatWakeBandsController : MonoBehaviour
         if (waterMaterial == null || boat == null)
             return;
 
-        UpdateCurvature();
+        // The map's trail numbers when a level select world is pumping, this component's own
+        // otherwise. Read once per frame so every push below comes from one set.
+        var t = BoatTrailSettings.Current;
+        float tCapOffset = t != null ? t.capOffset : capOffset;
+        float tCapWidth  = t != null ? t.capWidth  : capWidth;
+        float tBeam      = t != null ? t.beam      : beam;
+        float tWakeWidth = t != null ? t.wakeWidth : wakeWidth;
+        float tFlare     = t != null ? t.flare     : flare;
+        float tMinLength = t != null ? t.minLength : minLength;
+        float tMaxLength = t != null ? t.maxLength : maxLength;
+        float tNoseFade  = t != null ? t.noseFade  : noseFade;
+        float tTailFade  = t != null ? t.tailFade  : tailFade;
+        float tStrength  = t != null ? t.strength  : strength;
+        float tCount     = t != null ? t.count     : count;
+        float tLineWidth = t != null ? t.lineWidth : lineWidth;
+        float tSoftness  = t != null ? t.softness  : softness;
+        float tDistortStrength = t != null ? t.distortStrength : distortStrength;
+        float tDistortScale    = t != null ? t.distortScale    : distortScale;
+        float tMinPhaseSpeed   = t != null ? t.minPhaseSpeed   : minPhaseSpeed;
+        float tMaxPhaseSpeed   = t != null ? t.maxPhaseSpeed   : maxPhaseSpeed;
+        float tTurnStrength    = t != null ? t.turnStrength    : turnStrength;
+        float tTurnResponse    = t != null ? t.turnResponse    : turnResponse;
+        float tTurnClamp       = t != null ? t.turnClamp       : turnClamp;
+        float tWaveBandDistort = t != null ? t.waveBandDistort : waveBandDistort;
+        float tWaveBandReach   = t != null ? t.waveBandReach   : waveBandReach;
+        float tWaveBandBevel   = t != null ? t.waveBandBevel   : waveBandBevel;
+        float tWaveBandScale   = t != null ? t.waveBandScale   : waveBandScale;
+
+        UpdateCurvature(tTurnResponse, tTurnClamp);
 
         // Both min/max pairs are resolved here, from the boat speed the movement script already
         // works out. Lerping on the CPU keeps the shader unaware of speed entirely — it still gets
@@ -150,7 +184,7 @@ public class BoatWakeBandsController : MonoBehaviour
         // noise field that does not repeat at any convenient interval — wrapping it would pop the
         // distortion. Accumulating unbounded is fine: at these speeds a long session reaches only a
         // few thousand, where float32 still resolves far finer than the field needs.
-        _phase += Mathf.Lerp(minPhaseSpeed, maxPhaseSpeed, speed01) * Time.deltaTime;
+        _phase += Mathf.Lerp(tMinPhaseSpeed, tMaxPhaseSpeed, speed01) * Time.deltaTime;
 
         Vector3 p = boat.position;
         Vector3 f = boat.forward;
@@ -158,34 +192,34 @@ public class BoatWakeBandsController : MonoBehaviour
         SetVec("_BoatBandForward",  new Vector4(f.x, f.y, f.z, 0f));
 
         // Mask shape
-        Set("_BoatBandCapOffset",       capOffset);
-        Set("_BoatBandCapWidth",        capWidth);
-        Set("_BoatBandBeam",            beam);
-        Set("_BoatBandWakeWidth",       wakeWidth);
-        Set("_BoatBandFlare",           flare);
-        Set("_BoatBandLength",          Mathf.Lerp(minLength, maxLength, speed01));
-        Set("_BoatBandNoseFade",        noseFade);
-        Set("_BoatBandTailFade",        tailFade);
+        Set("_BoatBandCapOffset",       tCapOffset);
+        Set("_BoatBandCapWidth",        tCapWidth);
+        Set("_BoatBandBeam",            tBeam);
+        Set("_BoatBandWakeWidth",       tWakeWidth);
+        Set("_BoatBandFlare",           tFlare);
+        Set("_BoatBandLength",          Mathf.Lerp(tMinLength, tMaxLength, speed01));
+        Set("_BoatBandNoseFade",        tNoseFade);
+        Set("_BoatBandTailFade",        tTailFade);
 
         // Wave pattern
-        Set("_BoatBandStrength",        strength);
-        Set("_BoatBandCount",           count);
-        Set("_BoatBandLineWidth",       lineWidth);
-        Set("_BoatBandSoftness",        softness);
-        Set("_BoatBandDistortStrength", distortStrength);
-        Set("_BoatBandDistortScale",    distortScale);
-        Set("_BoatBandTurn",            _curvature * turnStrength);
+        Set("_BoatBandStrength",        tStrength);
+        Set("_BoatBandCount",           tCount);
+        Set("_BoatBandLineWidth",       tLineWidth);
+        Set("_BoatBandSoftness",        tSoftness);
+        Set("_BoatBandDistortStrength", tDistortStrength);
+        Set("_BoatBandDistortScale",    tDistortScale);
+        Set("_BoatBandTurn",            _curvature * tTurnStrength);
         Set("_BoatBandPhase",           _phase);
 
         // The boat's disturbance of the map-wide WaveBands family
         SetVec("_WaveBandBoatPos",      new Vector4(p.x, p.y, p.z, 0f));
-        Set("_WaveBandBoatDistort",     waveBandDistort);
-        Set("_WaveBandBoatReach",       waveBandReach);
-        Set("_WaveBandBoatBevel",       waveBandBevel);
-        Set("_WaveBandBoatScale",       waveBandScale);
+        Set("_WaveBandBoatDistort",     tWaveBandDistort);
+        Set("_WaveBandBoatReach",       tWaveBandReach);
+        Set("_WaveBandBoatBevel",       tWaveBandBevel);
+        Set("_WaveBandBoatScale",       tWaveBandScale);
     }
 
-    void UpdateCurvature()
+    void UpdateCurvature(float turnResponse, float turnClamp)
     {
         Vector3 pos = boat.position;
         Vector3 fwd = boat.forward;

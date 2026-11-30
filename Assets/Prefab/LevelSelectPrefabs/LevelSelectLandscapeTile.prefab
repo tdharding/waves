@@ -107,3 +107,4 @@ MonoBehaviour:
   depth: 10
   subdivisionsX: 20
   subdivisionsZ: 20
+  edgeSplit: 4

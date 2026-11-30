@@ -251,11 +251,11 @@ public class GizmoManagerWindow : EditorWindow
             showCanvases = newShowCanvases;
             SetCanvasesVisible(showCanvases);
         }
-        bool newWhiteFade = GUILayout.Toggle(SceneViewWhiteFade.Shown, new GUIContent("White Fade",
-            "Show the level select's White Fade in the Scene view. Off clears it from Scene view " +
-            "cameras only — the Game view and play mode keep it."),
-            EditorStyles.toolbarButton, GUILayout.Width(72));
-        if (newWhiteFade != SceneViewWhiteFade.Shown) SceneViewWhiteFade.Shown = newWhiteFade;
+        bool newDistantFade = GUILayout.Toggle(SceneViewDistantFade.Shown, new GUIContent("Distant Fade",
+            "Show the level select's Distant Fade Planes in the Scene view. Off clears both from " +
+            "Scene view cameras only — the Game view and play mode keep them."),
+            EditorStyles.toolbarButton, GUILayout.Width(84));
+        if (newDistantFade != SceneViewDistantFade.Shown) SceneViewDistantFade.Shown = newDistantFade;
         bool newFog = GUILayout.Toggle(SceneViewFogGizmos.Shown, new GUIContent("Fog",
             "Show the fog's gizmos in the Scene view — every fog repeller, and whichever other " +
             "layers are ticked in the ▾ beside this."),
@@ -267,10 +267,19 @@ public class GizmoManagerWindow : EditorWindow
                        EditorStyles.toolbarDropDown))
             SceneViewFogGizmos.ShowLayerMenu(fogMenuRect);
         bool newDesignerOverlay = GUILayout.Toggle(LevelSelectDesignerOverlay.Shown, new GUIContent("Designer Overlay",
-            "Select a piece the Level Select Designer generated to see the name of each of its bits " +
-            "written on it. A piece generated before this existed shows nothing until it is generated again."),
+            "Select a piece the Level Designer generated to see the name of each of its bits " +
+            "written on it. A piece generated before this existed shows nothing until it is generated again. " +
+            "Also shows the Lighting window's Lit Areas — their circles and lines to the light — and, for whatever " +
+            "is selected in a designer, where the features on it will go before GENERATE: a wall node's archway, " +
+            "porthole, Destruction hole, column, tower base, face and carving (all of a selected wall's nodes), " +
+            "and a river node's carving."),
             EditorStyles.toolbarButton, GUILayout.Width(104));
         if (newDesignerOverlay != LevelSelectDesignerOverlay.Shown) LevelSelectDesignerOverlay.Shown = newDesignerOverlay;
+        bool newInfluence = GUILayout.Toggle(SceneViewCameraInfluenceGizmos.Shown, new GUIContent("Camera Influence",
+            "Show every Camera Influence box in the Scene view at once. The node selected in the External " +
+            "Environment Designer is drawn brighter, with its label."),
+            EditorStyles.toolbarButton, GUILayout.Width(104));
+        if (newInfluence != SceneViewCameraInfluenceGizmos.Shown) SceneViewCameraInfluenceGizmos.Shown = newInfluence;
         if (GUILayout.Button("Refresh", EditorStyles.toolbarButton, GUILayout.Width(55))) Refresh();
         EditorGUILayout.EndHorizontal();
 
@@ -455,28 +464,34 @@ public class GizmoManagerWindow : EditorWindow
 }
 
 /// <summary>
-/// The Gizmo Manager's White Fade toggle. Off, every Scene view camera renders with the White Fade
-/// switched off — the fade at no opacity and the bottom gradient pushed out of the world — and
-/// the real numbers go straight back after it, so the Game view, play mode and builds never see
-/// the difference. Nothing is written to the preset or the scene; the choice lives in EditorPrefs.
+/// The Gizmo Manager's Distant Fade toggle. Off, every Scene view camera renders with both Distant
+/// Fade Planes switched off — each at no opacity and no saturation change, and the bottom gradient
+/// pushed out of the world — and the real numbers go straight back after it, so the Game view,
+/// play mode and builds never see the difference. Nothing is written to the preset or the scene;
+/// the choice lives in EditorPrefs.
 /// </summary>
 [InitializeOnLoad]
-static class SceneViewWhiteFade
+static class SceneViewDistantFade
 {
+    // The old key, kept so the switch remembers where it was left before the rename.
     const string ShownKey = "FogTools.GizmoManager.SceneViewWhiteFade";
 
-    static readonly int OpacityId        = Shader.PropertyToID("_WhiteFadeOpacity");
-    static readonly int GradientBottomId = Shader.PropertyToID("_WhiteFadeGradientBottom");
+    static readonly int Opacity1Id       = Shader.PropertyToID("_DistantFadeOpacity1");
+    static readonly int Opacity2Id       = Shader.PropertyToID("_DistantFadeOpacity2");
+    static readonly int Overlay1Id       = Shader.PropertyToID("_DistantFadeOverlayOpacity1");
+    static readonly int Overlay2Id       = Shader.PropertyToID("_DistantFadeOverlayOpacity2");
+    static readonly int Saturation1Id    = Shader.PropertyToID("_DistantFadeSaturationShift1");
+    static readonly int Saturation2Id    = Shader.PropertyToID("_DistantFadeSaturationShift2");
+    static readonly int GradientBottomId = Shader.PropertyToID("_DistantFadeGradientBottom");
 
     // A Gradient Bottom far above the gradient's top at Y = 1 turns the smoothstep round, so the
     // white it adds is all but zero at any height the world reaches.
     const float NoGradientBottom = 1e6f;
 
     static bool  _swapped;
-    static float _savedOpacity, _savedBottom, _savedSaturation;
-    static readonly int SaturationId = Shader.PropertyToID("_WhiteFadeSaturationShift");
+    static float _savedOpacity1, _savedOpacity2, _savedOverlay1, _savedOverlay2, _savedSaturation1, _savedSaturation2, _savedBottom;
 
-    static SceneViewWhiteFade()
+    static SceneViewDistantFade()
     {
         RenderPipelineManager.beginCameraRendering += SwapOut;
         RenderPipelineManager.endCameraRendering   += PutBack;
@@ -496,22 +511,34 @@ static class SceneViewWhiteFade
     {
         if (_swapped || cam.cameraType != CameraType.SceneView || Shown) return;
 
-        _savedOpacity = Shader.GetGlobalFloat(OpacityId);
-        _savedBottom  = Shader.GetGlobalFloat(GradientBottomId);
-        _savedSaturation = Shader.GetGlobalFloat(SaturationId);
+        _savedOpacity1    = Shader.GetGlobalFloat(Opacity1Id);
+        _savedOpacity2    = Shader.GetGlobalFloat(Opacity2Id);
+        _savedOverlay1    = Shader.GetGlobalFloat(Overlay1Id);
+        _savedOverlay2    = Shader.GetGlobalFloat(Overlay2Id);
+        _savedSaturation1 = Shader.GetGlobalFloat(Saturation1Id);
+        _savedSaturation2 = Shader.GetGlobalFloat(Saturation2Id);
+        _savedBottom      = Shader.GetGlobalFloat(GradientBottomId);
         _swapped = true;
 
-        Shader.SetGlobalFloat(OpacityId,        0f);
+        Shader.SetGlobalFloat(Opacity1Id,       0f);
+        Shader.SetGlobalFloat(Opacity2Id,       0f);
+        Shader.SetGlobalFloat(Overlay1Id,       0f);
+        Shader.SetGlobalFloat(Overlay2Id,       0f);
+        Shader.SetGlobalFloat(Saturation1Id,    0f);
+        Shader.SetGlobalFloat(Saturation2Id,    0f);
         Shader.SetGlobalFloat(GradientBottomId, NoGradientBottom);
-        Shader.SetGlobalFloat(SaturationId,     0f);
     }
 
     static void PutBack(ScriptableRenderContext context, Camera cam)
     {
         if (!_swapped) return;
-        Shader.SetGlobalFloat(OpacityId,        _savedOpacity);
+        Shader.SetGlobalFloat(Opacity1Id,       _savedOpacity1);
+        Shader.SetGlobalFloat(Opacity2Id,       _savedOpacity2);
+        Shader.SetGlobalFloat(Overlay1Id,       _savedOverlay1);
+        Shader.SetGlobalFloat(Overlay2Id,       _savedOverlay2);
+        Shader.SetGlobalFloat(Saturation1Id,    _savedSaturation1);
+        Shader.SetGlobalFloat(Saturation2Id,    _savedSaturation2);
         Shader.SetGlobalFloat(GradientBottomId, _savedBottom);
-        Shader.SetGlobalFloat(SaturationId,     _savedSaturation);
         _swapped = false;
     }
 }

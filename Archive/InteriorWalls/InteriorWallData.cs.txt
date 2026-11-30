@@ -1,0 +1,78 @@
+// ─────────────────────────────────────────────────────────────
+// WALLS
+// ─────────────────────────────────────────────────────────────
+
+/// <summary>
+/// A wall drawn node by node — Level Select's wall: one slab along its nodes, each stretch curved,
+/// straight or a gap, with an archway, porthole, column or lollipop tower on any node.
+/// </summary>
+[Serializable]
+public class InteriorWall
+{
+    public string wallId;
+
+    [Tooltip("The water is sized to this wall: the wave plane covers it and the water is masked " +
+             "just outside it. One wall should be ticked.")]
+    public bool outerWall;
+
+    [Tooltip("The last node joins back to the first.")]
+    public bool closed;
+
+    [Tooltip("Height of the wall's top above the water. Any node can override it.")]
+    [Min(0f)] public float height = 2f;
+
+    [Tooltip("How thick the wall is.")]
+    [Min(0.001f)] public float thickness = 0.5f;
+
+    [Tooltip("A lip round the wall's top.")]
+    public bool hasLip;
+    public WallLip lip = new WallLip();
+
+    public List<InteriorWallNode> nodes = new List<InteriorWallNode>();
+
+    public float LipHeight => hasLip && lip != null ? Mathf.Max(0f, lip.height) : 0f;
+
+    public float HeightAt(int i)
+        => i >= 0 && i < nodes.Count && nodes[i].overrideHeight ? nodes[i].height : height;
+}
+
+[Serializable]
+public class InteriorWallNode
+{
+    public Vector2 positionXZ;
+
+    [Tooltip("The stretch from this node to the next is curved.")]
+    public bool curvedToNext;
+
+    [Tooltip("No wall from this node to the next.")]
+    public bool gapToNext;
+
+    [Tooltip("This node has its own height.")]
+    public bool overrideHeight;
+    [Min(0f)] public float height = 2f;
+
+    [Header("Archway")]
+    public bool hasArchway;
+    [Min(0.01f)] public float archWidth  = 1f;
+    [Tooltip("Height of the archway's top, up from the water.")]
+    public float archHeight = 1f;
+
+    [Header("Porthole")]
+    public bool hasPorthole;
+    [Min(0.01f)] public float portholeRadius = 0.3f;
+    [Tooltip("Height of the porthole's centre, up from the water.")]
+    public float portholeHeight = 1f;
+
+    [Header("Column")]
+    public bool hasColumn;
+    [Min(0.01f)] public float columnRadius = 0.4f;
+    [Tooltip("How far the column stands above the wall's top.")]
+    [Min(0f)] public float columnHeight = 0.5f;
+
+    [Header("Tower")]
+    [Tooltip("A lollipop tower stands on the wall's top here — on the column when there is one.")]
+    public bool hasTower;
+    public LollipopTowerPreset towerPreset;
+    [Min(0.001f)] public float towerScale = 1f;
+}
+

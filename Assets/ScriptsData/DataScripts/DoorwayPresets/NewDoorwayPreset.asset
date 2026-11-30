@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8dadb4490db66e845836ab28cd3a94d7, type: 3}
   m_Name: NewDoorwayPreset
   m_EditorClassIdentifier: Assembly-CSharp::DoorwayPreset
-  headRadius: 0.33
+  headRadius: 0.5
   headHeight: 1.3
   totalHeight: -1
-  neckWidth: 0.3
-  shoulderWidth: 0.6
-  smoothness: 2.12
+  neckWidth: 0.5
+  shoulderWidth: 1
+  smoothness: 1.1
   cellSize: 0.2
   lineWidth: 0.12
   lineBrightness: 1

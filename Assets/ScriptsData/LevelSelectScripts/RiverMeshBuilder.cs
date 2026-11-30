@@ -18,7 +18,8 @@ public static partial class RiverMeshBuilder
 {
     // Fewest segments across the half-ellipse channel floor, however coarse the detail is
     // set — a narrow river still has to read as a curve rather than a V.
-    private const int MinChannelSegments = 6;
+    // Procedural Generation > Complexity > River Runs (GeneratedMeshComplexity) — was fixed at 6.
+    private static int MinChannelSegments => GeneratedMeshComplexity.Current.RiverFewestChannelColumns;
 
     private const float TwoPi = Mathf.PI * 2f;
 
@@ -35,6 +36,9 @@ public static partial class RiverMeshBuilder
     // reading a river's numbers off a pool.
     private const float RiverKind = 1f;
     private const float PoolKind  = 2f;
+    // A lake is no circle: its shore distance is baked on each corner (UV1.x) rather than worked
+    // out round the object's origin, which drew a phantom circle of rings on lake water.
+    private const float LakeKind  = 3f;
 
     // The first two points of a cross-section are the underside corners; everything
     // after them is top surface, and so can be cut into by a notch.
@@ -48,10 +52,19 @@ public static partial class RiverMeshBuilder
     // the two keeps the shading on the real corners and off the channel's own faceting.
     private const float SeamAngle = 45f;
 
-    // How level a face has to be to count as part of the flat lip. The rim is built dead flat,
-    // so anything at all generous is enough; this is tight so that the near-flat facets at the
-    // very bottom of a finely cut channel are not mistaken for it.
-    private const float LevelFace = 0.9999f;
+    // How level a face has to be to count as part of the flat lip: within 0.05 degrees of flat.
+    // The rim is built dead flat — every lip face measured on the World2 pools sits under 0.02 —
+    // so this only has to clear the arithmetic. It used to be 0.81 degrees (0.9999), and that let
+    // the near-flat facets of a wide bowl count as lip: one ring of them came in just under the
+    // line and the next just over it, and a seam was drawn round the bowl between two faces
+    // turning a fraction of a degree. 1,068 of those were on the World2 pools.
+    private const float LevelFace = 0.9999996f;
+
+    // How far the faces either side of the end of the flat lip have to turn for the end to be a
+    // seam. Level against not-level is what finds the lip's end where a bowl leaves it too gently
+    // for SeamAngle (5 to 20 degrees on the World2 pools); a fold of under 2 degrees is no corner
+    // anyone can see, and a line drawn along it reads as a mistake.
+    private const float LipEndTurn = 2f;
 
     // How much nearer a seam has to be before it beats another one outright. Two seams meeting
     // at a corner are both at nothing from it and the arithmetic that placed them took different
@@ -90,6 +103,10 @@ public static partial class RiverMeshBuilder
     // Added to UV2.z on a piece that moves — RIVER_RUN_FOLLOWS_OBJECT in RiverRunShading.hlsl.
     private const float FollowsObjectMark = 2f;
 
+    // Times a lollipop tower face's TowerScalePart (orb 1, stem 2), added to UV2.z on top of the
+    // two marks above — RIVER_RUN_TOWER_PART_MARK in RiverRunShading.hlsl.
+    private const float TowerPartMark = 4f;
+
     // UV3 on a stone face that is part of a face group — the Seam Clean Up Tool's — carries where
     // the face is within the GROUP's bounds, so a stone type's gradient runs once across the whole
     // group instead of starting again in every mesh it is built in: x left to right, y bottom to
@@ -99,6 +116,13 @@ public static partial class RiverMeshBuilder
     // or face kind is ever this negative z.
     public const float GroupGradientMarkZ = -7.5f;
     public const float GroupGradientMarkW = 4.25f;
+
+    // UV3 on a wall face (WallMesh.BuildFace) carries where each point is on the face's baked normal
+    // map in x and y. w is this mark (RiverRunShading.hlsl's WALL_FACE_MARK_W) and z is
+    // WallFaceMarkZ minus the face's facing angle plus pi — so z runs -20 to -26.3, saying which way
+    // the face looks, which the shader needs to turn the map's right/up/out back into the world.
+    public const float WallFaceMarkZ = -20f;
+    public const float WallFaceMarkW = 6.75f;
 
     // How far a face has to lean off vertical before it counts as looking upward. The channel is
     // the only part of a run that does — the outer walls and the end caps are built exactly
@@ -161,9 +185,12 @@ public static partial class RiverMeshBuilder
     public static Mesh BuildRun(
         RiverProfile profile, IList<Vector3> centres, IList<Vector3> forwards,
         IList<RiverNotch> notches, float edge, bool capStart = true, bool capEnd = true,
-        RiverRunShadingSettings shading = null)
+        RiverRunShadingSettings shading = null,
+        StoneDesignation designation = StoneDesignation.RiverRuns, Vector3? ownKinds = null)
     {
-        var b = new MeshBuild { NextDesignation = StoneDesignation.RiverRuns };
+        // A crossroads hub is swept exactly as a run is, but is a piece of its own: its faces
+        // carry its Designation, and the stones it is given for its outer, rim and channel.
+        var b = new MeshBuild { NextDesignation = designation, OwnKinds = ownKinds };
         if (profile == null || centres == null || forwards == null || centres.Count < 2)
             return b.ToMesh("RiverRun");
 
@@ -307,14 +334,17 @@ public static partial class RiverMeshBuilder
         loop.Add(new Vector2(-foot, -profile.depth));
         loop.Add(new Vector2( foot, -profile.depth));
 
+        // A flare falls from the rim top as it stands, so its points ride the Rim Height too.
+        float lift = profile.RimLift;
+
         foreach (var f in flare)
-            loop.Add(new Vector2(halfOuter + f.x, -f.y));
+            loop.Add(new Vector2(halfOuter + f.x, lift - f.y));
 
         foreach (float x in TopColumns(profile, edge))
             loop.Add(new Vector2(x, -SectionCut(profile, x)));
 
         for (int k = flare.Count - 1; k >= 0; k--)
-            loop.Add(new Vector2(-(halfOuter + flare[k].x), -flare[k].y));
+            loop.Add(new Vector2(-(halfOuter + flare[k].x), lift - flare[k].y));
 
         return loop;
     }
@@ -337,7 +367,7 @@ public static partial class RiverMeshBuilder
     {
         if (p == null) return 0f;
         var c = CornersOf(p);
-        return c.flare > 0f ? c.outerY : 0f;
+        return c.flare > 0f ? c.outerY - p.RimLift : 0f;
     }
 
     // How far round the stretched corner the rim's outer edge comes: the angle the quarter
@@ -388,7 +418,8 @@ public static partial class RiverMeshBuilder
     // Fewest segments round a rounded rim corner, however coarse the detail is set — at the
     // detail the worlds are built at, a rim is only one or two edges wide. Kept low: every
     // corner step is a column the run carries and a pool's mouth has to fan into its own.
-    private const int MinRimCornerSegments = 3;
+    // Procedural Generation > Complexity > River Runs (GeneratedMeshComplexity) — was fixed at 3.
+    private static int MinRimCornerSegments => GeneratedMeshComplexity.Current.RiverFewestRimCornerSteps;
 
     // Deepest a rounded corner may fall, as a share of the room under it: the channel has to keep
     // a floor below the inner corner, and the outer wall some height below the outer one.
@@ -423,8 +454,8 @@ public static partial class RiverMeshBuilder
             else
                 c.innerX = c.outerX = k * p.rimWidth * 0.5f;
 
-            c.innerY = Mathf.Min(c.innerX, p.riverDepth * MaxCornerDrop);
-            c.outerY = Mathf.Min(c.outerX, p.depth * MaxCornerDrop);
+            c.innerY = Mathf.Min(c.innerX, ChannelBelowRim(p) * MaxCornerDrop);
+            c.outerY = Mathf.Min(c.outerX, DepthBelowRim(p) * MaxCornerDrop);
         }
 
         // The flare stretches the outer corner out and down by the same amount. A square corner
@@ -433,10 +464,22 @@ public static partial class RiverMeshBuilder
         if (!p.wallsOff && p.outerFlare > 0f)
         {
             c.flare  = p.outerFlare;
-            c.outerY = Mathf.Min(c.outerX + c.flare, p.depth * MaxCornerDrop);
+            c.outerY = Mathf.Min(c.outerX + c.flare, DepthBelowRim(p) * MaxCornerDrop);
         }
         return c;
     }
+
+    // ── Rim Height ──
+    // A river's Rim Height moves its rim top off y = 0 while the channel floor, the underside and
+    // the water stay put. Every corner and curve of the section is worked out below the rim as it
+    // now stands (these two), and SectionCut / the pool's floor then add the lift back on, so
+    // everything built from them — run, mouth patches, pool, water edges — moves together.
+
+    // The channel floor below the rim top as it now stands.
+    private static float ChannelBelowRim(RiverProfile p) => p.riverDepth + p.RimLift;
+
+    // The underside below the rim top as it now stands.
+    private static float DepthBelowRim(RiverProfile p) => p.depth + p.RimLift;
 
     /// <summary>
     /// How far below the rim top the top surface lies, <paramref name="across"/> from the
@@ -454,17 +497,22 @@ public static partial class RiverMeshBuilder
     /// where the patch starts.
     /// </summary>
     public static float SectionCut(RiverProfile p, float across, bool outerCorner = true)
+        => SectionCutBelowRim(p, across, outerCorner) - p.RimLift;
+
+    // SectionCut measured from the rim top as it now stands — see Rim Height above.
+    private static float SectionCutBelowRim(RiverProfile p, float across, bool outerCorner)
     {
         float a         = Mathf.Abs(across);
         float halfInner = p.innerWidth * 0.5f;
+        float channel   = ChannelBelowRim(p);
 
         var c = CornersOf(p);
-        if (!c.Any) return ChannelFloor(a, halfInner, p.riverDepth);
+        if (!c.Any) return ChannelFloor(a, halfInner, channel);
 
         if (a < halfInner)
         {
             float k = a / halfInner;
-            return c.innerY + (p.riverDepth - c.innerY) * Mathf.Sqrt(Mathf.Max(0f, 1f - k * k));
+            return c.innerY + (channel - c.innerY) * Mathf.Sqrt(Mathf.Max(0f, 1f - k * k));
         }
 
         float fromInner = a - halfInner;
@@ -642,7 +690,8 @@ public static partial class RiverMeshBuilder
         if (rings < 2) return b.ToMesh("RiverWater");
 
         WaterSides(profile, waterLevel, centres, forwards,
-                   out var left, out var right, out var halves, out var shores, out var along);
+                   out var left, out var right, out var halves, out var shores, out var along,
+                   out var halvesL, out var shoresL);
 
         // A branch's water stops on the edge of the river it leaves rather than running on over
         // it. Each side is cut where it crosses that edge, so the end lies along it however the
@@ -660,7 +709,7 @@ public static partial class RiverMeshBuilder
             if (cutL >= 0 && cutR >= 0)
                 first = BuildJoinEnd(b, join.Value.edge, edgeL, edgeR, cutL, cutR,
                                      left, right, alongL, alongR, halves, shores,
-                                     centres, forwards);
+                                     halvesL, shoresL, centres, forwards);
         }
         else if (join.HasValue && join.Value.ribbon > 0f)
         {
@@ -675,12 +724,12 @@ public static partial class RiverMeshBuilder
             // pool's rim — with nothing easing them off at either end.
             int k = j + 1;
             b.Quad(left[j], left[k], right[k], right[j],
-                   RunEdgeData(shores[j], -halves[j], alongL[j]),
-                   RunEdgeData(shores[k], -halves[k], alongL[k]),
-                   RunEdgeData(shores[k],  halves[k], alongR[k]),
-                   RunEdgeData(shores[j],  halves[j], alongR[j]),
-                   RunFlowData(-halves[j], alongL[j]),
-                   RunFlowData(-halves[k], alongL[k]),
+                   RunEdgeData(shoresL[j], shores[j], -halvesL[j], alongL[j]),
+                   RunEdgeData(shoresL[k], shores[k], -halvesL[k], alongL[k]),
+                   RunEdgeData(shoresL[k], shores[k],  halves[k],  alongR[k]),
+                   RunEdgeData(shoresL[j], shores[j],  halves[j],  alongR[j]),
+                   RunFlowData(-halvesL[j], alongL[j]),
+                   RunFlowData(-halvesL[k], alongL[k]),
                    RunFlowData( halves[k], alongR[k]),
                    RunFlowData( halves[j], alongR[j]));
         }
@@ -724,12 +773,17 @@ public static partial class RiverMeshBuilder
     /// the ribbon's own edges, the waterline each ring reads, and the distance along the channel.
     /// A branch reads the river it leaves through this, so it is cut on exactly the edge that
     /// river's water was built to.
+    ///
+    /// <paramref name="halves"/> and <paramref name="shores"/> are the right side's;
+    /// <paramref name="halvesL"/> and <paramref name="shoresL"/> the left's. They differ only where
+    /// Bank Noise moves each bank its own way — see RiverMeshBuilder.BankNoise.cs.
     /// </summary>
     public static void WaterSides(
         RiverProfile profile, float waterLevel,
         IList<Vector3> centres, IList<Vector3> forwards,
         out Vector3[] left, out Vector3[] right,
-        out float[] halves, out float[] shores, out float[] along)
+        out float[] halves, out float[] shores, out float[] along,
+        out float[] halvesL, out float[] shoresL)
     {
         int rings = Mathf.Min(centres.Count, forwards.Count);
 
@@ -746,8 +800,15 @@ public static partial class RiverMeshBuilder
         // with it, ring by ring, just as the run's own section does.
         var   widths    = InnerWidthsAlong(profile, centres);
         float baseInner = profile.innerWidth * 0.5f;
-        halves = new float[rings];
-        shores = new float[rings];
+        halves  = new float[rings];
+        shores  = new float[rings];
+        halvesL = new float[rings];
+        shoresL = new float[rings];
+
+        // Each bank moved out by its Bank Noise, read at the same place along the run as the run's
+        // own rings read it, so the ribbon's edges stay buried and its waterlines stay on the bank.
+        var shifts = BankShiftsAlong(profile, centres);
+        var ramp   = shifts != null ? BankRampOf(profile) : default;
 
         left  = new Vector3[rings];
         right = new Vector3[rings];
@@ -763,10 +824,21 @@ public static partial class RiverMeshBuilder
             float inner = widths != null ? widths[j] * 0.5f : baseInner;
             halves[j] = AcrossAt(half,  baseInner, inner);
             shores[j] = AcrossAt(shore, baseInner, inner);
+            halvesL[j] = halves[j];
+            shoresL[j] = shores[j];
+
+            if (shifts != null)
+            {
+                float squeeze = inner / Mathf.Max(baseInner, 1e-6f);
+                halves[j]  += BankOutward(ramp, half,  shifts[j].x, squeeze);
+                shores[j]  += BankOutward(ramp, shore, shifts[j].x, squeeze);
+                halvesL[j] += BankOutward(ramp, half,  shifts[j].y, squeeze);
+                shoresL[j] += BankOutward(ramp, shore, shifts[j].y, squeeze);
+            }
 
             // Flat to world up, exactly as the run's rim is, so the two never disagree.
             Vector3 across = Vector3.Cross(Vector3.up, fwd);
-            left[j]  = centres[j] - across * halves[j] + Vector3.up * y;
+            left[j]  = centres[j] - across * halvesL[j] + Vector3.up * y;
             right[j] = centres[j] + across * halves[j] + Vector3.up * y;
 
             if (j > 0) along[j] = along[j - 1] + Vector3.Distance(centres[j - 1], centres[j]);
@@ -840,7 +912,8 @@ public static partial class RiverMeshBuilder
     private static int BuildJoinEnd(
         MeshBuild b, Vector3[] edge, float edgeL, float edgeR, int cutL, int cutR,
         Vector3[] left, Vector3[] right, float[] alongL, float[] alongR,
-        float[] halves, float[] shores, IList<Vector3> centres, IList<Vector3> forwards)
+        float[] halves, float[] shores, float[] halvesL, float[] shoresL,
+        IList<Vector3> centres, IList<Vector3> forwards)
     {
         int straight = Mathf.Min(cutL, cutR);
         int rings    = left.Length;
@@ -884,12 +957,12 @@ public static partial class RiverMeshBuilder
         for (int k = cutL + 1; k <= top; k++)
         {
             upper.Add(left[k]);
-            upperData.Add((RunEdgeData(shores[k], -halves[k], alongL[k]), RunFlowData(-halves[k], alongL[k])));
+            upperData.Add((RunEdgeData(shoresL[k], shores[k], -halvesL[k], alongL[k]), RunFlowData(-halvesL[k], alongL[k])));
         }
         for (int k = top; k >= cutR + 1; k--)
         {
             upper.Add(right[k]);
-            upperData.Add((RunEdgeData(shores[k], halves[k], alongR[k]), RunFlowData(halves[k], alongR[k])));
+            upperData.Add((RunEdgeData(shoresL[k], shores[k], halves[k], alongR[k]), RunFlowData(halves[k], alongR[k])));
         }
 
         // The edge's corners read the branch as its ring there does: across its centreline,
@@ -903,7 +976,7 @@ public static partial class RiverMeshBuilder
             Vector3 d = Flat(p - c0);
             float x = Vector3.Dot(d, across);
             float a = alongL[top] + Vector3.Dot(d, ahead);
-            bottomData.Add((RunEdgeData(shores[top], x, a), RunFlowData(x, a)));
+            bottomData.Add((RunEdgeData(shoresL[top], shores[top], x, a), RunFlowData(x, a)));
         }
 
         // The end is one polygon: along the edge from the left cut to the right, up the right
@@ -980,8 +1053,11 @@ public static partial class RiverMeshBuilder
         return top;
     }
 
-    /// <summary>The longest a stretch of water is left between two rings once smoothed.</summary>
-    public const float WaterSmoothEdge = 0.1f;
+    /// <summary>
+    /// The longest a stretch of water is left between two rings once smoothed — Procedural
+    /// Generation > Complexity > River Runs (GeneratedMeshComplexity), was fixed at 0.1.
+    /// </summary>
+    public static float WaterSmoothEdge => GeneratedMeshComplexity.Current.RiverWaterSmoothStep;
 
     /// <summary>
     /// The water's sweep with its height made smooth to ride on. A run's rings lie a whole
@@ -1198,8 +1274,10 @@ public static partial class RiverMeshBuilder
     ///
     /// <c>.w</c> is always 0: it was the length of a lap, and nothing laps now.
     /// </summary>
-    private static Vector4 RunEdgeData(float shore, float across, float along)
-        => new Vector4(shore + across, shore - across, along, 0f);
+    /// <paramref name="shoreL"/> and <paramref name="shoreR"/> are how far out each waterline is
+    /// — the same unless Bank Noise has moved the two banks apart.
+    private static Vector4 RunEdgeData(float shoreL, float shoreR, float across, float along)
+        => new Vector4(shoreL + across, shoreR - across, along, 0f);
 
     // ══════════════════════════════════════════════════════════════
     // BANKS
@@ -1216,9 +1294,13 @@ public static partial class RiverMeshBuilder
     {
         if (profile == null) return 0f;
 
+        // Measured from the rim top as it stands (Rim Height) — the water itself stays put.
+        float channel   = ChannelBelowRim(profile);
+        waterLevel     += profile.RimLift;
+
         float halfInner = profile.innerWidth * 0.5f;
-        if (waterLevel <= 0f)                 return halfInner;
-        if (waterLevel >= profile.riverDepth) return 0f;
+        if (waterLevel <= 0f)      return halfInner;
+        if (waterLevel >= channel) return 0f;
 
         // A rounded bank falls before the channel starts, so water held above the foot of its
         // corner meets the bank out on the rim, wider than the channel.
@@ -1231,13 +1313,13 @@ public static partial class RiverMeshBuilder
                 return halfInner + c.innerX * (1f - Mathf.Sqrt(Mathf.Max(0f, 1f - s * s)));
             }
 
-            float below = profile.riverDepth - c.innerY;
+            float below = channel - c.innerY;
             if (below <= 0.0001f) return 0f;
             float q = (waterLevel - c.innerY) / below;
             return halfInner * Mathf.Sqrt(Mathf.Max(0f, 1f - q * q));
         }
 
-        float k = waterLevel / profile.riverDepth;
+        float k = waterLevel / channel;
         return halfInner * Mathf.Sqrt(Mathf.Max(0f, 1f - k * k));
     }
 
@@ -1299,7 +1381,9 @@ public static partial class RiverMeshBuilder
         // has no bank round it either. Quiet, because the piece has already said why.
         var rimShapes = ResolveRimShapes(profile, rims, grid, true);
 
-        float topY = 0f;                      // the rim top
+        // The rim top — raised with Rim Height, so a raised rim is not stone the boat can drive
+        // into above its bank. A lowered rim keeps the bank at the old top: taller never hurts.
+        float topY = Mathf.Max(0f, profile.RimLift);
         float botY = -profile.riverDepth;     // the deepest the channel is cut
 
         for (int side = 0; side < 2; side++)
@@ -1381,10 +1465,13 @@ public static partial class RiverMeshBuilder
         // As deep as whichever of the two channels is cut deeper, so neither can be slipped under.
         float bot = Mathf.Min(botY, -mouth.branch.riverDepth);
 
+        // And as high as whichever rim stands higher.
+        float top = Mathf.Max(topY, mouth.branch.RimLift);
+
         Wall(b, mouth.centre + mouth.dir * mouth.collar + mouth.right * half, h0,
-             bot, topY, -mouth.right);
+             bot, top, -mouth.right);
         Wall(b, mouth.centre + mouth.dir * mouth.collar - mouth.right * half, hM,
-             bot, topY,  mouth.right);
+             bot, top,  mouth.right);
 
         gap = new Vector2(Mathf.Min(s0, sM), Mathf.Max(s0, sM));
         return true;
@@ -1476,11 +1563,16 @@ public static partial class RiverMeshBuilder
 
         // As deep as the deepest channel meeting it, so a mouth cut deeper than the bowl
         // cannot be slipped under where its river comes in.
-        float topY = 0f;
+        // As high as the highest rim there, raised by Rim Height (a lowered one keeps the old top).
+        float topY = Mathf.Max(0f, profile.RimLift);
         float botY = -floorDepth;
         if (mouths != null)
             foreach (var m in mouths)
-                if (m.profile != null) botY = Mathf.Min(botY, -m.profile.riverDepth);
+                if (m.profile != null)
+                {
+                    botY = Mathf.Min(botY, -m.profile.riverDepth);
+                    topY = Mathf.Max(topY, m.profile.RimLift);
+                }
 
         // The water is found from the middle of the pool. Where an island stands there instead,
         // it is found in the channel beside it, the nearest water to the middle there is.
@@ -1681,6 +1773,10 @@ public static partial class RiverMeshBuilder
         // null where the run is its profile's one width the whole way.
         private readonly float[]     halfInner;
 
+        // How far each bank is moved out at each ring by the run's Bank Noise; null for none.
+        private readonly Vector2[]   bankShift;
+        private readonly BankRamp    bankRamp;
+
         public int Rings   => centre.Length;
         public int Columns => xs.Count - 1;
 
@@ -1705,6 +1801,9 @@ public static partial class RiverMeshBuilder
                 halfInner = new float[n];
                 for (int j = 0; j < n; j++) halfInner[j] = widths[j] * 0.5f;
             }
+
+            bankShift = BankShiftsAlong(profile, centres);
+            if (bankShift != null) bankRamp = BankRampOf(profile);
 
             for (int j = 0; j < n; j++)
             {
@@ -1736,7 +1835,15 @@ public static partial class RiverMeshBuilder
 
         /// <summary>How far across ring <paramref name="j"/> the section's point <paramref name="x"/> stands.</summary>
         public float Across(int j, float x)
-            => halfInner == null ? x : AcrossAt(x, profile.innerWidth * 0.5f, halfInner[j]);
+        {
+            float across = halfInner == null ? x : AcrossAt(x, profile.innerWidth * 0.5f, halfInner[j]);
+            if (bankShift == null) return across;
+
+            // The bank wobbles on the channel as it stands at this ring, so a narrowed one has
+            // less room to.
+            float squeeze = halfInner == null ? 1f : halfInner[j] / Mathf.Max(profile.innerWidth * 0.5f, 1e-6f);
+            return across + BankAcross(bankRamp, x, bankShift[j], squeeze);
+        }
 
         /// <summary>Half the channel's width at a ring.</summary>
         public float HalfInnerAt(int j) => halfInner == null ? profile.innerWidth * 0.5f : halfInner[j];
@@ -2304,8 +2411,8 @@ public static partial class RiverMeshBuilder
             // full fall right on its outer edge: a trench across the mouth.
             float mainCut = SectionCut(mouth.main, grid.xs[col], outerCorner: false);
             float wall    = SectionCut(mouth.main, grid.xs[col]) - mainCut;
-            float v = mouth.main.riverDepth > 0.0001f
-                    ? Mathf.Clamp01(mainCut / mouth.main.riverDepth)
+            float v = ChannelBelowRim(mouth.main) > 0.0001f
+                    ? Mathf.Clamp01((mainCut + mouth.main.RimLift) / ChannelBelowRim(mouth.main))
                     : (float)(k + 1) / (steps + 1);
 
             for (int j = 0; j <= m; j++)
@@ -2328,6 +2435,10 @@ public static partial class RiverMeshBuilder
                 float rise = j == 0 || j == m
                            ? 0f
                            : wall - Mathf.Min(wall, SectionCut(mouth.branch, us[j]) - cut);
+
+                // The run's point already stands on its rim as it is (Rim Height), so the
+                // branch's channel is hung from there, measured from its own rim top.
+                cut += mouth.branch.RimLift;
 
                 Vector3 p = grid.PointAt(RunColumnArc(mouth, grid, col, us[j], mouth.fan[j]), col);
                 pts[j] = new Vector3(p.x, p.y + rise - (1f - v) * cut, p.z);
@@ -2553,6 +2664,10 @@ public static partial class RiverMeshBuilder
         float outer = poolRadius + profile.rimWidth;
         var   pc    = PoolCornersOf(profile, poolRadius, islandRadius, floorDepth);
 
+        // Bank Noise moves the bank round the circle — see RiverMeshBuilder.BankNoise.cs.
+        var warp = PoolBankWarpOf(profile, poolRadius, islandRadius, floorDepth, mouths);
+        if (warp != null) b.Warp = warp.Apply;
+
         var spans  = ResolveMouths(mouths, poolRadius, islandRadius, outer, edge);
         var ladder = BuildLadder(spans, outer, edge);
 
@@ -2617,7 +2732,7 @@ public static partial class RiverMeshBuilder
 
         // A flared pool's skirt runs out past the rim's edge, and the wall and the underside
         // with it.
-        var   flare = pc.wallsOff ? new List<Vector2>() : FlarePoints(pc.rim, edge);
+        var   flare = pc.wallsOff ? new List<Vector2>() : PoolFlarePoints(pc, edge);
         float foot  = outer + (flare.Count > 0 ? pc.rim.flare : 0f);
 
         for (int j = 0; j < na; j++)
@@ -2754,7 +2869,7 @@ public static partial class RiverMeshBuilder
     }
 
     // Fewest columns the middle of a pool steps down to before it is filled with a grid.
-    private const int MinMiddleColumns = 8;
+    private static int MinMiddleColumns => GeneratedMeshComplexity.Current.RiverFewestPoolMiddleColumns;   // was 8
 
     // Stitches a ring to the one outside it when the two carry any number of columns, both
     // starting at heading 0: whichever ring has the nearer point next takes the triangle. The
@@ -2844,7 +2959,25 @@ public static partial class RiverMeshBuilder
         var   square = pc;
         square.rim.outerX = 0f;
 
-        float poolIn    = PoolFloor(span.innerRadius, islandRadius, poolRadius, floorDepth, square);
+        // Across the pool the river stands on the POOL's rim, as a branch stands on the run it
+        // leaves at a junction: its section as if it had the pool's Rim Height, so its channel
+        // floor stays where it is and only its banks move. A pool takes its Rim Height from the
+        // first river at it, so another river arriving with a different one used to hold its own
+        // rim right across the pool's — a step down both sides of the mouth against the pool
+        // beside it. The collar, the one band clear of both, now takes up the difference, as a
+        // junction's collar does. Only the run's own last ring (row0) keeps the river's own.
+        var onPool = branch;
+        if (Mathf.Abs(branch.RimLift - pc.lift) > 1e-5f)
+        {
+            onPool = branch.Clone();
+            onPool.rimHeight = pc.lift;
+        }
+
+        // Everything below is measured from each rim top as it stands (Rim Height): the pool's
+        // and the river's falls are then added back on, blended as the river hands over to the pool.
+        float poolLift  = pc.lift;
+        float riverLift = onPool.RimLift;
+        float poolIn    = PoolFloor(span.innerRadius, islandRadius, poolRadius, floorDepth, square) + poolLift;
 
         // A rounded rim's inner corner, the river's and the pool's alike, falls to a foot and the
         // channel hangs below it. Where a bank crosses the pool's rim the two corners are one
@@ -2854,7 +2987,7 @@ public static partial class RiverMeshBuilder
         // Only what hangs below the feet is blended, exactly as the whole depth used to be. A
         // flat rim has no corners, so both feet are nothing and this is the old patch exactly.
         float poolFoot  = pc.rim.innerY;
-        float riverFoot = CornersOf(branch).innerY;
+        float riverFoot = CornersOf(onPool).innerY;
         float bowlIn    = poolIn - Mathf.Min(poolIn, poolFoot);
         bool  rounded   = pc.Any || CornersOf(branch).Any;
 
@@ -2892,6 +3025,7 @@ public static partial class RiverMeshBuilder
             // without a step — which is the one thing the radius ramp did get right.
             float pool     = PoolFloor(r, islandRadius, poolRadius, floorDepth, square);
             float wall     = PoolFloor(r, islandRadius, poolRadius, floorDepth, pc) - pool;
+            pool          += poolLift;
             float poolRim  = Mathf.Min(pool, poolFoot);
             float poolBowl = pool - poolRim;
 
@@ -2912,7 +3046,7 @@ public static partial class RiverMeshBuilder
                 // zero — so the patch meets the pool exactly, on every edge.
                 // Over the pool's own rim the sides are the pool's surface, so a rounded river's
                 // outer corner is left out on its last ring, as at a junction.
-                float cut = SectionCut(branch, xs[j], outerCorner: false);
+                float cut = SectionCut(onPool, xs[j], outerCorner: false);
 
                 // Where the two outer corners overlap, the river and the pool are two blocks
                 // side by side and the top is whichever stands higher: the river's own corner
@@ -2921,7 +3055,8 @@ public static partial class RiverMeshBuilder
                 // so the shoulders beside them still meet them.
                 float fall = j == 0 || j == m
                            ? wall
-                           : Mathf.Min(wall, SectionCut(branch, xs[j]) - cut);
+                           : Mathf.Min(wall, SectionCut(onPool, xs[j]) - cut);
+                cut += riverLift;
 
                 // The two inner corners mitred, the bowl, the outer corners, and the river's
                 // channel below its foot fading out as the bowl takes over. The river's corner
@@ -2931,7 +3066,8 @@ public static partial class RiverMeshBuilder
                 float channel  = cut - riverRim;
 
                 float y   = -(Mathf.Max(poolRim, (1f - v) * riverRim) + poolBowl + fall
-                            + (1f - v) * channel);
+                            + (1f - v) * channel)
+                          + Mathf.Lerp(riverLift, poolLift, v);
                 float fan = Mathf.Lerp(span.FanStart, span.FanEnd, (float)j / m);
 
                 pts[j] = PoolDirection(MouthColumnAngle(span, xs[j], fan, r)) * r
@@ -3046,7 +3182,7 @@ public static partial class RiverMeshBuilder
         // stops at the mouth's side.
         if (pc.rim.flare > 0f)
         {
-            var flare = FlarePoints(pc.rim, edge);
+            var flare = PoolFlarePoints(pc, edge);
             ShoulderSkirt(b, span, rowR[1], s0, w0, flare, floorY, islandRadius, poolRadius, floorDepth, pc);
             ShoulderSkirt(b, span, rowR[1], sM, wM, flare, floorY, islandRadius, poolRadius, floorDepth, pc);
             b.NextLabel = null;
@@ -3520,6 +3656,10 @@ public static partial class RiverMeshBuilder
         islandRadius = Mathf.Clamp(islandRadius, 0f, poolRadius - 0.01f);
         edge         = Mathf.Max(edge, 0.005f);
         if (floorDepth <= 0f) floorDepth = profile.riverDepth;
+
+        // Moved with the bank by the same Bank Noise the pool's stone is, so it stays buried in it.
+        var warp = PoolBankWarpOf(profile, poolRadius, islandRadius, floorDepth, mouths);
+        if (warp != null) b.Warp = warp.ApplyWater;
 
         // Every river that meets this pool, each carrying the line its strip runs out to: where
         // the river's own water really ends.
@@ -4209,6 +4349,10 @@ public static partial class RiverMeshBuilder
         bool  island      = islandRadius > 0f;
         var   pc          = PoolCornersOf(profile, poolRadius, islandRadius, floorDepth);
         var   c           = pc.rim;
+
+        // Measured from the rim top as it stands (Rim Height): the water and the floor stay put.
+        waterLevel += pc.lift;
+        floorDepth += pc.lift;
         float channelHalf = island ? (poolRadius - islandRadius) * 0.5f : poolRadius;
         float mid         = island ? islandRadius + channelHalf : 0f;
 
@@ -4252,6 +4396,7 @@ public static partial class RiverMeshBuilder
         public float      islandX;    // how far in from the island's edge its corner reaches
         public float      outer;      // the rim's outer edge
         public bool       wallsOff;
+        public float      lift;       // the river's Rim Height (RiverProfile.RimLift)
 
         public bool Any => rim.Any;
     }
@@ -4264,10 +4409,11 @@ public static partial class RiverMeshBuilder
             rim      = CornersOf(p),
             outer    = poolRadius + p.rimWidth,
             wallsOff = p.wallsOff,
+            lift     = PoolLift(p, floorDepth),
         };
 
         // The bowl keeps a floor below the foot of its corners, as a run's channel does.
-        pc.rim.innerY = Mathf.Min(pc.rim.innerY, floorDepth * MaxCornerDrop);
+        pc.rim.innerY = Mathf.Min(pc.rim.innerY, (floorDepth + pc.lift) * MaxCornerDrop);
 
         // The island's corner stands on the island, as the rim's stands on the rim, so the
         // channel keeps its width. Half the island at most, so a flat top is left to fill.
@@ -4284,6 +4430,30 @@ public static partial class RiverMeshBuilder
     /// of those corners, still reaching <paramref name="floorDepth"/> at its deepest.
     /// </summary>
     private static float PoolFloor(
+        float r, float islandRadius, float poolRadius, float floorDepth, PoolCorners pc)
+        => PoolFloorBelowRim(r, islandRadius, poolRadius, floorDepth + pc.lift, pc) - pc.lift;
+
+    // A pool's flare points, their falls measured from y = 0 like the pool's skirt reads them, so
+    // the skirt hangs off the rim top as it stands (Rim Height).
+    private static List<Vector2> PoolFlarePoints(PoolCorners pc, float edge)
+    {
+        var pts = FlarePoints(pc.rim, edge);
+        if (pc.lift != 0f)
+            for (int i = 0; i < pts.Count; i++) pts[i] = new Vector2(pts[i].x, pts[i].y - pc.lift);
+        return pts;
+    }
+
+    // A pool's Rim Height: its river's, kept above the pool's own floor as a run's is kept above
+    // its channel floor.
+    public static float PoolLift(RiverProfile p, float floorDepth)
+    {
+        if (floorDepth <= 0f) floorDepth = p.riverDepth;
+        return Mathf.Max(p.rimHeight, -(Mathf.Min(floorDepth, p.depth) - 0.002f));
+    }
+
+    // PoolFloor measured from the rim top as it now stands — the bowl hangs from there down to
+    // the same floor, and the island top moves with the rim.
+    private static float PoolFloorBelowRim(
         float r, float islandRadius, float poolRadius, float floorDepth, PoolCorners pc)
     {
         var c = pc.rim;
@@ -4459,7 +4629,7 @@ public static partial class RiverMeshBuilder
     /// and lets the caller leave some of them undrawn — see <see cref="StoneSeamLines"/>.</param>
     /// <param name="surfaces">When given, filled with which surface each face of the finished
     /// mesh belongs to and that surface's width — see <see cref="StoneSurfaces"/>.</param>
-    /// <param name="designation">Which Designation in the Run Shading Tuner the piece is, so its
+    /// <param name="designation">Which Designation in the NomKabar Structure Material Tuner the piece is, so its
     /// faces take that Designation's Scale.</param>
     /// <param name="faceDesignations">When given, one entry per source triangle, winning over
     /// <paramref name="designation"/> — for a piece carrying another, like an outpost's tower.</param>
@@ -4470,6 +4640,8 @@ public static partial class RiverMeshBuilder
     /// climbs or falls under it, such as an arena archway.</param>
     /// <param name="followsObject">For a piece that moves, such as the gate puzzle's handle: its
     /// decals and normal decals are laid off its own position, so they go with it.</param>
+    /// <param name="faceTowerParts">When given, one entry per source triangle: which faces are a
+    /// lollipop tower's orb and stem, so each can take its own Scale Override.</param>
     public static Mesh ShadeAsStone(Mesh source, float rimTopY = 0f, float? lipY = null,
                                     IList<float> faceKinds = null, IList<int> faceParts = null,
                                     StoneSeamLines seamLines = null, StoneSurfaces surfaces = null,
@@ -4477,7 +4649,9 @@ public static partial class RiverMeshBuilder
                                     IList<StoneDesignation> faceDesignations = null,
                                     IList<string> faceLabels = null,
                                     IList<Vector3> rimHeights = null,
-                                    bool followsObject = false)
+                                    bool followsObject = false,
+                                    IList<TowerScalePart> faceTowerParts = null,
+                                    IList<Vector4> cornerData = null)
     {
         var b = new MeshBuild { SeamLines = seamLines, SurfaceInfo = surfaces, FollowsObject = followsObject };
         if (source == null) return b.ToMesh("Stone");
@@ -4485,20 +4659,26 @@ public static partial class RiverMeshBuilder
         var verts = source.vertices;
         var tris  = source.triangles;
         faceLabels ??= PartLabels.FaceLabels(verts, tris);
+        bool carry = cornerData != null && cornerData.Count == verts.Length;
         for (int i = 0; i + 2 < tris.Length; i += 3)
         {
             int face = i / 3;
+            if (carry) b.NextCorners = new[] { cornerData[tris[i]], cornerData[tris[i + 1]], cornerData[tris[i + 2]] };
             b.NextKind = faceKinds != null && face < faceKinds.Count ? faceKinds[face] : 0f;
             b.NextPart = faceParts != null && face < faceParts.Count ? faceParts[face] : 0;
             b.NextDesignation = faceDesignations != null && face < faceDesignations.Count
                               ? faceDesignations[face] : designation;
             b.NextLabel = faceLabels != null && face < faceLabels.Count ? faceLabels[face] : null;
+            b.NextTowerPart = faceTowerParts != null && face < faceTowerParts.Count
+                            ? faceTowerParts[face] : TowerScalePart.None;
             b.Tri(verts[tris[i]], verts[tris[i + 1]], verts[tris[i + 2]]);
         }
         b.NextKind = 0f;
         b.NextPart = 0;
         b.NextLabel = null;
         b.NextDesignation = StoneDesignation.None;
+        b.NextTowerPart = TowerScalePart.None;
+        b.NextCorners = null;
 
         b.ShadeSeams(rimTopY, lipY);
         b.RimHeights = rimHeights;
@@ -4540,6 +4720,18 @@ public static partial class RiverMeshBuilder
     {
         public int[]   Surface;
         public float[] Width;
+
+        /// <summary>Which seam each face carries in each of UV1's three slots (x, y, z), as an
+        /// index into the seams below; -1 for none. Three per face, in triangle order. What lets a
+        /// caller change how far one seam's fade reaches on a face — see WallMesh.EvenJoinFades.</summary>
+        public int[]     Slots;
+
+        /// <summary>Every seam the slots point at, as drawn: where it runs, in mesh space.</summary>
+        public Vector3[] SeamFrom, SeamTo;
+
+        /// <summary>Per seam: for an open side — a real edge of the mesh, with one face only, such
+        /// as where a wall chunk ends — that face; -1 for a fold between two faces.</summary>
+        public int[]     SeamOpenFace;
     }
 
     // How far a seam may turn at a point and still be the same line running on. The curves a
@@ -4611,22 +4803,43 @@ public static partial class RiverMeshBuilder
         private readonly List<float> _fixedKinds = new List<float>();
         public float                 NextKind;
 
+        // The stone types a run piece of its own (a crossroads hub) gives its outer, rim and
+        // inner faces in place of the River Runs choices — x, y, z as StoneFaceKind. A part left
+        // at 0 (Auto) still takes the River Runs choice. Null for every ordinary run.
+        public Vector3?              OwnKinds;
+
         // Which part of the piece each face actually added belongs to — faces of different parts
         // always meet at a seam. NextPart is what the next face added carries; 0 for everything
         // that never says, so a piece that never sets it is one part and nothing changes.
         private readonly List<int>   _parts = new List<int>();
         public int                   NextPart;
 
-        // Which Designation in the Run Shading Tuner each face actually added was built as — baked
+        // Which Designation in the NomKabar Structure Material Tuner each face actually added was built as — baked
         // beside the face mark so the shader can find that Designation's Scale. NextDesignation is
         // what the next face added carries; a walkway mesh changes it as it moves on to bridges.
         private readonly List<StoneDesignation> _designations = new List<StoneDesignation>();
         public StoneDesignation                 NextDesignation;
 
+        // Whether each face actually added is a lollipop tower's orb or stem — baked beside the
+        // run part mark so the shader can give it that part's Scale Override. NextTowerPart is
+        // what the next face added carries; None for everything else.
+        private readonly List<TowerScalePart> _towerParts = new List<TowerScalePart>();
+        public TowerScalePart                 NextTowerPart;
+
         // The designer overlay's name for the bit each face actually added belongs to — see
         // PartLabels. NextLabel is what the next face added carries; null names it nothing.
         private readonly List<string> _labels = new List<string>();
         public string                 NextLabel;
+
+        // UV3 handed through from a source mesh, one per corner of each face actually added — a wall
+        // face's normal map place (WallMesh.BuildFace). NextCorners is what the next face's three
+        // corners carry; null gives them zeros. Stays null, and UV3 unwritten, until a face has some.
+        private List<Vector4>         _corners;
+        public Vector4[]              NextCorners;
+
+        // Moves every corner before the face is laid down — a pool's Bank Noise (see
+        // PoolBankWarp). One function of position, so corners that met still meet.
+        public System.Func<Vector3, Vector3> Warp;
 
         public void Tri(Vector3 a, Vector3 b, Vector3 c)
             => Tri(a, b, c,
@@ -4657,6 +4870,8 @@ public static partial class RiverMeshBuilder
                          Vector4 fa, Vector4 fb, Vector4 fc,
                          bool carriesEdges, bool carriesFlows)
         {
+            if (Warp != null) { a = Warp(a); b = Warp(b); c = Warp(c); }
+
             Vector3 n = Vector3.Cross(b - a, c - b);
             if (n.sqrMagnitude < 1e-12f) return;          // collapsed, e.g. a zero-width rim
             n.Normalize();
@@ -4671,7 +4886,22 @@ public static partial class RiverMeshBuilder
             _fixedKinds.Add(NextKind);
             _parts.Add(NextPart);
             _designations.Add(NextDesignation);
+            _towerParts.Add(NextTowerPart);
             _labels.Add(NextLabel);
+
+            if (NextCorners != null && NextCorners.Length == 3)
+            {
+                if (_corners == null)
+                {
+                    _corners = new List<Vector4>(_verts.Count);
+                    for (int k = 0; k < i0; k++) _corners.Add(Vector4.zero);
+                }
+                _corners.Add(NextCorners[0]); _corners.Add(NextCorners[1]); _corners.Add(NextCorners[2]);
+            }
+            else if (_corners != null)
+            {
+                _corners.Add(Vector4.zero); _corners.Add(Vector4.zero); _corners.Add(Vector4.zero);
+            }
 
             _hasEdges |= carriesEdges;
             _hasFlows |= carriesFlows;
@@ -5019,8 +5249,12 @@ public static partial class RiverMeshBuilder
                 // tower's base, ramp and second base). A steep ramp turns off the tier below by
                 // less than SeamAngle, but the join is still a corner the piece was built with.
                 //
+                // Level against not-level only counts where the two faces really turn — at least
+                // LipEndTurn. Two faces lying all but flat either side of the line are one surface.
+                //
                 // A face whose corners weld onto fewer than three points is left out altogether.
-                float cosLimit = Mathf.Cos(SeamAngle * Mathf.Deg2Rad);
+                float cosLimit   = Mathf.Cos(SeamAngle * Mathf.Deg2Rad);
+                float cosLipEnd  = Mathf.Cos(LipEndTurn * Mathf.Deg2Rad);
                 bool  flatLip  = (b._rimLine == null || b._rimLine.Count == 0) && !b.RoundedRim;
                 Folds          = new Dictionary<long, SideFold>(b._tris.Count);
 
@@ -5042,9 +5276,10 @@ public static partial class RiverMeshBuilder
                         if (Folds.TryGetValue(key, out SideFold fold))
                         {
                             fold.count++;
-                            if (Vector3.Dot(fold.normal, n) < cosLimit) fold.sharp = true;
-                            if (fold.level != level)                    fold.sharp = true;
-                            if (b._parts[fold.first] != b._parts[t])    fold.sharp = true;
+                            float cosTurn = Vector3.Dot(fold.normal, n);
+                            if (cosTurn < cosLimit)                         fold.sharp = true;
+                            if (fold.level != level && cosTurn < cosLipEnd) fold.sharp = true;
+                            if (b._parts[fold.first] != b._parts[t])        fold.sharp = true;
                             fold.second = t;
                             Folds[key]  = fold;
                         }
@@ -5136,9 +5371,12 @@ public static partial class RiverMeshBuilder
             }
         }
 
+        /// <param name="slots">When given (three per face), filled with which seam each face
+        /// carries in each slot, -1 for none — see <see cref="StoneSurfaces.Slots"/>.</param>
         private List<Vector4> SeamShading(Topology mesh, List<SeamEdge> seam,
                                           Dictionary<long, int> seamOf,
-                                          int[] closest, float[] distance)
+                                          int[] closest, float[] distance,
+                                          int[] slots = null)
         {
             int faces   = mesh.Faces;
             var shading = new List<Vector4>(_verts.Count);
@@ -5244,6 +5482,9 @@ public static partial class RiverMeshBuilder
                 shading[ia] = CornerShading(seam, keep, n, a, offRim[id[ia]]);
                 shading[ib] = CornerShading(seam, keep, n, b, offRim[id[ib]]);
                 shading[ic] = CornerShading(seam, keep, n, c, offRim[id[ic]]);
+
+                if (slots != null)
+                    for (int i = 0; i < 3; i++) slots[t * 3 + i] = i < n ? keep[i] : -1;
             }
 
             return shading;
@@ -5321,6 +5562,16 @@ public static partial class RiverMeshBuilder
                 if      (_fixedKinds[t] > 0f) { kind = _fixedKinds[t];  runPart = false; }
                 else if (_fixedKinds[t] < 0f) { kind = -_fixedKinds[t]; runPart = true;  }
 
+                // A run piece with stones of its own swaps the run's outer, rim or inner for the
+                // stone it was given for that part.
+                if (runPart && OwnKinds.HasValue)
+                {
+                    float own = kind == FaceOuter ? OwnKinds.Value.x
+                              : kind == FaceRim   ? OwnKinds.Value.y
+                                                  : OwnKinds.Value.z;
+                    if (own > 0f) { kind = own; runPart = false; }
+                }
+
                 // FaceMark in w says the kind in x is a real one. A channel the mesh does not
                 // have does not arrive at the shader as zero — it comes through carrying
                 // whatever was left in the stream, which on these pieces is the seam data, and
@@ -5329,13 +5580,15 @@ public static partial class RiverMeshBuilder
                 //
                 // z marks a run part: 1 says x is the run's outer, rim or inner, 0 a stone type.
                 // 2 on top says the piece moves and its pattern is laid off its own position —
-                // see FollowsObject.
+                // see FollowsObject. 4 times a TowerScalePart on top says it is a lollipop tower's
+                // orb or stem, for that part's Scale Override.
                 //
                 // The mark carries the face's Designation on top of it — 1 + the Designation — so
                 // the shader can look up that Designation's Scale. None adds nothing, which is the
                 // plain mark a piece built before Designations were baked carries.
                 var carried = new Vector4(kind, widths[t],
-                                          (runPart ? 1f : 0f) + (FollowsObject ? FollowsObjectMark : 0f),
+                                          (runPart ? 1f : 0f) + (FollowsObject ? FollowsObjectMark : 0f) +
+                                          (float)_towerParts[t] * TowerPartMark,
                                           FaceMark + (float)_designations[t]);
                 for (int e = 0; e < 3; e++) kinds[_tris[t * 3 + e]] = carried;
             }
@@ -5711,19 +5964,42 @@ public static partial class RiverMeshBuilder
 
             mesh.SetNormals(stone != null ? SmoothedNormals(stone, surfaces) : _norms);
             mesh.SetUVs(0, _uvs);
+
+            // Which seam sits in which slot, for a caller that wants to know.
+            int[] slots = null;
+            if (stone != null && SurfaceInfo != null)
+            {
+                slots = new int[stone.Faces * 3];
+                for (int i = 0; i < slots.Length; i++) slots[i] = -1;
+            }
+
             if      (_hasEdges)   mesh.SetUVs(1, _edges);
             else if (stone != null)
                 mesh.SetUVs(1, drawn.Count == 0 && seams.Count > 0
                                    ? NoSeamShading(stone)
-                                   : SeamShading(stone, drawn, drawnOf, drawnNear, toDrawn));
+                                   : SeamShading(stone, drawn, drawnOf, drawnNear, toDrawn, slots));
             float[] widths = stone != null ? SurfaceWidths(stone, surfaces, seams, toSeam) : null;
             if      (_hasFlows)   mesh.SetUVs(2, _flows);
             else if (stone != null)
                 mesh.SetUVs(2, FaceKinds(stone, widths));
+            if (_corners != null && _corners.Count == _verts.Count) mesh.SetUVs(3, _corners);
             if (stone != null && SurfaceInfo != null)
             {
                 SurfaceInfo.Surface = surfaces;
                 SurfaceInfo.Width   = widths;
+                SurfaceInfo.Slots   = slots;
+
+                SurfaceInfo.SeamFrom     = new Vector3[drawn.Count];
+                SurfaceInfo.SeamTo       = new Vector3[drawn.Count];
+                SurfaceInfo.SeamOpenFace = new int[drawn.Count];
+                for (int k = 0; k < drawn.Count; k++)
+                {
+                    SurfaceInfo.SeamFrom[k] = drawn[k].on1;
+                    SurfaceInfo.SeamTo[k]   = drawn[k].on2;
+                    SurfaceInfo.SeamOpenFace[k] =
+                        stone.Folds.TryGetValue(SideKey(drawn[k].p1, drawn[k].p2), out SideFold fold) && fold.count == 1
+                            ? fold.first : -1;
+                }
             }
             mesh.SetTriangles(_tris, 0);
             mesh.RecalculateBounds();

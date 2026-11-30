@@ -99,7 +99,7 @@ public class CameraSequence : MonoBehaviour
                  "Boat: on the boat. Camera Position: on the water under the camera.")]
         public FogCentre fogCentre = FogCentre.View;
 
-        [Tooltip("On: for this shot the fog is full at Fog Distance from its centre, instead of the world's White Fade " +
+        [Tooltip("On: for this shot the fog is full at Fog Distance from its centre, instead of the world's Plane 2 Distant Fade " +
                  "Radius. Set as the shot starts; the world's Radius comes back for shots without it, and at the hand back.")]
         public bool overrideFogDistance;
 
@@ -114,6 +114,11 @@ public class CameraSequence : MonoBehaviour
         // Level Select's pieces again as new objects — the shot finds its target's rebuilt self by this.
         [HideInInspector] public string viewTargetPath;
 
+        // On: the View Target is an empty point Set View Target made where it was clicked, standing at
+        // viewTargetPointAt — built again from this spot if it goes, so nothing hangs on rebuilt geometry.
+        [HideInInspector] public bool    viewTargetPoint;
+        [HideInInspector] public Vector3 viewTargetPointAt;
+
         [Tooltip("How far above the View Target the camera stands for this shot. Learned from where the camera is placed; " +
                  "moving the camera up or down changes it.")]
         public float viewTargetHeight;
@@ -121,6 +126,15 @@ public class CameraSequence : MonoBehaviour
         [Tooltip("On: the shot's Depth of Field Focus Distance is kept at how far the camera stands from the View Target, " +
                  "every frame — an animated camera stays focused on it as it moves. Off: the shot's Volume's own Focus Distance.")]
         public bool focusViewTarget;
+
+        [Tooltip("On: the shot's Depth of Field Focus Distance is kept at how far the camera stands from the boat, every " +
+                 "frame — kept on it as it moves. Turns Focus On View Target off. Off: the shot's Volume's own Focus Distance.")]
+        public bool focusTrackBoat;
+
+        [Tooltip("The background is fully blurred from this far in front of the camera back, the focus kept sharp — the " +
+                 "shot's Depth of Field Aperture and Focal Length are worked out to do it, every frame. 0: off, the Volume's " +
+                 "own lens. Picked in the Cm View with Set Blur Point.")]
+        [Min(0f)] public float blurDistance;
 
         [Tooltip("This shot's own post processing — its colour, depth of field and the rest — worn by the camera's Cinemachine " +
                  "Volume Settings while the shot is on, with Focus Tracking off. The storyboard makes it, a copy of the Level " +
@@ -218,7 +232,7 @@ public class CameraSequence : MonoBehaviour
 
     // Fog Centre: while the sequence plays, the fog's centre is held on the shot's spot (unless it is the boat's).
     private static readonly int BoatCentreId      = Shader.PropertyToID("_BoatWorldCenter");
-    private static readonly int WhiteFadeCentreId = Shader.PropertyToID("_WhiteFadeCentre");
+    private static readonly int DistantFadeCentreId = Shader.PropertyToID("_DistantFadeCentre");
     private bool _holdingFogCentre;
     private bool _fogPinned;
     private Vector3 _fogSpot;
@@ -783,7 +797,7 @@ public class CameraSequence : MonoBehaviour
     }
 
     // After the shot movements' step this frame (coroutines run after Update), before anything draws.
-    // A camera blending out keeps its focus up to date too.
+    // A camera blending out keeps its focus, and its Blur Distance's lens, up to date too.
     private void LateUpdate()
     {
         // While it plays (end blend included), every fog repeller in the view is forced on — the
@@ -797,8 +811,9 @@ public class CameraSequence : MonoBehaviour
 
         foreach (var f in _focusing.Values)
         {
-            if (f.camera == null || f.target == null || f.dof == null) continue;
-            f.dof.focusDistance.value = (f.camera.position - f.target.position).magnitude;
+            if (f.camera == null || f.dof == null) continue;
+            if (f.target != null) f.dof.focusDistance.value = (f.camera.position - f.target.position).magnitude;
+            if (f.blurDistance > 0f) BlurDistanceLens.Blur(f.dof, f.blurDistance, f.ownAperture, f.ownFocal);
         }
     }
 
@@ -819,14 +834,18 @@ public class CameraSequence : MonoBehaviour
     // Focus On View Target's copies of shot Volumes (the assets are never written), thrown away at the end.
     private readonly List<VolumeProfile> _focusCopies = new List<VolumeProfile>();
 
-    // Focus On View Target: each dressed camera's focused copy's Depth of Field, re-measured every frame.
-    private readonly Dictionary<CinemachineVolumeSettings, (Transform camera, Transform target, DepthOfField dof)> _focusing =
-        new Dictionary<CinemachineVolumeSettings, (Transform, Transform, DepthOfField)>();
+    // Focus On View Target / Focus Track Boat / Blur Distance: each dressed camera's copy's Depth of Field, its focus
+    // re-measured (target set) and its Blur Distance lens worked out (blurDistance over 0) every frame, from the
+    // Volume's own Aperture and Focal Length.
+    private readonly Dictionary<CinemachineVolumeSettings,
+        (Transform camera, Transform target, DepthOfField dof, float blurDistance, float ownAperture, float ownFocal)> _focusing =
+        new Dictionary<CinemachineVolumeSettings, (Transform, Transform, DepthOfField, float, float, float)>();
 
     /// <summary>
     /// The shot camera wears the shot's own Volume, with Focus Tracking off. Focus On View Target: a copy of it
     /// whose Focus Distance is how far the camera stands from the View Target — kept so every frame
-    /// (<see cref="LateUpdate"/>), so an animated camera stays focused on it as it moves.
+    /// (<see cref="LateUpdate"/>), so an animated camera stays focused on it as it moves. Blur Distance: a copy
+    /// too, its Aperture and Focal Length worked out from its focus every frame.
     /// A shot with no Volume on a camera an earlier shot dressed puts that camera's own back.
     /// </summary>
     private void WearShotVolume(Shot shot, int index)
@@ -856,18 +875,44 @@ public class CameraSequence : MonoBehaviour
         if (!_volumeWas.ContainsKey(volume)) _volumeWas[volume] = (volume.Profile, volume.FocusTracking);
         _focusing.Remove(volume);
         var profile = shot.volumeProfile;
-        if (shot.focusViewTarget && shot.viewTarget != null)
+        Transform focusOn = FocusOn(shot, boatControl);
+        if (shot.focusTrackBoat && !shot.focusViewTarget && focusOn == null)
+            Debug.LogWarning($"[CameraSequence] Shot {index + 1}: Focus Track Boat is on but there is no boat — " +
+                             $"'{shot.camera.name}' keeps its Volume's own focus.");
+        bool blurs = shot.blurDistance > 0f;
+        if (blurs && focusOn == null && !shot.volumeProfile.Has<DepthOfField>())
         {
-            float distance = (shot.camera.transform.position - shot.viewTarget.position).magnitude;
-            profile = FocusedCopy(shot.volumeProfile, distance);
+            Debug.LogWarning($"[CameraSequence] Shot {index + 1}: '{shot.volumeProfile.name}' has no Depth of Field — " +
+                             "Blur Distance has nothing to blur with.");
+            blurs = false;
+        }
+        if (focusOn != null || blurs)
+        {
+            float distance = focusOn != null ? (shot.camera.transform.position - focusOn.position).magnitude : 0f;
+            profile = focusOn != null ? FocusedCopy(shot.volumeProfile, distance)
+                                      : BlurDistanceLens.CopyProfile(shot.volumeProfile, " (blurred)");
             if (profile != shot.volumeProfile)
             {
                 _focusCopies.Add(profile);
                 profile.TryGet(out DepthOfField dof);
-                _focusing[volume] = (shot.camera.transform, shot.viewTarget, dof);
+                shot.volumeProfile.TryGet(out DepthOfField own);
+                float blurDistance = blurs ? shot.blurDistance : 0f;
+                _focusing[volume] = (shot.camera.transform, focusOn, dof, blurDistance,
+                                     own.aperture.value, own.focalLength.value);
+                if (blurs)
+                {
+                    BlurDistanceLens.Blur(dof, blurDistance, own.aperture.value, own.focalLength.value);
+                    Debug.Log($"[BlurDistance] Shot {index + 1}: blurred from {blurDistance:F2}, focus {dof.focusDistance.value:F2} — " +
+                              $"lens f/{dof.aperture.value:0.##}, {dof.focalLength.value:0.#} mm " +
+                              $"(own f/{own.aperture.value:0.##}, {own.focalLength.value:0.#} mm).");
+                }
             }
-            Debug.Log($"[CameraSequence] Shot {index + 1}: '{shot.camera.name}' wears '{shot.volumeProfile.name}', " +
-                      $"focused {distance:F2} away on '{shot.viewTarget.name}', kept on it as the camera moves.");
+            Debug.Log($"[CameraSequence] Shot {index + 1}: '{shot.camera.name}' wears '{shot.volumeProfile.name}'" +
+                      (focusOn != null
+                          ? $", focused {distance:F2} away on {(focusOn == shot.viewTarget ? $"'{focusOn.name}'" : "the boat")}, " +
+                            "kept on it as the camera moves."
+                          : ".") +
+                      (blurs ? $" Blurred from {shot.blurDistance:F2} back." : ""));
         }
         else
         {
@@ -877,6 +922,18 @@ public class CameraSequence : MonoBehaviour
         volume.FocusTracking = CinemachineVolumeSettings.FocusTrackingMode.None;
         volume.Profile       = profile;
         volume.InvalidateCachedProfile();
+    }
+
+    /// <summary>
+    /// What the shot's depth of field focuses on: its View Target with Focus On View Target on (that wins where both
+    /// are on), else the boat with Focus Track Boat on, else nothing — the Volume's own Focus Distance.
+    /// </summary>
+    public static Transform FocusOn(Shot shot, LevelSelectBoatControl boat)
+    {
+        if (shot == null) return null;
+        if (shot.focusViewTarget) return shot.viewTarget;
+        if (!shot.focusTrackBoat || boat == null) return null;
+        return boat.BoatTransform != null ? boat.BoatTransform : boat.MeshTransform;
     }
 
     /// <summary>
@@ -891,15 +948,7 @@ public class CameraSequence : MonoBehaviour
             return source;
         }
 
-        var copy = ScriptableObject.CreateInstance<VolumeProfile>();
-        copy.name      = source.name + " (focused)";
-        copy.hideFlags = HideFlags.DontSave;
-        foreach (var component in source.components)
-        {
-            var c = Instantiate(component);
-            c.hideFlags = HideFlags.DontSave;
-            copy.components.Add(c);
-        }
+        var copy = BlurDistanceLens.CopyProfile(source, " (focused)");
         copy.TryGet(out DepthOfField dof);
         dof.focusDistance.overrideState = true;
         dof.focusDistance.value         = Mathf.Max(0f, distance);
@@ -907,14 +956,8 @@ public class CameraSequence : MonoBehaviour
         return copy;
     }
 
-    /// <summary>Throws away a <see cref="FocusedCopy"/> and its overrides.</summary>
-    public static void DestroyFocusCopy(VolumeProfile copy)
-    {
-        if (copy == null) return;
-        foreach (var component in copy.components)
-            if (component != null) DestroyImmediate(component);
-        DestroyImmediate(copy);
-    }
+    /// <summary>Throws away a <see cref="FocusedCopy"/> (or a Blur Distance copy) and its overrides.</summary>
+    public static void DestroyFocusCopy(VolumeProfile copy) => BlurDistanceLens.DestroyCopy(copy);
 
     private void PlayShotAudio(Shot shot)
     {
@@ -993,7 +1036,7 @@ public class CameraSequence : MonoBehaviour
     /// </summary>
     private void PinFog(Shot shot, int index)
     {
-        WhiteFadeSettings.RadiusOverride = shot.overrideFogDistance ? shot.fogDistance : (float?)null;
+        DistantFadeSettings.RadiusOverride = shot.overrideFogDistance ? shot.fogDistance : (float?)null;
         if (shot.overrideFogDistance)
             Debug.Log($"[CameraSequence] Shot {index + 1}: fog distance {shot.fogDistance:F1} (override).");
 
@@ -1010,7 +1053,7 @@ public class CameraSequence : MonoBehaviour
         {
             _fogSpot   = spot;
             _fogPinned = true;
-            Shader.SetGlobalVector(WhiteFadeCentreId, _fogSpot);
+            Shader.SetGlobalVector(DistantFadeCentreId, _fogSpot);
             Debug.Log($"[CameraSequence] Shot {index + 1}: fog on the {(shot.fogCentre == FogCentre.View ? "view" : "camera position")} " +
                       $"at {spot:F1} (water level {waterY:F2}, '{shot.camera.name}' at {shot.camera.transform.position:F1}).");
         }
@@ -1029,7 +1072,7 @@ public class CameraSequence : MonoBehaviour
     {
         if (!_fogPinned) return;
         if (cam.cameraType != CameraType.Game || !cam.TryGetComponent<CinemachineBrain>(out _)) return;
-        Shader.SetGlobalVector(WhiteFadeCentreId, _fogSpot);
+        Shader.SetGlobalVector(DistantFadeCentreId, _fogSpot);
     }
 
     /// <summary>
@@ -1074,7 +1117,7 @@ public class CameraSequence : MonoBehaviour
             _holdingFogCentre = false;
             _fogPinned        = false;
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= HoldFogCentre;
-            WhiteFadeSettings.RadiusOverride = null;
+            DistantFadeSettings.RadiusOverride = null;
             // Straight back onto the boat, rather than waiting on its next LateUpdate.
             LevelSelectBoatToShaders.Push(boatControl);
             Debug.Log("[CameraSequence] Fog Centre released — back on the boat.");

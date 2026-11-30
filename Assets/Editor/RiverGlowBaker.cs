@@ -37,7 +37,7 @@ using UnityEngine.SceneManagement;
 /// its bricks is. <c>RiverGlow.hlsl</c> reads them the same way — they must agree.
 ///
 /// What blocks: the same drawn meshes that cast the level select's shadows
-/// (<see cref="LevelSelectShadowBaker.CasterParents"/>). What glows: the meshes under those same
+/// (<see cref="LevelSelectShadowBaker.WorldRenderers"/>). What glows: the meshes under those same
 /// containers on the Water layer — the river water and the pool water.
 /// </summary>
 public static class RiverGlowBaker
@@ -195,9 +195,9 @@ public static class RiverGlowBaker
         }
     }
 
-    public static void Bake(LevelSelectLight light)
+    public static bool Bake(LevelSelectLight light)
     {
-        if (light == null) return;
+        if (light == null) return false;
         var scene = light.gameObject.scene;
         float reach = Mathf.Max(0.01f, light.glowReach);
 
@@ -206,7 +206,7 @@ public static class RiverGlowBaker
         {
             Debug.LogWarning("[RiverGlow] No river water found — nothing under the world's containers " +
                              "is on the Water layer. No glow baked.");
-            return;
+            return false;
         }
 
         // Resolution packs the points closer; the water's patches stay as they are.
@@ -220,7 +220,7 @@ public static class RiverGlowBaker
         if (patches.levels[0].Length == 0)
         {
             Debug.LogWarning("[RiverGlow] The river water has no surface to glow. No glow baked.");
-            return;
+            return false;
         }
 
         // The near points reach a patch-width past the band, so the band is whole even where a
@@ -235,7 +235,7 @@ public static class RiverGlowBaker
                            $"{resolution:0.##} needs {near.bricks.Count + (far?.bricks.Count ?? 0)} bricks " +
                            $"({points / 1000000f:0.#} million points) — too many to save. Lower the " +
                            "Glow Reach or the Resolution. No glow baked.");
-            return;
+            return false;
         }
 
         var casters = LevelSelectShadowBaker.FindCasters(scene, out string casterSummary);
@@ -251,7 +251,7 @@ public static class RiverGlowBaker
             {
                 Debug.LogError("[RiverGlow] The preview scene has no physics of its own, so the rays " +
                                "would hit the open scene's colliders. No glow baked.");
-                return;
+                return false;
             }
 
             LevelSelectShadowBaker.BuildColliders(casters, preview, meshes, "Bake River Glow");
@@ -262,14 +262,14 @@ public static class RiverGlowBaker
                 BuildPoints(far);
                 var all = new bool[far.points.Count];
                 System.Array.Fill(all, true);
-                if (!Gather(physics, far, all, patches, reach, soften, "far", ref rays, out var inside)) return;
+                if (!Gather(physics, far, all, patches, reach, soften, "far", ref rays, out var inside)) return false;
                 FillInside(far, inside);
             }
 
             BuildPoints(near);
             var compute  = new bool[near.points.Count];
             var distance = NearestWater(near, patches, nearBand, hasFar, compute);
-            if (!Gather(physics, near, compute, patches, reach, soften, "near", ref rays, out var nearInside)) return;
+            if (!Gather(physics, near, compute, patches, reach, soften, "near", ref rays, out var nearInside)) return false;
 
             if (far != null)
             {
@@ -325,6 +325,8 @@ public static class RiverGlowBaker
                   $"; {rays} rays; {casters.Count} blockers ({casterSummary}). " +
                   $"Atlas {atlas.width}×{atlas.height}×{atlas.depth}. Saved to {AssetDatabase.GetAssetPath(atlas)}.",
                   atlas);
+
+        return true;
     }
 
     internal static List<(Mesh mesh, Matrix4x4 toWorld)> FindWater(Scene scene, out string summary)

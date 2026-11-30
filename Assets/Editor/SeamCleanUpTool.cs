@@ -73,7 +73,7 @@ public class SeamCleanUpTool : EditorWindow
         _groupColour        = LoadColour("GroupColour",        new Color(0.3f, 0.9f, 0.5f, 0.3f));
         _currentGroupColour = LoadColour("CurrentGroupColour", new Color(0.3f, 1f, 0.5f, 0.55f));
 
-        SceneView.duringSceneGui    += OnSceneGUI;
+        TunerSceneHelpers.Show(this, OnSceneGUI);
         Selection.selectionChanged  += OnSelectionChanged;
         Undo.undoRedoPerformed      += OnUndoRedo;
         OnSelectionChanged();
@@ -81,7 +81,7 @@ public class SeamCleanUpTool : EditorWindow
 
     void OnDisable()
     {
-        SceneView.duringSceneGui    -= OnSceneGUI;
+        TunerSceneHelpers.Hide(this);
         Selection.selectionChanged  -= OnSelectionChanged;
         Undo.undoRedoPerformed      -= OnUndoRedo;
         SceneView.RepaintAll();
@@ -110,14 +110,14 @@ public class SeamCleanUpTool : EditorWindow
         var record = go != null ? go.GetComponentInParent<WallMesh>() : null;
         if (record == null) return;
 
-        var designer = LevelSelectDesignerWindow.FindOpen();
+        var designer = LevelDesigner.FindOpen();
         if (designer == null || !designer.SeamWalls().Any(w => w.id == record.wallId)) return;
         SetWall(record.wallId);
     }
 
     void OnUndoRedo()
     {
-        LevelSelectDesignerWindow.FindOpen()?.SyncWallSeams(_wallId);
+        LevelDesigner.FindOpen()?.SyncWallSeams(_wallId);
         _hoverLine  = -1;
         _hoverPatch = -1;
         Repaint();
@@ -130,10 +130,10 @@ public class SeamCleanUpTool : EditorWindow
 
     void OnGUI()
     {
-        var designer = LevelSelectDesignerWindow.FindOpen();
+        var designer = LevelDesigner.FindOpen();
         if (designer == null || !designer.HasData)
         {
-            EditorGUILayout.HelpBox("Open the Level Select Designer — the removed seams are kept on its walls " +
+            EditorGUILayout.HelpBox("Open the Level Designer — the removed seams are kept on its walls " +
                                     "and saved with it.", MessageType.Info);
             return;
         }
@@ -190,7 +190,7 @@ public class SeamCleanUpTool : EditorWindow
         var groups = designer.WallFaceGroups(_wallId);
 
         if (designer.HasUnsaved)
-            EditorGUILayout.LabelField("Saved with the Level Select Designer's Save.", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField("Saved with the Level Designer's Save.", EditorStyles.miniLabel);
 
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
 
@@ -229,7 +229,7 @@ public class SeamCleanUpTool : EditorWindow
         SceneView.RepaintAll();
     }
 
-    void DrawFaceGroups(LevelSelectDesignerWindow designer, WallMesh.SeamReport report, IReadOnlyList<WallFaceGroup> groups)
+    void DrawFaceGroups(LevelDesigner designer, WallMesh.SeamReport report, IReadOnlyList<WallFaceGroup> groups)
     {
         if (groups.Count == 0)
         {
@@ -302,7 +302,7 @@ public class SeamCleanUpTool : EditorWindow
         SceneView.RepaintAll();
     }
 
-    void FrameSurface(LevelSelectDesignerWindow designer, WallMesh.SeamReport report, int group, int spot)
+    void FrameSurface(LevelDesigner designer, WallMesh.SeamReport report, int group, int spot)
     {
         var view = SceneView.lastActiveSceneView;
         if (view == null || report == null) return;
@@ -325,7 +325,7 @@ public class SeamCleanUpTool : EditorWindow
         view.Frame(bounds, false);
     }
 
-    void DrawRemovedList(LevelSelectDesignerWindow designer, WallMesh.SeamReport report, IReadOnlyList<WallSeamSpot> spots)
+    void DrawRemovedList(LevelDesigner designer, WallMesh.SeamReport report, IReadOnlyList<WallSeamSpot> spots)
     {
         if (spots.Count == 0)
         {
@@ -401,7 +401,7 @@ public class SeamCleanUpTool : EditorWindow
         $"Node {s.node + 1} · {s.along:+0.000;-0.000;0.000} m along · " +
         $"{s.height:0.000} m {(s.fromTop ? "below the top" : "up from the base")}";
 
-    void Restore(LevelSelectDesignerWindow designer, IEnumerable<int> spots)
+    void Restore(LevelDesigner designer, IEnumerable<int> spots)
     {
         designer.RestoreWallSeams(_wallId, spots);
         _hoverLine  = -1;
@@ -410,7 +410,7 @@ public class SeamCleanUpTool : EditorWindow
         SceneView.RepaintAll();
     }
 
-    void Frame(LevelSelectDesignerWindow designer, WallMesh.SeamReport report, int spot)
+    void Frame(LevelDesigner designer, WallMesh.SeamReport report, int spot)
     {
         var view = SceneView.lastActiveSceneView;
         if (view == null || report == null) return;
@@ -482,7 +482,7 @@ public class SeamCleanUpTool : EditorWindow
     void OnSceneGUI(SceneView view)
     {
         if (_mode == Mode.Off || _hideOverlays) return;
-        var designer = LevelSelectDesignerWindow.FindOpen();
+        var designer = LevelDesigner.FindOpen();
         if (designer == null || !designer.HasData) return;
         var report = designer.WallSeams(_wallId);
         if (report == null) return;
@@ -520,7 +520,7 @@ public class SeamCleanUpTool : EditorWindow
                 Vector3 point  = _hoverPoint, dir = _hoverDir;
                 EditorApplication.delayCall += () =>
                 {
-                    var open = LevelSelectDesignerWindow.FindOpen();
+                    var open = LevelDesigner.FindOpen();
                     if (open == null) return;
                     if (restore.Count > 0) open.RestoreWallSeams(wallId, restore);
                     else                   open.RemoveWallSeam(wallId, point, dir);
@@ -566,7 +566,7 @@ public class SeamCleanUpTool : EditorWindow
                 Vector3 point  = _hoverFacePoint, normal = _hoverFaceNormal;
                 EditorApplication.delayCall += () =>
                 {
-                    var open = LevelSelectDesignerWindow.FindOpen();
+                    var open = LevelDesigner.FindOpen();
                     if (open == null) return;
                     if (patch.group >= 0) open.RemoveWallGroupFaces(wallId, patch.group, new[] { patch.spot });
                     else                  open.AddWallFaceToGroup(wallId, group, point, normal);

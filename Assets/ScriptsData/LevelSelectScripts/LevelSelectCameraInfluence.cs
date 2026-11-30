@@ -66,7 +66,7 @@ public class LevelSelectCameraInfluence : MonoBehaviour
     [Min(0f)] public float transitionTime = 1f;
 
     [Header("Fog and Focus")]
-    [Tooltip("In the box the fog is full at Fog Distance from the boat, instead of the world's White Fade " +
+    [Tooltip("In the box the fog is full at Fog Distance from the boat, instead of the world's Plane 2 Distant Fade " +
              "Radius. Influence: it comes in across the Fade with the pull. Written by the designer.")]
     public bool overrideFogDistance;
     [Min(0f)] public float fogDistance;
@@ -79,6 +79,11 @@ public class LevelSelectCameraInfluence : MonoBehaviour
     [Tooltip("Cut: in the box the depth of field focuses on the boat, kept on it as it moves, instead of " +
              "View Target. Written by the designer.")]
     public bool focusTrackBoat = true;
+
+    [Tooltip("In the box the follow camera's background is fully blurred from this far in front of it back, the " +
+             "focus kept sharp — its depth of field's Aperture and Focal Length are worked out to do it. 0: off, the " +
+             "follow camera's own lens. Influence: it comes in across the Fade with the pull. Written by the designer.")]
+    [Min(0f)] public float blurDistance;
 
     private CinemachineCamera _cam;
 

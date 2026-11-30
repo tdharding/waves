@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9472e7cfb9724da09894e5a9e15e8fcf, type: 3}
+  m_Name: World2 Settings 2026-11-10
+  m_EditorClassIdentifier: Assembly-CSharp::ComplexityPreset
+  hasLevelSelectRows: 1
+  edgeLength: 0.5
+  landscapeTileSubdivisions: 20
+  complexity:
+    riverRingSpacing: 0.7
+    riverFewestChannelColumns: 6
+    riverFewestRimCornerSteps: 3
+    riverNaturalRingSpacing: 0
+    riverRingSpacingMax: 3
+    riverRingSpacingDiversity: 0.68
+    riverNaturalRingSpacingMax: 0
+    riverNaturalRingSpacingDiversity: 0.9
+    riverRingBendAngle: 10
+    riverWaterSmoothStep: 0.1
+    landscapeEdgeSplit: 4
+    wallCurveSteps: 12
+    wallColumnSides: 32
+    wallArchSteps: 12
+    wallPortholeSteps: 16
+    wallHoleSteps: 64
+    wallHoleCornerSteps: 32
+    wallHoleSpikeSteps: 16
+    pipeSides: 16
+    pipeStemSides: 12
+    pipeBendSteps: 4
+    pipeHubSides: 12
+    pipeTaperSteps: 8
+    towerSides: 24
+    towerOrbRings: 16
+    towerDoughnutSides: 20
+    towerDoughnutTubeSides: 10
+    towerBrokenOrbSides: 64
+    towerBrokenOrbRings: 32
+    towerHoleEdgeSteps: 256
+    turretNoseSides: 24
+    roundStructureSides: 48
+    outpostColumnSides: 24
+    treeSides: 7
+    treeArmSides: 4
+    treeBellRings: 2
+    treeHubRings: 4
+    treeArmSteps: 2
+    treeArmRingSpacing: 0.8
+    treeJoinRows: 3
+    blobCellScale: 1.4907
+    blobFewestCells: 32
+    blobMostCells: 32
+    arenaWallSegments: 96
+    riverPortholeSteps: 16
+    riverArchwaySteps: 5
+    riverArchwayCornerSteps: 4
+    riverFewestPoolMiddleColumns: 8
+    tankFlowSides: 16
+    arenaArchwayFewestCrownSteps: 8
+    fishBowlSides: 48
+    fishBowlUndersideRings: 10
+    fishBowlBasinRings: 8
+    gatePuzzleCircleSides: 10
+    gatePuzzleRodSides: 6

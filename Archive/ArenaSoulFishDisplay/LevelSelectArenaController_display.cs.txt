@@ -1,0 +1,33 @@
+// From LevelSelectArenaController.cs (removed 2026-11-21)
+38:    [Header("Soul Fish Display")]
+41:    public LevelSelectSoulFishDisplay soulFishDisplay;
+210:        if (soulFishDisplay != null)
+    [Header("Soul Fish Display")]
+    [Tooltip("The single shared soul-fish display in the scene. " +
+             "Assign the same reference on every arena — only one arena activates it at a time.")]
+    public LevelSelectSoulFishDisplay soulFishDisplay;
+
+    // SOUL FISH DISPLAY
+    // ─────────────────────────────────────────────
+
+    /// <summary>
+    /// Tell the shared soul-fish display to show the fish count for this level.
+    /// Called automatically by <see cref="LevelSelectArenaProximity"/> when the boat
+    /// enters the arena's proximity zone; can also be called manually.
+    /// </summary>
+    public void ShowSoulFishDisplay(Renderer fadeTarget = null, Renderer fadeInTarget = null)
+    {
+        if (soulFishDisplay != null)
+            soulFishDisplay.Show(gridData, fadeTarget, fadeInTarget);
+    }
+
+    /// <summary>
+    /// Tell the shared soul-fish display to hide.
+    /// </summary>
+    public void HideSoulFishDisplay()
+    {
+        if (soulFishDisplay != null)
+            soulFishDisplay.Hide();
+    }
+
+#if UNITY_EDITOR

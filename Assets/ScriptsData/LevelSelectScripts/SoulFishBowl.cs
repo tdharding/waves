@@ -81,9 +81,9 @@ public class SoulFishBowl
 
     // Round the column and the bowl. The base tiers are the lollipop's own and keep its count;
     // nothing is shared across that join, so the two need not agree.
-    const int BowlSides      = 48;
-    const int UndersideRings = 10;
-    const int BasinRings     = 8;
+    static int BowlSides      => GeneratedMeshComplexity.Current.FishBowlSides;            // was 48
+    static int UndersideRings => GeneratedMeshComplexity.Current.FishBowlUndersideRings;   // was 10
+    static int BasinRings     => GeneratedMeshComplexity.Current.FishBowlBasinRings;       // was 8
 
     // The basin is swept down to this angle and the grid fills the rest — so nothing meets at
     // one point in the middle.
@@ -185,9 +185,14 @@ public class SoulFishBowl
     /// <summary>
     /// The base tiers and the column, base at the origin, in the river run stone shading. The
     /// tiers are a lollipop tower's own, so they take the same part seams and stone colours.
+    /// <paramref name="belowDepth"/> carries the body on down under the origin — the bottom tier,
+    /// or the column when there are no tiers — for a bowl standing in water rather than on ground.
     /// </summary>
-    public Mesh BuildBody(RiverRunShadingSettings shading = null)
+    public Mesh BuildBody(RiverRunShadingSettings shading = null, float belowDepth = 0f)
     {
+        float below      = Mathf.Max(0f, belowDepth);
+        bool  tiersBelow = below > 0f && TiersHeight > 0f;   // the bottom tier goes down; else the column does
+
         var verts = new List<Vector3>();
         var norms = new List<Vector3>();
         var uvs   = new List<Vector2>();
@@ -198,20 +203,20 @@ public class SoulFishBowl
         // The tiers alone: no stem, no orb.
         var tiers = new LollipopTower
         {
-            baseRadius  = baseRadius,  baseHeight  = baseHeight,
+            baseRadius  = baseRadius,  baseHeight  = Mathf.Max(0f, baseHeight) + (tiersBelow ? below : 0f),
             rampHeight  = rampHeight,
             base2Radius = base2Radius, base2Height = base2Height,
             stemRadius  = columnRadius, stemHeight = 0f,
         };
         // The tiers take the Soul Fish Bowls choices, not the lollipop towers'.
-        tiers.Append(verts, norms, uvs, tris, Vector3.zero, kinds,
+        tiers.Append(verts, norms, uvs, tris, tiersBelow ? Vector3.down * below : Vector3.zero, kinds,
                      RiverRunShadingSettings.ForFishBowl(shading), parts, withOrb: false,
                      upperRampLabel: "Ramp");
 
         // The column, round at the bowl's count so its top ring lies exactly on the underside's
         // first. Open at both ends: the bottom stands on the tier below, the top is inside the bowl.
         float r0 = Mathf.Max(0.001f, columnRadius);
-        float y0 = TiersHeight;
+        float y0 = below > 0f && !tiersBelow ? -below : TiersHeight;
         float y1 = ColumnTopY;
         if (y1 > y0)
         {

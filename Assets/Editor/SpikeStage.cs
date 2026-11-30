@@ -34,7 +34,7 @@ public class SpikeStage : PreviewSceneStage
         "Assets/TextureMatShader/LevelSelectMaterials/LevelSelectSpikeMat.mat";
 
     static readonly int BoatCentreId      = Shader.PropertyToID("_BoatWorldCenter");
-    static readonly int WhiteFadeCentreId = Shader.PropertyToID("_WhiteFadeCentre");
+    static readonly int DistantFadeCentreId = Shader.PropertyToID("_DistantFadeCentre");
     static readonly int SurfaceOriginId   = Shader.PropertyToID("_WaterSurfaceOrigin");
     static readonly int LightCountId      = Shader.PropertyToID("_InstLightCount");
 
@@ -46,7 +46,7 @@ public class SpikeStage : PreviewSceneStage
 
     // What the stage camera found in the globals before swapping its stand-ins in.
     bool    _swapped;
-    Vector4 _savedBoatCentre, _savedWhiteFadeCentre, _savedSurfaceOrigin;
+    Vector4 _savedBoatCentre, _savedDistantFadeCentre, _savedSurfaceOrigin;
     float   _savedLightCount;
 
     /// <summary>The spike stage open in the Scene view, or null when it isn't.</summary>
@@ -224,7 +224,7 @@ public class SpikeStage : PreviewSceneStage
         if (cam.cameraType != CameraType.SceneView || StageUtility.GetCurrentStage() != this) return;
 
         _savedBoatCentre      = Shader.GetGlobalVector(BoatCentreId);
-        _savedWhiteFadeCentre = Shader.GetGlobalVector(WhiteFadeCentreId);
+        _savedDistantFadeCentre = Shader.GetGlobalVector(DistantFadeCentreId);
         _savedSurfaceOrigin   = Shader.GetGlobalVector(SurfaceOriginId);
         _savedLightCount      = Shader.GetGlobalFloat(LightCountId);
         _swapped = true;
@@ -247,7 +247,7 @@ public class SpikeStage : PreviewSceneStage
         {
             // The same pair the map's boat pusher (LevelSelectBoatToShaders) writes.
             Shader.SetGlobalVector(BoatCentreId,      boat);
-            Shader.SetGlobalVector(WhiteFadeCentreId, boat);
+            Shader.SetGlobalVector(DistantFadeCentreId, boat);
         }
     }
 
@@ -259,7 +259,7 @@ public class SpikeStage : PreviewSceneStage
     void Restore()
     {
         Shader.SetGlobalVector(BoatCentreId,      _savedBoatCentre);
-        Shader.SetGlobalVector(WhiteFadeCentreId, _savedWhiteFadeCentre);
+        Shader.SetGlobalVector(DistantFadeCentreId, _savedDistantFadeCentre);
         Shader.SetGlobalVector(SurfaceOriginId,   _savedSurfaceOrigin);
         Shader.SetGlobalFloat(LightCountId,       _savedLightCount);
         _swapped = false;

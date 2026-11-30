@@ -1,0 +1,94 @@
+// Archived 2026-11-25 from Assets/Editor/LevelDesigner.cs — the Level Designer's old New.
+
+    private void CreateNewDataAsset()
+    {
+        string dataPath = EditorUtility.SaveFilePanelInProject(
+            "New Level Select Data", "LevelSelectWorldData", "asset",
+            "Choose location for the data asset", DataDir);
+        if (string.IsNullOrEmpty(dataPath)) return;
+
+        // Derive scene name: strip trailing "Data" from filename if present
+        string baseName = System.IO.Path.GetFileNameWithoutExtension(dataPath);
+        string sceneName = baseName.EndsWith("Data")
+            ? baseName.Substring(0, baseName.Length - 4)
+            : baseName;
+
+        // Create the data asset
+        var newAsset = CreateInstance<LevelSelectDesignerData>();
+        newAsset.openingSequenceStartPos = OpeningSequenceDefaultStart;
+        SeedMainRiverStartNode(newAsset);
+
+        // Create and link the scene
+        string scenePath = CreateLinkedScene(sceneName, newAsset);
+        newAsset.targetScenePath = scenePath;
+
+        AssetDatabase.CreateAsset(newAsset, dataPath);
+        AssetDatabase.SaveAssets();
+
+        SetData(newAsset);
+        TryAutoFillPrefabs();
+        TryApplySetupTemplate();
+
+        // Open the new scene
+        if (!string.IsNullOrEmpty(scenePath))
+            EditorSceneManager.OpenScene(scenePath);
+
+        MarkDirty();
+    }
+
+    private static string CreateLinkedScene(string sceneName, LevelSelectDesignerData asset)
+    {
+        string destPath = $"{ScenesDir}/{sceneName}.unity";
+
+        if (System.IO.File.Exists(destPath))
+        {
+            Debug.Log($"[LevelSelectDesigner] Scene already exists at {destPath} — linking without overwrite.");
+            return destPath;
+        }
+
+        // Find the best template: prefer LevelSelectWorld1a, fall back to any LevelSelectWorld scene
+        string templatePath = null;
+        foreach (var s in EditorBuildSettings.scenes)
+        {
+            string n = System.IO.Path.GetFileNameWithoutExtension(s.path);
+            if (n == "LevelSelectWorld1a") { templatePath = s.path; break; }
+            if (n.StartsWith("LevelSelectWorld") && templatePath == null)
+                templatePath = s.path;
+        }
+
+        if (templatePath == null)
+        {
+            // Last resort: scan the scenes folder directly
+            var found = AssetDatabase.FindAssets("t:Scene LevelSelectWorld", new[] { ScenesDir });
+            if (found.Length > 0)
+                templatePath = AssetDatabase.GUIDToAssetPath(found[0]);
+        }
+
+        if (templatePath == null)
+        {
+            Debug.LogWarning("[LevelSelectDesigner] No LevelSelectWorld template scene found — scene not created.");
+            return "";
+        }
+
+        // Copied, linked and added to Build Settings by the designers' shared scene link.
+        return CopySceneFromTemplate(templatePath, ScenesDir, sceneName, "LevelSelectDesigner");
+    }
+
+    private void TryApplySetupTemplate()
+    {
+        // Prefer World1's backup; fall back to any _SetupBackup.json in the data folder
+        string world1Backup = System.IO.Path.Combine(DataDir, "LevelSelectWorld1Data_SetupBackup.json");
+        if (System.IO.File.Exists(world1Backup))
+        {
+            ApplySetupFromFile(world1Backup);
+            _consoleStatusMsg = "Setup pre-filled from LevelSelectWorld1Data template.";
+            return;
+        }
+
+        string[] candidates = System.IO.Directory.GetFiles(DataDir, "*_SetupBackup.json");
+        if (candidates.Length > 0)
+        {
+            ApplySetupFromFile(candidates[0]);
+            _consoleStatusMsg = $"Setup pre-filled from {System.IO.Path.GetFileName(candidates[0])}.";
+        }
+    }

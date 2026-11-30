@@ -1,0 +1,770 @@
+    // ─────────────────────────────────────────────
+    // SELECTION
+    // ─────────────────────────────────────────────
+
+    private enum Piece { None, Wall, Structure, Outpost, Whirlpool, FishBowl, BoatStart }
+
+    // The one the panel shows — the last picked.
+    private Piece  _selPiece = Piece.None;
+    private string _selId;
+    private int    _selNode = -1;   // a wall's node, when a wall is selected
+
+    // Everything picked, and dragging it by one offset — the designers' shared group picking
+    // (DesignerCore/PickedGroup.cs). A single pick is a group of one, so every drag goes this way.
+    private readonly PickedGroup        _group     = new PickedGroup();
+    private readonly GroupDrag<Vector2> _groupDrag = new GroupDrag<Vector2>();
+
+    /// <summary>
+    /// Shows one thing in the panel. Something already in the group keeps the group; anything else
+    /// starts it again with that alone. Nothing lets go of everything.
+    /// </summary>
+    private void Select(Piece piece, string id, int node = -1)
+    {
+        _selPiece = piece;
+        _selId    = id;
+        _selNode  = node;
+        SyncWallSelection();
+        if (piece == Piece.None) _group.Clear();
+        else                     _group.Click(PickKey(piece, id, node));
+        GUIUtility.keyboardControl = 0;
+        Repaint();
+    }
+
+    private void ClearSelection() => Select(Piece.None, null);
+
+    // The shared wall tool's selection follows the interior's: the wall (and node) shown, or none.
+    private void SyncWallSelection()
+    {
+        _selectedWallId   = _selPiece == Piece.Wall ? _selId   : null;
+        _selectedWallNode = _selPiece == Piece.Wall ? _selNode : -1;
+    }
+
+    // A picked thing as the group holds it: its kind, its id, and the node for a wall node.
+    private static string PickKey(Piece piece, string id, int node = -1)
+        => node >= 0 ? $"{piece}:{id}:{node}" : $"{piece}:{id}";
+
+    private static bool ReadPickKey(string key, out Piece piece, out string id, out int node)
+    {
+        piece = Piece.None; id = null; node = -1;
+        var parts = key?.Split(':');
+        if (parts == null || parts.Length < 2 || !System.Enum.TryParse(parts[0], out piece)) return false;
+        id = parts[1].Length > 0 ? parts[1] : null;
+        if (parts.Length > 2 && !int.TryParse(parts[2], out node)) node = -1;
+        return true;
+    }
+
+    /// <summary>True when the piece (or the wall's node) is picked — drawn picked on the map.</summary>
+    private bool IsPicked(Piece piece, string id, int node = -1) => _group.Contains(PickKey(piece, id, node));
+
+    // ─────────────────────────────────────────────
+    // VIEW
+    // ─────────────────────────────────────────────
+
+    // The view itself — _viewCenter, _zoom, panning, the map's rect and focus — is the designers'
+    // shared one (DesignerCore/DesignerWindow.Map.cs).
+    protected override string ViewCenterXKey => K_ViewX;
+    protected override string ViewCenterZKey => K_ViewZ;
+    protected override string ZoomKey        => K_Zoom;
+
+    private Vector2 _leftScroll;
+    private Vector2 _rightScroll;
+    private bool    _foldWater      = true;
+    private bool    _foldLook       = true;
+    private bool    _foldCamera;
+    private bool    _foldBoatStart;
+    private bool    _foldWhirlpools;
+    private bool    _foldPieces     = true;
+
+    /// <summary>A map point (world X and Z, as the interior's pieces store them) on the map.</summary>
+    private Vector2 MapToCanvas(Vector2 xz) => WorldToCanvas(new Vector3(xz.x, 0f, xz.y));
+
+    // ─────────────────────────────────────────────
+    // LIFETIME
+    // ─────────────────────────────────────────────
+
+    private void OnEnable()
+    {
+        LoadViewPrefs(12f);
+        LoadPanelWidths(260f, 280f);
+
+        string path = EditorPrefs.GetString(K_DataPath, "");
+        if (!string.IsNullOrEmpty(path)) SetData(AssetDatabase.LoadAssetAtPath<InteriorDesignerData>(path));
+
+        Undo.undoRedoPerformed += OnUndoRedo;
+        LevelSelectPresetEditorWindow.PresetEdited += OnPresetEdited;
+    }
+
+    private void OnDisable()
+    {
+        SaveViewPrefs();
+        Undo.undoRedoPerformed -= OnUndoRedo;
+        LevelSelectPresetEditorWindow.PresetEdited -= OnPresetEdited;
+        FlushTowerRebuilds();
+    }
+
+    private void OnUndoRedo()
+    {
+        _so?.Update();
+        // An edit still waiting to rebuild was just undone (or redone) along with its mesh.
+        DropTowerRebuilds();
+        Repaint();
+    }
+
+    // ─────────────────────────────────────────────
+    // FOR THE SHARED CORE
+    // ─────────────────────────────────────────────
+
+    protected override Object DesignData => _data;
+
+    protected override void MarkDirty()
+    {
+        if (_data != null) EditorUtility.SetDirty(_data);
+    }
+
+    protected override Material StoneMaterial => _data != null ? _data.stoneMaterial : null;
+
+    protected override RiverRunShadingSettings StructureShading =>
+        _data != null && _data.structurePreset != null ? _data.structurePreset.runShading : null;
+
+    // The stone's look, while the designer is open, so the scene shows it as the game will.
+    private void OnInspectorUpdate()
+    {
+        // Only while its own scene is open — with a Level Select world open, that world's look stands.
+        if (_data != null && !EditorApplication.isPlaying && LinkedSceneIsOpen)
+            InteriorDataController.PushStoneLook(_data.structurePreset);
+    }
+
+    private void SetData(InteriorDesignerData data)
+    {
+        if (_isDrawingWall) FinishDrawingWall();
+        _data = data;
+        _so   = data != null ? new SerializedObject(data) : null;
+        ClearSelection();
+        EditorPrefs.SetString(K_DataPath, data != null ? AssetDatabase.GetAssetPath(data) : "");
+    }
+
+    /// <summary>Records the data for undo before a change made from the map.</summary>
+    private void RecordData(string what)
+    {
+        Undo.RecordObject(_data, what);
+        EditorUtility.SetDirty(_data);
+    }
+
+    // ─────────────────────────────────────────────
+    // GUI
+    // ─────────────────────────────────────────────
+
+    private void OnGUI()
+    {
+        if (_data == null) _so = null;   // the asset was deleted
+        if (_so != null) _so.Update();
+
+        DrawFrame();
+
+        if (_so != null && _so.ApplyModifiedProperties()) Repaint();
+    }
+
+    // ─────────────────────────────────────────────
+    // BARS
+    // ─────────────────────────────────────────────
+
+    protected override void DrawToolbar()
+    {
+        EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+
+        var picked = (InteriorDesignerData)EditorGUILayout.ObjectField(_data, typeof(InteriorDesignerData), false, GUILayout.Width(220f));
+        if (picked != _data) SetData(picked);
+
+        // The interior's scene and Open Scene — the designers' shared scene link.
+        if (_data != null) DrawSceneLinkControls();
+
+        GUILayout.Space(6f);
+        if (GUILayout.Button(new GUIContent("New", "Make a new interior: its designer data, and its own scene copied from " +
+                                                   "the interior template scene."), EditorStyles.toolbarButton, GUILayout.Width(36f)))
+            NewData();
+
+        GUILayout.FlexibleSpace();
+
+        GUI.enabled = _data != null;
+        if (GUILayout.Button(new GUIContent("Frame All", "Fit everything on the map in view (F)."), EditorStyles.toolbarButton, GUILayout.Width(64f)))
+            FrameAll();
+        GUI.enabled = true;
+
+        EditorGUILayout.EndHorizontal();
+    }
+
+    protected override void DrawModeBar()
+    {
+        if (_pendingTool.HasValue && Event.current.type == EventType.Layout)
+        {
+            SetTool(_pendingTool.Value);
+            _pendingTool = null;
+        }
+
+        BeginModeBar();
+        GUI.enabled = _data != null;
+
+        if (GUILayout.Toggle(_tool == Tool.Select, "Select", EditorStyles.toolbarButton, GUILayout.Width(56f)) && _tool != Tool.Select)
+            SetTool(Tool.Select);
+
+        GUILayout.Space(6f);
+        DrawAddMenu();
+
+        if (GUILayout.Toggle(_tool == Tool.BoatStart, new GUIContent("Boat Start", "Click on the map where the boat starts."),
+                             EditorStyles.toolbarButton, GUILayout.Width(72f)) && _tool != Tool.BoatStart)
+            SetTool(Tool.BoatStart);
+
+        GUI.enabled = true;
+        GUILayout.FlexibleSpace();
+
+        // The same settings window as the Level Select Designer's — one set of settings for both.
+        if (GUILayout.Button(new GUIContent("Settings", "The designers' settings — shared with the Level Select Designer."),
+                             EditorStyles.toolbarButton, GUILayout.Width(64f)))
+            LevelSelectDesignerSettingsWindow.Open();
+        EditorGUILayout.EndHorizontal();
+    }
+
+    /// <summary>The Add dropdown: every tool that puts something on the map. Reads "Add: Walls" while one is on.</summary>
+    private void DrawAddMenu()
+    {
+        int active = System.Array.FindIndex(AddTools, a => a.tool == _tool);
+        var label  = new GUIContent(active >= 0 ? $"Add: {AddTools[active].shortLabel}" : "Add",
+                                    "Put something in the interior — walls, structures, outposts, whirlpools, fish bowl towers.");
+
+        Rect rect = GUILayoutUtility.GetRect(label, EditorStyles.toolbarDropDown, GUILayout.MinWidth(70f));
+        var  prev = GUI.backgroundColor;
+        if (active >= 0) GUI.backgroundColor = new Color(0.55f, 0.8f, 1f);
+        bool open = EditorGUI.DropdownButton(rect, label, FocusType.Passive, EditorStyles.toolbarDropDown);
+        GUI.backgroundColor = prev;
+        if (!open) return;
+
+        var menu = new GenericMenu();
+        foreach (var add in AddTools)
+        {
+            var tool = add.tool;
+            menu.AddItem(new GUIContent(add.label), _tool == tool, () => { _pendingTool = tool; Repaint(); });
+        }
+        menu.DropDown(rect);
+    }
+
+    private void SetTool(Tool tool)
+    {
+        if (_isDrawingWall) FinishDrawingWall();
+        _tool = tool;
+        GUIUtility.keyboardControl = 0;
+        Repaint();
+    }
+
+    // ─────────────────────────────────────────────
+    // PANELS
+    // ─────────────────────────────────────────────
+
+    /// <summary>GENERATE and PLAYTEST pinned at the top, then whatever is selected.</summary>
+    protected override void DrawLeftPanel()
+    {
+        BeginPanel(_leftPanelWidth);
+        EditorGUIUtility.labelWidth = Mathf.Max(90f, _leftPanelWidth * 0.45f);
+
+        if (_data == null)
+        {
+            EditorGUILayout.HelpBox("Pick an interior in the toolbar, or make one with New.", MessageType.Info);
+            EditorGUILayout.EndVertical();
+            return;
+        }
+
+        DrawGenerateBlock();
+        var sep = GUILayoutUtility.GetRect(0f, 1f, GUILayout.ExpandWidth(true));
+        if (Event.current.type == EventType.Repaint) EditorGUI.DrawRect(sep, new Color(0.12f, 0.12f, 0.12f, 1f));
+
+        _leftScroll = EditorGUILayout.BeginScrollView(_leftScroll);
+        EditorGUILayout.Space(4f);
+        DrawSelectedPanel();
+        EditorGUILayout.EndScrollView();
+        EditorGUILayout.EndVertical();
+    }
+
+    /// <summary>
+    /// GENERATE and PLAYTEST — only while this interior's own scene is the open one, so the interior
+    /// is never built into a Level Select world or another interior's scene.
+    /// </summary>
+    private void DrawGenerateBlock()
+    {
+        EditorGUILayout.Space(4f);
+
+        bool canBuild = LinkedSceneIsOpen;
+        if (!canBuild)
+        {
+            var s = new GUIStyle(EditorStyles.miniLabel) { wordWrap = true, normal = { textColor = new Color(1f, 0.6f, 0.3f) } };
+            EditorGUILayout.LabelField(HasLinkedScene
+                ? $"{LinkedSceneName} isn't the open scene — Open Scene in the toolbar to generate."
+                : "Link this interior's scene in the toolbar to generate.", s);
+        }
+
+        // GENERATE, amber while changes held by Lock Generate are waiting, and the lock beside it —
+        // the designers' shared GENERATE row (DesignerCore).
+        DrawGenerateRow(canBuild, "GENERATE", "Bake the interior into its scene.",
+                        () => EditorApplication.delayCall += () => { if (_data != null) Generate(); });
+
+        var prev = GUI.backgroundColor;
+        GUI.enabled = canBuild;
+        GUI.backgroundColor = canBuild ? new Color(0.55f, 0.8f, 1f) : Color.gray;
+        if (GUILayout.Button(new GUIContent("PLAYTEST", "GENERATE, then play the interior's scene."), GUILayout.Height(26f)))
+            EditorApplication.delayCall += () => { if (_data != null) Playtest(); };
+
+        GUI.enabled = true;
+        GUI.backgroundColor = prev;
+
+        // The pinned feedback line — copied, pasted...
+        if (!string.IsNullOrEmpty(_consoleStatusMsg))
+            EditorGUILayout.LabelField(_consoleStatusMsg, EditorStyles.wordWrappedMiniLabel);
+        EditorGUILayout.Space(4f);
+    }
+
+    /// <summary>The level's own settings, each in its section, then every piece in it.</summary>
+    protected override void DrawRightPanel()
+    {
+        BeginPanel(_rightPanelWidth);
+        EditorGUIUtility.labelWidth = Mathf.Max(90f, _rightPanelWidth * 0.45f);
+        _rightScroll = EditorGUILayout.BeginScrollView(_rightScroll);
+
+        if (_data != null)
+        {
+            EditorGUILayout.Space(4f);
+            DrawSetupSubFoldout(ref _foldDeploy, "Scene Deploy", DrawSceneDeploy);
+            DrawSetupSubFoldout(ref _foldWater, "Water", () =>
+            {
+                Field(_so, "waterlineY");
+                Field(_so, "depthBelowWater");
+                Field(_so, "wavePreset");
+                if (_data.OuterWall == null)
+                    EditorGUILayout.HelpBox("Tick Outer Wall on one wall — the water is sized to it.", MessageType.Info);
+            });
+            DrawSetupSubFoldout(ref _foldLook, "Look", () =>
+            {
+                Field(_so, "stoneMaterial");
+                Field(_so, "outpostMaterial");
+                Field(_so, "structurePreset");
+            });
+            DrawSetupSubFoldout(ref _foldCamera, "Camera", () => Field(_so, "cameraProfile"));
+            DrawSetupSubFoldout(ref _foldBoatStart, "Boat Start", () =>
+            {
+                Field(_so, "boatStart");
+                Field(_so, "boatHeading");
+            });
+            DrawSetupSubFoldout(ref _foldWhirlpools, "Whirlpools", () =>
+            {
+                Field(_so, "whirlpoolDepth");
+                Field(_so, "whirlpoolSwirl");
+            });
+            DrawSetupSubFoldout(ref _foldPieces, "Pieces", DrawPieceLists);
+        }
+
+        EditorGUILayout.EndScrollView();
+        EditorGUILayout.EndVertical();
+    }
+
+    // ─────────────────────────────────────────────
+    // MAP
+    // ─────────────────────────────────────────────
+
+    /// <summary>
+    /// The map, in the designers' shared map view: its space and scrollbars laid out, events read
+    /// in window space, then drawn clipped to the map so nothing shows over the panels.
+    /// </summary>
+    protected override void DrawCanvas()
+    {
+        bool showBars = LayoutCanvas(out Rect fullRect);
+        DrawCanvasBackground();
+        if (_canvasRect.width < 10f) return;
+
+        if (_data != null) HandleCanvasEvents(Event.current);
+
+        var absolute = BeginCanvasClip();
+        if (Event.current.type == EventType.Repaint)
+        {
+            DrawCanvasGrid();
+            Handles.BeginGUI();
+            DrawMap();
+            Handles.EndGUI();
+        }
+        EndCanvasClip(absolute);
+
+        if (showBars) DrawCanvasScrollbars(fullRect);
+    }
+
+    /// <summary>Everything placed, with a margin — what the scrollbars reach.</summary>
+    protected override Rect CanvasContentBounds()
+    {
+        const float margin = 20f;
+        if (_data == null) return new Rect(-margin, -margin, margin * 2f, margin * 2f);
+
+        var pts = PiecePositions();
+        Vector2 min = pts[0], max = pts[0];
+        foreach (var p in pts) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
+        return new Rect(min.x - margin, min.y - margin, (max.x - min.x) + margin * 2f, (max.y - min.y) + margin * 2f);
+    }
+
+    // ─────────────────────────────────────────────
+    // CANVAS INPUT
+    // ─────────────────────────────────────────────
+
+    private void HandleCanvasEvents(Event e)
+    {
+        bool inCanvas = _canvasRect.Contains(e.mousePosition);
+        bool typing   = GUIUtility.keyboardControl != 0;
+
+        // The map takes keyboard focus when clicked, and Space is held for panning — shared core.
+        HandleCanvasFocus(e, inCanvas);
+        HandleSpaceKey(e, inCanvas);
+
+        if (e.type == EventType.KeyDown && !typing && _canvasFocused)
+        {
+            switch (e.keyCode)
+            {
+                case KeyCode.Delete:
+                case KeyCode.Backspace:
+                    DeleteSelection(); e.Use(); break;
+                case KeyCode.Return:
+                case KeyCode.KeypadEnter:
+                case KeyCode.Escape:
+                    if (_isDrawingWall) { FinishDrawingWall(); e.Use(); }
+                    break;
+                case KeyCode.F:
+                    FrameAll(); e.Use(); break;
+            }
+        }
+        if (!inCanvas && !_canvasFocused && !_groupDrag.IsDragging && !_isDraggingWall && !_isPanning) return;
+
+        // Space + left-drag or middle-drag pans, the scroll wheel zooms — shared core, with the
+        // Invert Pan settings the Level Select Designer uses.
+        HandlePanAndZoom(e, inCanvas);
+        ShowPanCursor(inCanvas);
+        if (_spaceHeld || _isPanning) return;
+
+        // A wall node held on its own (the shared wall tool's drag, Alt slides it along the wall).
+        if (_isDraggingWall)
+        {
+            HandleWallNodeDrag(e);
+            return;
+        }
+
+        // A drag already under way, whichever tool started it: everything picked moves by one offset.
+        if (_groupDrag.IsDragging)
+        {
+            if (e.type == EventType.MouseDrag)
+            {
+                Vector2 offset = _groupDrag.Offset(CanvasToWorld2D(e.mousePosition), _data,
+                                                   _group.Count > 1 ? "Move Pieces" : "Move");
+                foreach (string key in _groupDrag.Keys)
+                    if (_groupDrag.TryGetStart(key, out Vector2 start) && ReadPickKey(key, out var p, out var id, out int n))
+                        SetPosition(p, id, n, start + offset);
+                EditorUtility.SetDirty(_data);
+                _so?.Update();
+                Repaint();
+                e.Use();
+            }
+            else if (e.type == EventType.MouseUp)
+            {
+                // Walls with a node in the drag rebuild once, now it's let go.
+                var moved = _groupDrag.Moved ? new List<string>(_groupDrag.Keys) : null;
+                _groupDrag.End();
+                if (moved != null) RebuildDraggedWalls(moved);
+                e.Use();
+            }
+            return;
+        }
+
+        if (!inCanvas) return;
+
+        switch (_tool)
+        {
+            case Tool.Select:    HandleSelectTool(e); break;
+            case Tool.Walls:     HandleWallMode(e);   break;
+            case Tool.BoatStart: HandleBoatStartTool(e); break;
+            default:             HandlePlaceTool(e);  break;
+        }
+    }
+
+    /// <summary>
+    /// Click to pick, Shift+click to add to what's picked or take away from it; drag any picked
+    /// one to move them all. The last picked is the one the panel shows.
+    /// </summary>
+    private void HandleSelectTool(Event e)
+    {
+        if (e.type != EventType.MouseDown || e.button != 0) return;
+
+        bool hit = PickAt(e.mousePosition, out var piece, out var id, out var node);
+
+        if (e.shift)
+        {
+            if (!hit) { e.Use(); return; }
+            if (!_group.Toggle(PickKey(piece, id, node)))
+            {
+                // Taken away: the panel shows the one picked before it, or nothing.
+                if (ReadPickKey(_group.Last, out var lp, out var lid, out int ln)) ShowInPanel(lp, lid, ln);
+                else ClearSelection();
+                e.Use();
+                return;
+            }
+            ShowInPanel(piece, id, node);
+            BeginGroupDrag(e.mousePosition);
+            e.Use();
+            return;
+        }
+
+        if (hit)
+        {
+            Select(piece, id, node);
+            if (piece == Piece.Wall && node >= 0 && _group.Count <= 1) BeginWallNodeDrag(e, node);
+            else                                                         BeginGroupDrag(e.mousePosition);
+        }
+        else ClearSelection();
+        e.Use();
+    }
+
+    /// <summary>A wall node picked on its own drags as the shared wall tool drags it — Alt+drag slides it along the wall.</summary>
+    private void BeginWallNodeDrag(Event e, int node)
+    {
+        var wall = SelectedWall;
+        if (wall == null || node >= wall.nodes.Count) return;
+        _wallDragOffset = e.mousePosition - WorldToCanvas(WallNodeWorldFlat(wall.nodes[node]));
+        BeginWallNodeSlide(e, wall, node);
+        _isDraggingWall = true;
+        _wallNodeMoved  = false;
+    }
+
+    /// <summary>Shows one thing in the panel without touching what is picked.</summary>
+    private void ShowInPanel(Piece piece, string id, int node)
+    {
+        _selPiece = piece;
+        _selId    = id;
+        _selNode  = node;
+        SyncWallSelection();
+        GUIUtility.keyboardControl = 0;
+        Repaint();
+    }
+
+    private void HandleBoatStartTool(Event e)
+    {
+        if (e.type != EventType.MouseDown || e.button != 0) return;
+        RecordData("Set Boat Start");
+        _data.boatStart = CanvasToWorld2D(e.mousePosition);
+        Select(Piece.BoatStart, null);
+        StartDrag(e.mousePosition);
+        e.Use();
+    }
+
+    /// <summary>Freestanding Structure, Outpost, Whirlpool, Fish Bowl Tower: click one to pick it, click empty water to drop one.</summary>
+    private void HandlePlaceTool(Event e)
+    {
+        if (e.type != EventType.MouseDown || e.button != 0) return;
+
+        Piece kind = _tool switch
+        {
+            Tool.Structure => Piece.Structure,
+            Tool.Outpost   => Piece.Outpost,
+            Tool.Whirlpool => Piece.Whirlpool,
+            _              => Piece.FishBowl,
+        };
+
+        if (PickAt(e.mousePosition, out var piece, out var id, out var node) && piece == kind)
+        {
+            Select(piece, id, node);
+            StartDrag(e.mousePosition);
+            e.Use();
+            return;
+        }
+
+        Vector2 at = CanvasToWorld2D(e.mousePosition);
+        RecordData("Add");
+        switch (kind)
+        {
+            case Piece.Structure:
+            {
+                var s = new InteriorStructure { structureId = _data.NewId("Structure"), positionXZ = at };
+                _data.structures.Add(s);
+                Select(Piece.Structure, s.structureId);
+                break;
+            }
+            case Piece.Outpost:
+            {
+                var o = new InteriorOutpost { outpostId = _data.NewId("Outpost"), positionXZ = at };
+                _data.outposts.Add(o);
+                Select(Piece.Outpost, o.outpostId);
+                break;
+            }
+            case Piece.Whirlpool:
+            {
+                if (_data.whirlpools.Count >= InteriorDesignerData.MaxWhirlpools)
+                {
+                    ShowNotification(new GUIContent($"The water shows {InteriorDesignerData.MaxWhirlpools} whirlpools at most."));
+                    break;
+                }
+                var w = new InteriorWhirlpool { whirlpoolId = _data.NewId("Whirlpool"), positionXZ = at };
+                _data.whirlpools.Add(w);
+                Select(Piece.Whirlpool, w.whirlpoolId);
+                break;
+            }
+            default:
+            {
+                var f = new InteriorFishBowl { fishBowlId = _data.NewId("FishBowl"), positionXZ = at };
+                _data.fishBowls.Add(f);
+                Select(Piece.FishBowl, f.fishBowlId);
+                break;
+            }
+        }
+        _so.Update();
+        e.Use();
+    }
+
+    /// <summary>The selection just made, ready to drag — whatever else is picked comes too.</summary>
+    private void StartDrag(Vector2 mouse) => BeginGroupDrag(mouse);
+
+    /// <summary>Notes where everything picked starts, so a drag moves it all by one offset.</summary>
+    private void BeginGroupDrag(Vector2 mouse)
+    {
+        _groupDrag.Begin(CanvasToWorld2D(mouse));
+        foreach (string key in _group.Ids)
+            if (ReadPickKey(key, out var p, out var id, out int n) && TryGetPosition(p, id, n, out var at))
+                _groupDrag.Add(key, at);
+        _groupDrag.Ready();
+    }
+
+    // ─────────────────────────────────────────────
+    // FINDING PIECES
+    // ─────────────────────────────────────────────
+
+    // A wall by its id is the shared wall tool's (WallById).
+    private InteriorStructure StructureById(string id) => _data?.structures.Find(s => s != null && s.structureId == id);
+    private InteriorOutpost   OutpostById(string id)   => _data?.outposts.Find(o => o != null && o.outpostId == id);
+    private InteriorWhirlpool WhirlpoolById(string id) => _data?.whirlpools.Find(w => w != null && w.whirlpoolId == id);
+    private InteriorFishBowl  FishBowlById(string id)  => _data?.fishBowls.Find(f => f != null && f.fishBowlId == id);
+
+    /// <summary>Where a piece (or a wall's node) stands on the map. A whole wall has no one place.</summary>
+    private bool TryGetPosition(Piece piece, string id, int node, out Vector2 at)
+    {
+        at = default;
+        switch (piece)
+        {
+            case Piece.Wall:
+                var wall = WallById(id);
+                if (wall == null || node < 0 || node >= wall.nodes.Count) return false;
+                at = wall.nodes[node].positionXZ; return true;
+            case Piece.Structure: var s = StructureById(id); if (s == null) return false; at = s.positionXZ; return true;
+            case Piece.Outpost:   var o = OutpostById(id);   if (o == null) return false; at = o.positionXZ; return true;
+            case Piece.Whirlpool: var w = WhirlpoolById(id); if (w == null) return false; at = w.positionXZ; return true;
+            case Piece.FishBowl:  var f = FishBowlById(id);  if (f == null) return false; at = f.positionXZ; return true;
+            case Piece.BoatStart: at = _data.boatStart; return true;
+        }
+        return false;
+    }
+
+    private void SetPosition(Piece piece, string id, int node, Vector2 at)
+    {
+        switch (piece)
+        {
+            case Piece.Wall:
+                var wall = WallById(id);
+                if (wall != null && node >= 0 && node < wall.nodes.Count) wall.nodes[node].positionXZ = at;
+                break;
+            case Piece.Structure: var s = StructureById(id); if (s != null) s.positionXZ = at; break;
+            case Piece.Outpost:   var o = OutpostById(id);   if (o != null) o.positionXZ = at; break;
+            case Piece.Whirlpool: var w = WhirlpoolById(id); if (w != null) w.positionXZ = at; break;
+            case Piece.FishBowl:  var f = FishBowlById(id);  if (f != null) f.positionXZ = at; break;
+            case Piece.BoatStart: _data.boatStart = at; break;
+        }
+    }
+
+    private const float PickPixels = 8f;
+
+    /// <summary>What is under the mouse: a wall node first, then the boat start, then the pieces, then a wall's line.</summary>
+    private bool PickAt(Vector2 mouse, out Piece piece, out string id, out int node)
+    {
+        piece = Piece.None; id = null; node = -1;
+        if (_data == null) return false;
+        Vector2 at    = CanvasToWorld2D(mouse);
+        float   reach = PickPixels / _zoom;
+
+        // Wall nodes.
+        float best = reach;
+        foreach (var wall in _data.walls)
+        {
+            if (wall == null) continue;
+            for (int i = 0; i < wall.nodes.Count; i++)
+            {
+                float d = Vector2.Distance(at, wall.nodes[i].positionXZ);
+                if (d < best) { best = d; piece = Piece.Wall; id = wall.wallId; node = i; }
+            }
+        }
+        if (piece != Piece.None) return true;
+
+        if (Vector2.Distance(at, _data.boatStart) < reach * 1.5f) { piece = Piece.BoatStart; return true; }
+
+        foreach (var f in _data.fishBowls)
+            if (f != null && Vector2.Distance(at, f.positionXZ) < Mathf.Max(reach, FishBowlRadius(f)))
+            { piece = Piece.FishBowl; id = f.fishBowlId; return true; }
+
+        foreach (var s in _data.structures)
+            if (s != null && InsideStructure(s, at))
+            { piece = Piece.Structure; id = s.structureId; return true; }
+
+        foreach (var o in _data.outposts)
+            if (o != null && InsideOutpost(o, at))
+            { piece = Piece.Outpost; id = o.outpostId; return true; }
+
+        // A whirlpool is picked by its middle: its radius is the pull, wider than anything on it.
+        foreach (var w in _data.whirlpools)
+            if (w != null && Vector2.Distance(at, w.positionXZ) < Mathf.Max(reach * 2f, w.radius * 0.25f))
+            { piece = Piece.Whirlpool; id = w.whirlpoolId; return true; }
+
+        // A wall's line.
+        foreach (var wall in _data.walls)
+        {
+            if (wall == null || wall.nodes.Count < 2) continue;
+            float thick = wall.thickness * 0.5f + reach;
+            foreach (var line in WallLines(wall))
+                if (DistanceToLine(at, line.points, line.loop) < thick)
+                { piece = Piece.Wall; id = wall.wallId; node = -1; return true; }
+        }
+        return false;
+    }
+
+    private static float DistanceToLine(Vector2 p, List<Vector3> points, bool loop)
+    {
+        float best = float.MaxValue;
+        int   n    = points.Count;
+        for (int i = 0; i < n - 1 + (loop ? 1 : 0); i++)
+        {
+            Vector3 a3 = points[i], b3 = points[(i + 1) % n];
+            Vector2 a = new Vector2(a3.x, a3.z), b = new Vector2(b3.x, b3.z);
+            Vector2 ab = b - a;
+            float   t  = ab.sqrMagnitude > 1e-8f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+            best = Mathf.Min(best, Vector2.Distance(p, a + ab * t));
+        }
+        return best;
+    }
+
+    private void DeleteSelection()
+    {
+        if (_data == null) return;
+
+        switch (_selPiece)
+        {
+            case Piece.Wall:
+                // The shared wall tool's Delete: the selected node, else the whole wall (and its scene object).
+                if (SelectedWall == null) break;
+                DeleteSelectedWallPart();
+                _so.Update();
+                if (SelectedWall == null) ClearSelection();
+                else                      Select(Piece.Wall, _selectedWallId, _selectedWallNode);
+                return;
+            case Piece.Structure: RecordData("Delete Structure");       _data.structures.Remove(StructureById(_selId)); break;
+            case Piece.Outpost:   RecordData("Delete Outpost");         _data.outposts.Remove(OutpostById(_selId));     break;
+            case Piece.Whirlpool: RecordData("Delete Whirlpool");       _data.whirlpools.Remove(WhirlpoolById(_selId)); break;
+            case Piece.FishBowl:  RecordData("Delete Fish Bowl Tower"); _data.fishBowls.Remove(FishBowlById(_selId));   break;
+            default: return;
+        }
+        _so.Update();
+        ClearSelection();
+    }
+

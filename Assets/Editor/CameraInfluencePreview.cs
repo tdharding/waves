@@ -8,8 +8,8 @@ using UnityEngine;
 // influence's View Target. Put on for the one preview render and straight back, like the shot fog.
 public static class CameraInfluencePreview
 {
-    static readonly int CentreId = Shader.PropertyToID("_WhiteFadeCentre");
-    static readonly int RadiusId = Shader.PropertyToID("_WhiteFadeRadius");
+    static readonly int CentreId = Shader.PropertyToID("_DistantFadeCentre");
+    static readonly int RadiusId = Shader.PropertyToID("_DistantFadeRadius2");
 
     // The follow camera's post, looked up at most once a second, since the Cm View repaints every editor tick.
     static CinemachineVolumeSettings _followPost;
@@ -59,7 +59,8 @@ public static class CameraInfluencePreview
         string focus    = influence.FocusTracksBoat ? ", focus on the boat (box centre)"
                         : influence.FocusTarget != null ? $", focus on {influence.FocusTarget.name}"
                         : FollowPost() == null ? ", no depth of field on the follow camera" : string.Empty;
-        return $"{distance}{focus}";
+        string blur     = influence.blurDistance > 0f ? $", blurred from {influence.blurDistance:0.#}" : string.Empty;
+        return $"{distance}{focus}{blur}";
     }
 
     // Puts the influence's fog on for a render. Hand the result to CameraSequenceFogPreview.Restore after it.

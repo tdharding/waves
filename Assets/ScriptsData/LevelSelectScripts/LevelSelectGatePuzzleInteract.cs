@@ -10,6 +10,11 @@ using UnityEngine;
 /// along the groove to the middle and the order starts over. The key closes the screen whenever it
 /// is pressed.
 ///
+/// The arrow keys hold it too: pressing one takes hold, and the sphere runs the way the newest
+/// arrow held points — along its groove, or back to the middle first and round the turn when it is
+/// in the other groove. Every arrow up for 1 second and the sphere glides back to the middle, the
+/// nodes it has reached still counting; it waits where it is till then.
+///
 /// The puzzle itself is built by the Level Select Designer when it generates, as river run stone
 /// (see <see cref="GatePuzzleMesh"/>), so it is always on the screen. This only plays it: it moves
 /// the <see cref="handle"/> the sphere and rod were built on, by the sizes they were built to. The
@@ -27,8 +32,8 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
     [Tooltip("The camera the view cuts to while the puzzle is up. None: the view stays where it is.")]
     public LevelSelectScreenCamera screenCamera;
 
-    [Tooltip("The pool node whose soul fish gate this puzzle opens. Empty: the nearest gate. " +
-             "Written by the designer.")]
+    [Tooltip("The id of the gate this puzzle opens — a Soul Fish Area pool's node, or an archway's gate " +
+             "id. Empty: the nearest gate. Written by the designer.")]
     public string opensGate;
 
     [Header("Built — written by the designer")]
@@ -58,9 +63,25 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
     private const int N = 0, S = 1, W = 2, E = 3, Middle = -1;
     private static readonly int[] Order = { N, S, W, E };
 
+    // The arrow keys, the way each points on the screen, and how fast the sphere runs while one is
+    // held — in arm lengths a second, as the scrape reads speed.
+    private static readonly KeyCode[] Arrows =
+        { KeyCode.UpArrow, KeyCode.DownArrow, KeyCode.LeftArrow, KeyCode.RightArrow };
+    private static readonly Vector2[] ArrowWays = { Vector2.up, Vector2.down, Vector2.left, Vector2.right };
+    private const float ArrowSpeed = 2f;
+
+    // How long every arrow can be up before the sphere glides back to the middle, in seconds. It waits
+    // where it is meanwhile, and any arrow pressed in that time carries on. The order is kept.
+    private const float ArrowLetGoDelay = 1f;
+    private float _arrowsUpSince = -1f; // when the last arrow came up; below zero while one is down
+
+    // What has hold of the sphere.
+    private enum Hold { None, Mouse, Arrows }
+
     private int     _at = Middle; // the last node the sphere reached
     private int     _step;        // how many of Order it has reached
-    private bool    _dragging;
+    private Hold    _held;
+    private int     _arrow = -1;  // the newest arrow pressed, which the sphere follows while it is held
     private Vector2 _sphereAt;
     private bool    _solved;
     private float   _closeAt;
@@ -88,6 +109,9 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
 
     /// <summary>Solved — or its gate opened on an earlier visit — it has nothing more to offer.</summary>
     public override bool IsAvailable => !_solved && !GateAlreadyOpen;
+
+    // Its Triggers Event goes off only for a solve — closing it partway does not count.
+    public override bool Completed => _solved;
 
     private bool GateAlreadyOpen
     {
@@ -129,7 +153,9 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
             return false;
         }
 
-        _dragging = false;
+        _held  = Hold.None;
+        _arrow = -1;
+        _arrowsUpSince = -1f;
         PlaceSphere(NodeAt(_at));
         _lastSphereAt = _sphereAt;
 
@@ -164,18 +190,36 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
             return true;
         }
 
-        if (!_dragging)
+        if (_held == Hold.None)
         {
             if (Input.GetMouseButtonDown(0) && Pick(out Vector2 at) &&
                 (at - _sphereAt).magnitude <= sphereRadius * GrabShare)
-                _dragging = true;
+                _held = Hold.Mouse;
+            else if (ArrowPressed())
+                _held = Hold.Arrows;
             Scrape();
             return true;
         }
 
-        if (Pick(out Vector2 over)) PlaceSphere(OnCross(over));
-        Touch();
-        if (_dragging && !Input.GetMouseButton(0)) StartReturn();
+        if (_held == Hold.Mouse)
+        {
+            if (Pick(out Vector2 over)) PlaceSphere(OnCross(over));
+            Touch();
+            if (_held == Hold.Mouse && !Input.GetMouseButton(0)) StartReturn();
+        }
+        else if (ArrowHeld(out Vector2 way))
+        {
+            _arrowsUpSince = -1f;
+            float arm = 0.5f * (armX + armY);
+            PlaceSphere(Steer(_sphereAt, way, ArrowSpeed * arm * Time.unscaledDeltaTime));
+            Touch();
+        }
+        else
+        {
+            if (_arrowsUpSince < 0f) _arrowsUpSince = Time.unscaledTime;
+            if (Time.unscaledTime - _arrowsUpSince >= ArrowLetGoDelay) StartReturn(keepOrder: true);
+        }
+
         Scrape();
         return true;
     }
@@ -183,8 +227,9 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
     public override void End()
     {
         if (!_open) return;
-        _open     = false;
-        _dragging = false;
+        _open  = false;
+        _held  = Hold.None;
+        _arrow = -1;
 
         // Closed partway: it is back in the middle, the order from the start, next time it is opened.
         if (!_solved)
@@ -238,6 +283,73 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
         return (across - at).sqrMagnitude <= (upDown - at).sqrMagnitude ? across : upDown;
     }
 
+    // A fresh press of an arrow takes hold of the sphere — only a fresh one, so an arrow still held
+    // through the glide back does not send it off again.
+    private bool ArrowPressed()
+    {
+        for (int i = 0; i < Arrows.Length; i++)
+            if (Input.GetKeyDown(Arrows[i])) { _arrow = i; return true; }
+        return false;
+    }
+
+    // The way the sphere runs while the arrows hold it, in the cross's frame: the newest arrow
+    // pressed while it is still down, or else any other still down. False once none are.
+    private bool ArrowHeld(out Vector2 way)
+    {
+        way = default;
+        for (int i = 0; i < Arrows.Length; i++)
+            if (Input.GetKeyDown(Arrows[i])) _arrow = i;
+
+        if (_arrow < 0 || !Input.GetKey(Arrows[_arrow]))
+        {
+            _arrow = -1;
+            for (int i = 0; i < Arrows.Length; i++)
+                if (Input.GetKey(Arrows[i])) { _arrow = i; break; }
+            if (_arrow < 0) return false;
+        }
+
+        way = OnScreen(ArrowWays[_arrow]);
+        return true;
+    }
+
+    // Which of the cross's four ways — x right, y up — looks most like this way on the screen,
+    // through the camera, so up is up however the screen stands.
+    private Vector2 OnScreen(Vector2 screenWay)
+    {
+        var cam   = Camera.main;
+        var frame = Frame;
+        if (cam == null || frame == null) return screenWay;
+
+        Vector3 middle = frame.position;
+        Vector2 o      = cam.WorldToScreenPoint(middle);
+        Vector2 right  = ((Vector2)cam.WorldToScreenPoint(middle + frame.right * 0.1f) - o).normalized;
+        Vector2 up     = ((Vector2)cam.WorldToScreenPoint(middle + frame.up    * 0.1f) - o).normalized;
+
+        float r = Vector2.Dot(right, screenWay), u = Vector2.Dot(up, screenWay);
+        return Mathf.Abs(r) >= Mathf.Abs(u) ? new Vector2(Mathf.Sign(r), 0f) : new Vector2(0f, Mathf.Sign(u));
+    }
+
+    // The sphere moved this far the given way along the cross: along its groove when that groove
+    // lies that way, or back to the middle first and on round the turn when it is in the other one.
+    // It stops at the end of the groove.
+    private Vector2 Steer(Vector2 at, Vector2 way, float distance)
+    {
+        bool  across = way.x != 0f;
+        float off    = across ? at.y : at.x; // how far up the other groove it is
+
+        if (off != 0f)
+        {
+            float back = Mathf.Min(distance, Mathf.Abs(off));
+            off      -= Mathf.Sign(off) * back;
+            distance -= back;
+            at = across ? new Vector2(0f, off) : new Vector2(off, 0f);
+            if (off != 0f) return at;
+        }
+
+        return across ? new Vector2(Mathf.Clamp(at.x + way.x * distance, -armX, armX), 0f)
+                      : new Vector2(0f, Mathf.Clamp(at.y + way.y * distance, -armY, armY));
+    }
+
     // The node the sphere is over while it is dragged: the next in the order counts, the last one
     // it reached is left alone, and any other sends it back to the middle.
     private void Touch()
@@ -252,7 +364,7 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
             _step++;
             if (_step == Order.Length)
             {
-                _dragging = false;
+                _held = Hold.None;
                 PlaceSphere(NodeAt(node));
                 Solve();
             }
@@ -261,12 +373,18 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
     }
 
     // Let go, or out of order: the sphere glides back to the middle — straight down whichever
-    // groove it is in — and the order starts over.
-    private void StartReturn()
+    // groove it is in — and the order starts over. Arrows up a while: back to the middle, the
+    // nodes reached so far still counting.
+    private void StartReturn(bool keepOrder = false)
     {
-        _dragging = false;
-        _at       = Middle;
-        _step     = 0;
+        _held     = Hold.None;
+        _arrow    = -1;
+        _arrowsUpSince = -1f;
+        if (!keepOrder)
+        {
+            _at   = Middle;
+            _step = 0;
+        }
 
         _returnFrom = _sphereAt;
         _returnT    = 0f;
@@ -295,16 +413,16 @@ public class LevelSelectGatePuzzleInteract : LevelSelectInteractAction
 
         if (_gate == null)
         {
-            Debug.LogWarning($"[LevelSelectGatePuzzleInteract] '{name}' was solved but there is no soul " +
-                             (string.IsNullOrEmpty(opensGate) ? "fish gate to open" : $"fish gate on pool '{opensGate}'") +
-                             " — tick Soul Fish Area on a pool with a doorway.", this);
+            Debug.LogWarning($"[LevelSelectGatePuzzleInteract] '{name}' was solved but there is no " +
+                             (string.IsNullOrEmpty(opensGate) ? "gate to open" : $"gate '{opensGate}'") +
+                             " — tick Soul Fish Area on a pool with a doorway, or Gate on an archway, and Generate.", this);
             return;
         }
 
         // With the cinematic the gate waits to be opened until the view is on it.
         _gateCamera = _gate.gateCamera;
         bool camera = _gateCamera != null && _gateCamera.isActiveAndEnabled;
-        if (settings.cinematic && !camera)
+        if (settings.cinematic && !camera && !_gate.acrossRiver)
             Debug.LogWarning($"[LevelSelectGatePuzzleInteract] '{name}' has Cinematic on but the gate on " +
                              $"'{_gate.poolNodeId}' has no Gate Camera — tick Gate Camera on its pool.", this);
 

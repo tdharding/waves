@@ -110,9 +110,9 @@ public static class SoulPathGlowBaker
         return true;
     }
 
-    public static void Bake(LevelSelectLight light, LevelSelectDesignerData data, RiverSoulZoneSettings look)
+    public static bool Bake(LevelSelectLight light, LevelSelectDesignerData data, RiverSoulZoneSettings look)
     {
-        if (light == null || data == null || look == null) return;
+        if (light == null || data == null || look == null) return false;
         var scene = light.gameObject.scene;
 
         float reach     = Mathf.Max(0.01f, look.glowReach);
@@ -126,7 +126,7 @@ public static class SoulPathGlowBaker
         if (routes.Count == 0)
         {
             Debug.LogWarning($"[{Tag}] The designer data has no soul routes. No glow baked.");
-            return;
+            return false;
         }
         int skippedRoutes = 0;
         foreach (var route in data.soulRoutes)
@@ -152,7 +152,7 @@ public static class SoulPathGlowBaker
             {
                 Debug.LogError($"[{Tag}] The preview scene has no physics of its own, so the rays would " +
                                "hit the open scene's colliders. No glow baked.");
-                return;
+                return false;
             }
 
             // The water on its own, so the bands can be dropped onto its surface.
@@ -171,7 +171,14 @@ public static class SoulPathGlowBaker
                 var route    = routes[r];
                 var problems = new List<string>();
                 var line     = SoulRouteCurve.Build(data, data.BuildSoulRouteNodeIds(route), runLines, pools,
-                                                    out _, problems);
+                                                    out _, problems, SoulRouteCurve.StopPools(data, route));
+
+                // As the runtime: a soul juice tank's route sets off from under its spout.
+                if (data.RouteStartsAtSoulJuiceTank(route))
+                {
+                    var tankBowl = Tanks(0).Find(t => t.poolNodeId == route.originNodeId);
+                    if (tankBowl != null) SoulRouteCurve.StartFrom(line, tankBowl.SpoutWorld);
+                }
                 foreach (string problem in problems)
                     Debug.LogWarning($"[{Tag}] Route '{route.displayName}': {problem}");
 
@@ -207,7 +214,7 @@ public static class SoulPathGlowBaker
             if (union.Count == 0)
             {
                 Debug.LogWarning($"[{Tag}] No soul route has a line to glow along. No glow baked.");
-                return;
+                return false;
             }
 
             var bounds = new Bounds(union[0].position, Vector3.zero);
@@ -224,7 +231,7 @@ public static class SoulPathGlowBaker
                                $"{resolution:0.##} needs {level.bricks.Count} bricks " +
                                $"({points / 1000000f:0.#} million points) — too many to save. Lower the " +
                                "Glow Reach or the Resolution. No glow baked.");
-                return;
+                return false;
             }
 
             var casters = LevelSelectShadowBaker.FindCasters(scene, out string casterSummary);
@@ -235,7 +242,7 @@ public static class SoulPathGlowBaker
             var all     = new bool[count];
             System.Array.Fill(all, true);
             if (!RiverGlowBaker.FindInside(physics, level, all, "soul path", Title, Tag, ref rays, out var inside))
-                return;
+                return false;
 
             // Route by route, each point keeping the one that lights it most: xyz the route's slot,
             // the middle of where along it the light comes from, and the spread; w how much.
@@ -259,7 +266,7 @@ public static class SoulPathGlowBaker
                 if (!RiverGlowBaker.CastToPatches(physics, level, compute, inside, patches, reach, soften,
                                                   $"slot {r + 1} of {bands.Count}", Title, Tag, ref rays,
                                                   glow, arcs))
-                    return;
+                    return false;
 
                 for (int i = 0; i < count; i++)
                 {
@@ -310,6 +317,8 @@ public static class SoulPathGlowBaker
             EditorSceneManager.ClosePreviewScene(waterScene);
             foreach (var m in meshes) Object.DestroyImmediate(m);
         }
+
+        return true;
     }
 
     /// <summary>A pool the bands cross, and how much farther a band's light carries in it.</summary>

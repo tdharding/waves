@@ -1,0 +1,61 @@
+
+// How much of a point each designation has: x Landscape (unpainted), y Red, z Blue, w Yellow,
+// adding up to 1.
+//
+// The painted cells are read smoothly between their centres — Catmull-Rom, the height map's own
+// curve — so a colour's edge runs in curves rather than round the cells. Each colour's own
+// Soften Edges then decides how its edge is drawn: at 0 a crisp line where the curve crosses
+// halfway, at 1 a fade across the cells. Where the colours together come to more than all of the
+// pixel they share it out; whatever they leave is the unpainted Landscape.
+//
+// LandscapeMaps.PaintWeights is the same maths in C#, for the designer's canvas — change one,
+// change the other.
+
+// How much of the pixel one colour keeps: painted is its smooth read, 0 to 1.
+float LandscapePaintEdge(float painted, float soften)
+{
+    float half = 0.5 * saturate(soften);
+    if (half <= 1e-4) return painted > 0.5 ? 1.0 : 0.0;
+    return smoothstep(0.5 - half, 0.5 + half, painted);
+}
+
+float4 LandscapePaintWeights(float3 worldPos)
+{
+    if (_LandscapePaintSize.z < 0.5) return float4(1.0, 0.0, 0.0, 0.0);
+
+    int2   cells = (int2)(_LandscapePaintSize.xy + 0.5);
+    float2 uv    = (worldPos.xz - _LandscapePaintArea.xy) * _LandscapePaintArea.zw * _LandscapePaintSize.xy - 0.5;
+    float2 i     = floor(uv);
+    float2 t     = uv - i;
+
+    // Catmull-Rom's four weights along each axis, for the cells at -1, 0, +1 and +2.
+    float2 t2 = t * t, t3 = t2 * t;
+    float2 w0 = 0.5 * (-t + 2.0 * t2 - t3);
+    float2 w1 = 0.5 * (2.0 - 5.0 * t2 + 3.0 * t3);
+    float2 w2 = 0.5 * (t + 4.0 * t2 - 3.0 * t3);
+    float2 w3 = 0.5 * (-t2 + t3);
+    float wx[4] = { w0.x, w1.x, w2.x, w3.x };
+    float wz[4] = { w0.y, w1.y, w2.y, w3.y };
+
+    float3 painted = float3(0.0, 0.0, 0.0);
+    [unroll]
+    for (int z = 0; z < 4; z++)
+    {
+        [unroll]
+        for (int x = 0; x < 4; x++)
+        {
+            int2 c = clamp((int2)i + int2(x - 1, z - 1), int2(0, 0), cells - 1);
+            painted += wx[x] * wz[z] * LOAD_TEXTURE2D(_LandscapePaintMap, c).rgb;
+        }
+    }
+
+    painted = saturate(painted);
+    float3 kept = float3(LandscapePaintEdge(painted.r, _LandscapePaintSoften.x),
+                         LandscapePaintEdge(painted.g, _LandscapePaintSoften.y),
+                         LandscapePaintEdge(painted.b, _LandscapePaintSoften.z));
+
+    float sum = kept.r + kept.g + kept.b;
+    if (sum > 1.0) { kept /= sum; sum = 1.0; }
+    return float4(1.0 - sum, kept);
+}
+

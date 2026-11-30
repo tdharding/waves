@@ -1,0 +1,254 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db3a312ee0d6e93428b0cbb430725ec8, type: 3}
+  m_Name: NewFreestandingStructurePreset
+  m_EditorClassIdentifier: Assembly-CSharp::FreestandingStructurePreset
+  structure:
+    shape: 1
+    width: 0.8
+    depth: 0.8
+    radius: 2
+    height: 25
+    top: 1
+    tower:
+      stemRadius: 0.3
+      stemHeight: 7
+      orbRadius: 0.7
+      baseRadius: 0.62
+      baseHeight: 0.3
+      lowerRampHeight: 0.68
+      lowerRampRadius: 1
+      rampHeight: 0.56
+      base2Radius: 0.3
+      base2Height: 0.17
+      orbSeatHeight: 0
+      orbSeatRadius: 0.05
+      orbShape: 0
+      doughnutThickness: 0.04
+      doughnutHoleScale: 1
+      doughnutHoleAngle: 0
+      topLollipop: 0
+      topLollipopPreset: {fileID: 0}
+      topLollipopScale: 0.3
+      capHeight: 0
+      capRadius: 0.05
+      capTopRadius: 0.03
+      destruction: 0
+      holes:
+      - around: 0
+        upDown: 20
+        size: 35
+        edgeComplexity: 5
+        edgeDepth: 0.35
+        edgeUnevenness: 0.6
+        edgeRoundness: 0.5
+      holesInList: 1
+      holeAround: 0
+      holeUpDown: 20
+      holeSize: 35
+      holeEdgeComplexity: 5
+      holeEdgeDepth: 0.35
+      holeEdgeUnevenness: 0.6
+      holeEdgeRoundness: 0.5
+      holeEdgeThickness: 0.015
+      innerLollipop: 0
+      innerLollipopPreset: {fileID: 0}
+      innerLollipopSize: 0.6
+    towerPreset: {fileID: 11400000, guid: 56f80acdd2f1fb747be0058a3dda0bb7, type: 2}
+    turret:
+      body:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+      noseLength: 0.12
+      noseOuterRadius: 0.03
+      noseInnerRadius: 0.018
+      restPitch: 20
+    turretPreset: {fileID: 0}
+    towerScale: 2
+    outpost:
+      outpostId: 
+      pathId: 
+      pathT: 0
+      occlusion: 0
+      occlusionStyle: 0
+      side: 1
+      width: 0.8
+      depth: 0.8
+      height: 25
+      wallThickness: 0.05
+      wallHeight: 0.1
+      tower:
+        stemRadius: 0.02
+        stemHeight: 0.35
+        orbRadius: 0.1
+        baseRadius: 0.05
+        baseHeight: 0.03
+        lowerRampHeight: 0
+        lowerRampRadius: 0.08
+        rampHeight: 0
+        base2Radius: 0.03
+        base2Height: 0
+        orbSeatHeight: 0
+        orbSeatRadius: 0.05
+        orbShape: 0
+        doughnutThickness: 0.04
+        doughnutHoleScale: 1
+        doughnutHoleAngle: 0
+        topLollipop: 0
+        topLollipopPreset: {fileID: 0}
+        topLollipopScale: 0.3
+        capHeight: 0
+        capRadius: 0.05
+        capTopRadius: 0.03
+        destruction: 0
+        holes: []
+        holesInList: 0
+        holeAround: 0
+        holeUpDown: 20
+        holeSize: 35
+        holeEdgeComplexity: 5
+        holeEdgeDepth: 0.35
+        holeEdgeUnevenness: 0.6
+        holeEdgeRoundness: 0.5
+        holeEdgeThickness: 0.015
+        innerLollipop: 0
+        innerLollipopPreset: {fileID: 0}
+        innerLollipopSize: 0.6
+      towerOffset: {x: 0, y: 0}
+      columnDownstream: 0
+      towerOnDownstream: 1
+      columnUpstream: 0
+      towerOnUpstream: 1
+      columnHeight: 0.2
+      columnRadius: 0.1
+      portholes: []
+      carvings: []
+      opening: 0
+      openingWidth: 0.3
+      openingOffset: 0
+      slope: 0
+      slopeWay: 0
+      landingLength: 0.3
+      slopeLength: 1
+      slopeWidth: 0.2
+      preset: {fileID: 0}
+      towerPreset: {fileID: 0}
+      towerKind: 0
+      turret:
+        body:
+          stemRadius: 0.02
+          stemHeight: 0.35
+          orbRadius: 0.1
+          baseRadius: 0.05
+          baseHeight: 0.03
+          lowerRampHeight: 0
+          lowerRampRadius: 0.08
+          rampHeight: 0
+          base2Radius: 0.03
+          base2Height: 0
+          orbSeatHeight: 0
+          orbSeatRadius: 0.05
+          orbShape: 0
+          doughnutThickness: 0.04
+          doughnutHoleScale: 1
+          doughnutHoleAngle: 0
+          topLollipop: 0
+          topLollipopPreset: {fileID: 0}
+          topLollipopScale: 0.3
+          capHeight: 0
+          capRadius: 0.05
+          capTopRadius: 0.03
+          destruction: 0
+          holes: []
+          holesInList: 0
+          holeAround: 0
+          holeUpDown: 20
+          holeSize: 35
+          holeEdgeComplexity: 5
+          holeEdgeDepth: 0.35
+          holeEdgeUnevenness: 0.6
+          holeEdgeRoundness: 0.5
+          holeEdgeThickness: 0.015
+          innerLollipop: 0
+          innerLollipopPreset: {fileID: 0}
+          innerLollipopSize: 0.6
+        noseLength: 0.12
+        noseOuterRadius: 0.03
+        noseInnerRadius: 0.018
+        restPitch: 20
+      turretPreset: {fileID: 0}
+      towerScale: 1
+      towerTextureScaleOverride: 0
+      towerTextureScale: 1
+      towerPerch:
+        enabled: 0
+        perchRadius: 12
+        priority: 0
+        startPerch: 0
+        landingCurveSize: 2
+        talkEnabled: 0
+        talkRadius: 4
+        talkPrompt: Talk
+        talkText: 
+        talkBranchEvent: 
+        talkTextIfTriggered: 
+        talkTriggersEvent: 
+        talkCameraDistance: 0
+        chain: 0
+        chainGroup: 
+        chainStep: 1
+      bothLeft:
+        rid: -2
+    occlusion: 1
+    occlusionStyle: 1
+    fogRepel: 1
+    fogRepelOverride: 1
+    fogRepelRadius: 2
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }

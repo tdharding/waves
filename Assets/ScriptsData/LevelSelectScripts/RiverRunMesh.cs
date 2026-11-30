@@ -63,6 +63,10 @@ public class RiverRunMesh : MonoBehaviour
              "a '#pool' suffix on each leg. Empty on runs generated before it was recorded.")]
     public string pathId;
 
+    [Tooltip("Set on a crossroads hub — the square piece where four rivers meet — to the junction " +
+             "node it stands on. Empty on every ordinary run.")]
+    public string crossroadsNodeId;
+
     [Tooltip("Name of the generated mesh asset this run writes to.")]
     public string meshAssetName;
 

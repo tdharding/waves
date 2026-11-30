@@ -92,7 +92,7 @@ public class LevelWaveModifierControllerTypeB : MonoBehaviour
 
     private void Start()
     {
-        wavePlane = LevelDataController.Instance?.GetWaveTransform();
+        wavePlane = LevelScene.Current?.GetWaveTransform();
 
         // Register the wave center immediately so the wave already emanates from this
         // modifier at runtime, rather than only when a soul activates it.

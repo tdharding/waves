@@ -33,11 +33,13 @@ public class CinemachineViewWindow : EditorWindow
     CinemachinePreviewRig rig;
     RenderTexture         target;
     GUIStyle              messageStyle;
+    GUIStyle              sequenceBarStyle, sequenceButtonStyle, sequenceLabelStyle;
 
     // The view is drawn in IMGUI, the panel in UI Toolkit: Cinemachine's own editors are UI Toolkit
     // editors, and drawn through IMGUI they fall back to bare default fields.
     IMGUIContainer viewArea;
     ScrollView     panel;
+    IMGUIContainer sequenceBar;
 
     // What the panel was built for, so it can tell when it no longer matches the camera.
     CinemachineVirtualCameraBase panelFor;
@@ -50,8 +52,10 @@ public class CinemachineViewWindow : EditorWindow
     [SerializeField] int            shotIndex = -1;
     IMGUIContainer shotArea;
     double         nextShotRepaint;
-    // Set View Target: the next click in the view picks the shot's View Target.
+    // Set View Target: the next click in the view picks the shot's View Target. With pickingBlur, it is Set Blur
+    // Point instead: the click's distance in front of the camera becomes the Blur Distance.
     bool pickingTarget;
+    bool pickingBlur;
 
     [MenuItem("Tools/Camera/Cinemachine View", false, 701)]
     static void Open()
@@ -74,11 +78,17 @@ public class CinemachineViewWindow : EditorWindow
         if (sequence == null || index < 0 || index >= sequence.shots.Count) return;
         var window = GetWindow<CinemachineViewWindow>("Cm View");
         window.minSize = new Vector2(180f, 140f);
-        window.shotSequence  = sequence;
-        window.shotIndex     = index;
-        window.pickingTarget = false;
-        window.SetWatched(sequence.shots[index].camera);
-        window.shotArea?.MarkDirtyRepaint();
+        window.ShowShot(sequence, index);
+        window.viewArea?.Focus();       // so Left/Right step through the sequence straight away
+    }
+
+    void ShowShot(CameraSequence sequence, int index)
+    {
+        shotSequence  = sequence;
+        shotIndex     = index;
+        pickingTarget = false;
+        SetWatched(sequence.shots[index].camera);
+        shotArea?.MarkDirtyRepaint();
     }
 
     void OnEnable()
@@ -118,6 +128,7 @@ public class CinemachineViewWindow : EditorWindow
         {
             nextShotRepaint = EditorApplication.timeSinceStartup + 0.25;
             shotArea.MarkDirtyRepaint();
+            sequenceBar?.MarkDirtyRepaint();
         }
 
         if (watched == null) return;
@@ -165,6 +176,7 @@ public class CinemachineViewWindow : EditorWindow
         else
             EditorPrefs.SetString(WatchedIdKey, GlobalObjectId.GetGlobalObjectIdSlow(cam).ToString());
 
+        sequenceBar?.MarkDirtyRepaint();
         Repaint();
     }
 
@@ -200,11 +212,83 @@ public class CinemachineViewWindow : EditorWindow
 
         panel = new ScrollView(ScrollViewMode.Vertical);
 
-        split.Add(viewArea);
+        // Previous Camera / Next Camera under the view, for a camera that is a Camera Sequence shot.
+        // It lives in the view's column, so it is only as wide as the preview, not the whole window.
+        sequenceBar = new IMGUIContainer(DrawSequenceBar) { focusable = true };
+
+        var viewColumn = new VisualElement();
+        viewColumn.style.flexGrow = 1f;
+        viewColumn.Add(viewArea);
+        viewColumn.Add(sequenceBar);
+
+        split.Add(viewColumn);
         split.Add(panel);
         root.Add(split);
 
+        // Left/Right arrows step through the sequence too, whenever the window has focus - except while
+        // typing or dragging in the panel's fields, which keep their own arrow keys.
+        viewArea.focusable = true;
+        viewArea.RegisterCallback<PointerDownEvent>(_ => viewArea.Focus());
+        root.RegisterCallback<KeyDownEvent>(OnSequenceKey, TrickleDown.TrickleDown);
+
         RebuildPanel();
+    }
+
+    void OnSequenceKey(KeyDownEvent evt)
+    {
+        if (evt.keyCode != KeyCode.LeftArrow && evt.keyCode != KeyCode.RightArrow) return;
+        if (evt.actionKey || evt.altKey || evt.shiftKey) return;
+        if (EditorGUIUtility.editingTextField) return;
+        if (evt.target is VisualElement target && panel != null && panel.Contains(target)) return;
+        if (WornShot(out _, out _) == null) return;
+
+        StepShot(evt.keyCode == KeyCode.RightArrow ? 1 : -1);
+        evt.StopImmediatePropagation();
+    }
+
+    // The nearest shot that way with a camera on it; nothing past either end.
+    int NextShotIndex(CameraSequence sequence, int from, int step)
+    {
+        for (int i = from + step; i >= 0 && i < sequence.shots.Count; i += step)
+            if (sequence.shots[i].camera != null) return i;
+        return -1;
+    }
+
+    void StepShot(int step)
+    {
+        if (WornShot(out var sequence, out int index) == null) return;
+        int next = NextShotIndex(sequence, index, step);
+        if (next < 0) return;
+        ShowShot(sequence, next);
+        viewArea?.MarkDirtyRepaint();
+    }
+
+    void DrawSequenceBar()
+    {
+        if (WornShot(out var sequence, out int index) == null) return;
+
+        // Twice the height of a normal toolbar.
+        float barHeight = (EditorStyles.toolbar.fixedHeight > 0f ? EditorStyles.toolbar.fixedHeight : 21f) * 2f;
+        sequenceBarStyle    ??= new GUIStyle(EditorStyles.toolbar)       { fixedHeight = barHeight };
+        sequenceButtonStyle ??= new GUIStyle(EditorStyles.toolbarButton) { fixedHeight = barHeight, alignment = TextAnchor.MiddleCenter };
+        sequenceLabelStyle  ??= new GUIStyle(EditorStyles.miniLabel)     { fixedHeight = barHeight, alignment = TextAnchor.MiddleCenter };
+
+        using (new EditorGUILayout.HorizontalScope(sequenceBarStyle))
+        {
+            using (new EditorGUI.DisabledScope(NextShotIndex(sequence, index, -1) < 0))
+                if (GUILayout.Button(new GUIContent("◀  Previous Camera", "The shot before this one in the Camera Sequence.  (Left arrow)"),
+                                     sequenceButtonStyle, GUILayout.Width(130f)))
+                    StepShot(-1);
+
+            GUILayout.FlexibleSpace();
+            GUILayout.Label($"Shot {index + 1} of {sequence.shots.Count}", sequenceLabelStyle, GUILayout.ExpandWidth(false));
+            GUILayout.FlexibleSpace();
+
+            using (new EditorGUI.DisabledScope(NextShotIndex(sequence, index, 1) < 0))
+                if (GUILayout.Button(new GUIContent("Next Camera  ▶", "The shot after this one in the Camera Sequence.  (Right arrow)"),
+                                     sequenceButtonStyle, GUILayout.Width(130f)))
+                    StepShot(1);
+        }
     }
 
     void DrawView()
@@ -242,7 +326,8 @@ public class CinemachineViewWindow : EditorWindow
         {
             var banner = new Rect(view.x, view.y, view.width, 22f);
             EditorGUI.DrawRect(banner, new Color(0f, 0f, 0f, 0.6f));
-            GUI.Label(banner, "Set View Target: click it in the view  ·  Esc cancels", EditorStyles.whiteLabel);
+            GUI.Label(banner, pickingBlur ? "Set Blur Point: click what should be fully blurred  ·  Esc cancels"
+                                          : "Set View Target: click it in the view  ·  Esc cancels", EditorStyles.whiteLabel);
         }
     }
 
@@ -262,7 +347,7 @@ public class CinemachineViewWindow : EditorWindow
                     "and focus, as it will at runtime."),
                     EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
             else if (CameraInfluencePreview.InfluenceOn(watched) is LevelSelectCameraInfluence influence)
-                GUILayout.Label(new GUIContent($"Camera Influence, {LevelSelectDesignerWindow.CameraInfluenceNodeLabel(influence)}: {CameraInfluencePreview.Describe(influence)}",
+                GUILayout.Label(new GUIContent($"Camera Influence, {LevelDesigner.CameraInfluenceNodeLabel(influence)}: {CameraInfluencePreview.Describe(influence)}",
                     "This is a node's Camera Influence camera, so the view wears its Fog Distance and focus as they will " +
                     "look with the boat in its box: the fog on the boat there, and the follow camera's depth of field."),
                     EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
@@ -342,14 +427,16 @@ public class CinemachineViewWindow : EditorWindow
         }
 
         EditorGUILayout.Space(2);
-        if (!CameraSequenceWindow.DrawShotInCmView(shotSequence, shotIndex, StartPickingTarget))
+        if (!CameraSequenceWindow.DrawShotInCmView(shotSequence, shotIndex, StartPickingTarget, StartPickingBlurPoint))
         {
             EditorGUILayout.HelpBox($"Open the Camera Sequence storyboard on '{shotSequence.name}' to edit shot {shotIndex + 1} here.",
                                     MessageType.Info);
             pickingTarget = false;
         }
         if (pickingTarget)
-            EditorGUILayout.HelpBox("Click what the camera should keep its height to, in the view. Esc cancels.", MessageType.None);
+            EditorGUILayout.HelpBox(pickingBlur
+                ? "Click what should be fully blurred, from there back, in the view. Esc cancels."
+                : "Click what the camera should keep its height to, in the view. Esc cancels.", MessageType.None);
         EditorGUILayout.Space(4);
     }
 
@@ -361,21 +448,27 @@ public class CinemachineViewWindow : EditorWindow
         if (influence == null) return false;
 
         EditorGUILayout.Space(2);
-        if (!LevelSelectDesignerWindow.DrawCameraInfluenceInCmView(influence, StartPickingTarget))
+        if (!LevelDesigner.DrawCameraInfluenceInCmView(influence, StartPickingTarget, StartPickingBlurPoint))
         {
-            EditorGUILayout.HelpBox("Open the Level Select Designer on this level to edit this camera's fog and focus here.",
+            EditorGUILayout.HelpBox("Open the Level Designer on this level to edit this camera's fog and focus here.",
                                     MessageType.Info);
             pickingTarget = false;
         }
         if (pickingTarget)
-            EditorGUILayout.HelpBox("Click what the depth of field should focus on, in the view. Esc cancels.", MessageType.None);
+            EditorGUILayout.HelpBox(pickingBlur
+                ? "Click what should be fully blurred, from there back, in the view. Esc cancels."
+                : "Click what the depth of field should focus on, in the view. Esc cancels.", MessageType.None);
         EditorGUILayout.Space(4);
         return true;
     }
 
-    void StartPickingTarget()
+    void StartPickingTarget() => StartPicking(false);
+    void StartPickingBlurPoint() => StartPicking(true);
+
+    void StartPicking(bool blur)
     {
         pickingTarget = true;
+        pickingBlur   = blur;
         if (viewArea != null)
         {
             viewArea.focusable = true;
@@ -387,6 +480,7 @@ public class CinemachineViewWindow : EditorWindow
     void StopPickingTarget()
     {
         pickingTarget = false;
+        pickingBlur   = false;
         shotArea?.MarkDirtyRepaint();
     }
 
@@ -409,15 +503,24 @@ public class CinemachineViewWindow : EditorWindow
                                    1f - (e.mousePosition.y - view.y) / view.height);
         if (rig == null || !rig.TryViewportRay(viewport, out Ray ray, out int cullingMask)) return;
 
-        var picked = CameraSequenceViewTargets.PickDrawn(ray, cullingMask);
+        var picked = CameraSequenceViewTargets.PickDrawn(ray, cullingMask, out Vector3 hit);
         if (picked == null)
         {
             ShowNotification(new GUIContent("Nothing drawn there — try again, or Esc"));
             return;
         }
         var influence = CameraInfluencePreview.InfluenceOn(watched);
-        if (influence != null) LevelSelectDesignerWindow.SetInfluenceViewTarget(influence, picked);
-        else                   CameraSequenceViewTargets.SetTarget(shotSequence, shotIndex, picked);
+        if (pickingBlur)
+        {
+            // Set Blur Point: how far in front of the camera the spot clicked stands.
+            if (!rig.TryViewDepth(hit, out float depth)) return;
+            Debug.Log($"[BlurDistance] Set Blur Point: '{picked.name}' clicked at {hit}, {depth:F2} in front of '{watched.name}'.");
+            if (influence != null) LevelDesigner.SetInfluenceBlurDistance(influence, depth);
+            else                   CameraSequenceViewTargets.SetBlurDistance(shotSequence, shotIndex, depth);
+        }
+        // Anything but a character becomes an empty point at the spot clicked.
+        else if (influence != null) LevelDesigner.SetInfluenceViewTarget(influence, picked, hit);
+        else                        CameraSequenceViewTargets.SetTarget(shotSequence, shotIndex, picked, hit);
         StopPickingTarget();
     }
 
@@ -598,6 +701,7 @@ public class CinemachineViewWindow : EditorWindow
         string focusDebug = $"[CmFocusDebug] Cm View '{(watched != null ? watched.name : "null")}': shot {shotIdx + 1} of " +
                             $"'{(shotSeq != null ? shotSeq.name : "null")}' (opened for {shotIndex + 1}), " +
                             $"focusViewTarget={(shot != null && shot.focusViewTarget)}, " +
+                            $"focusTrackBoat={(shot != null && shot.focusTrackBoat)}, " +
                             $"viewTarget={(shot != null && shot.viewTarget != null ? shot.viewTarget.name : "null")}, " +
                             $"volume={(shot != null && shot.volumeProfile != null ? shot.volumeProfile.name : "null")}, " +
                             $"influence={(influence != null)}";
@@ -612,7 +716,9 @@ public class CinemachineViewWindow : EditorWindow
             },
             influence != null ? CameraInfluencePreview.FocusFor(influence) : CameraSequenceFogPreview.FocusFor(shot),
             influence != null ? CameraInfluencePreview.FollowPost() : null,
-            shot?.volumeProfile);
+            shot?.volumeProfile,
+            influence != null ? influence.blurDistance : shot != null ? shot.blurDistance : 0f,
+            gameResolution: true);
         }
         finally
         {

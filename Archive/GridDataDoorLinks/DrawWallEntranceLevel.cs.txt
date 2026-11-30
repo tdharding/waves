@@ -1,0 +1,32 @@
+    // From Assets/Editor/LevelDesigner.WallEntrances.cs, retired 2026-11-29.
+    // Which level, and which of its entrances the boat comes in by.
+    private void DrawWallEntranceLevel(LevelSelectDesignerData.DesignerWall wall, LevelSelectDesignerData.WallNode node)
+    {
+        EditorGUI.BeginChangeCheck();
+        var grid = DrawGridDataPopup("Level", node.entranceGridData);
+        int idx  = node.entranceIndex;
+        var ents = grid != null ? grid.entrances : null;
+        if (ents != null && ents.Count > 0)
+        {
+            var names = ents.Select((e, i) => $"{i}: {(e != null && !string.IsNullOrEmpty(e.id) ? e.id : "—")}").ToArray();
+            idx = EditorGUILayout.Popup(
+                new GUIContent("Level Entrance", "Which of the level's entrances (GridData.entrances) the boat comes in by."),
+                Mathf.Clamp(idx, 0, ents.Count - 1), names);
+        }
+        else if (grid != null)
+        {
+            EditorGUILayout.LabelField("This level has no entrances.", EditorStyles.miniLabel);
+        }
+        else
+        {
+            EditorGUILayout.LabelField("No level picked — the door leads nowhere.", EditorStyles.miniLabel);
+        }
+        if (!EditorGUI.EndChangeCheck()) return;
+
+        Undo.RecordObject(_data, "Wall Entrance Level");
+        node.entranceGridData = grid;
+        node.entranceIndex    = Mathf.Max(0, idx);
+        if (node.doorLock != null) node.doorLock.entranceIndex = node.entranceIndex;
+        MarkDirty();
+        RebuildWallEntrancesAfterEdit(wall);
+    }

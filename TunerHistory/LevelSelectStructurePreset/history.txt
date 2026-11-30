@@ -1,0 +1,80 @@
+=== 2026-11-22 20:30:42  ·  NomKabarStructureMaterialTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 20-30-42.asset
+1 change (old → new):
+  • Run Shading › Stone Types › Element 3 › Shadow Gradient: edited
+
+=== 2026-11-22 20:30:57  ·  NomKabarStructureMaterialTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 20-30-57.asset
+1 change (old → new):
+  • Run Shading › Stone Types › Element 3 › Shadow Gradient: edited
+
+=== 2026-11-22 20:33:45  ·  NomKabarStructureMaterialTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 20-33-45.asset
+2 changes (old → new):
+  • Run Shading › Stone Types › Element 3 › Shadow Gradient: edited
+  • Run Shading › Stone Types › Element 3 › Light Gradient: edited
+
+=== 2026-11-22 20:39:52  ·  NomKabarStructureMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 20-39-51.asset
+4 changes (old → new):
+  • Run Shading › Tower Base Sides: 6 → D
+  • Run Shading › Tower Base Top: 6 → D
+  • Run Shading › Tower Lower Ramp: 6 → D
+  • Run Shading › Tower Upper Ramp: 6 → D
+
+=== 2026-11-22 20:40:16  ·  NomKabarStructureMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 20-40-16.asset
+3 changes (old → new):
+  • Run Shading › Structure Inside Walls: Auto → D
+  • Run Shading › Structure Top: Auto → D
+  • Run Shading › Structure Column Top: C → D
+
+=== 2026-11-22 20:42:17  ·  NomKabarStructureMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 20-42-17.asset
+6 changes (old → new):
+  • Run Shading › Stone Types › Element 6 › Shadow Gradient: edited
+  • Run Shading › Stone Types › Element 6 › Light Gradient: edited
+  • Run Shading › Rim Wall Top: 6 → D
+  • Run Shading › Rim Wall River Face: 6 → D
+  • Run Shading › Rim Wall Outer Face: 6 → D
+  • Run Shading › Rim Wall Ends: 6 → D
+
+=== 2026-11-22 20:47:36  ·  NomKabarStructureMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 20-47-36.asset
+10 changes (old → new):
+  • Run Shading › Stone Types › Element 7 › Colour: grey 0.811 → (0.443, 0.428, 0.383)
+  • Run Shading › Stone Types › Element 7 › Grain Size: 5.4 → 2.31
+  • Run Shading › Stone Types › Element 7 › Grain Strength: 0.051 → 0.084
+  • Run Shading › Stone Types › Element 7 › Shadow Gradient: edited
+  • Run Shading › Stone Types › Element 7 › Light Gradient: edited
+  • Run Shading › Stone Types › Element 7 › Decal Group Intensities › Element 0: 0.855 → 0.791
+  • Run Shading › Stone Types › Element 7 › Decal Group Intensities › Element 1: 0.359 → 0
+  • Run Shading › Stone Types › Element 7 › Decal Group Intensities › Element 2: 0 → 0.449
+  • Run Shading › Stone Types › Element 7 › Decal Group Intensities › Element 3: 0 → 0.108
+  • Run Shading › Stone Types › Element 7 › Decal Group Intensities › Element 4: 2.001 → 0.501
+
+=== 2026-11-22 20:47:59  ·  NomKabarStructureMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 20-47-59.asset
+2 changes (old → new):
+  • Run Shading › Stone Types › Element 7 › Shadow Gradient: edited
+  • Run Shading › Stone Types › Element 7 › Light Gradient: edited
+
+=== 2026-11-22 22:34:14  ·  NomKabarStructureMaterialTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 22-34-14.asset
+1 change (old → new):
+  • Run Shading › Stone Types › Element 3 › Shadow Gradient: edited
+
+=== 2026-11-22 22:34:37  ·  NomKabarStructureMaterialTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelSelectRiverPresets/LevelSelectStructurePreset.asset
+Previous file kept as: 2026-11-22 22-34-37.asset
+No changes listed.
+

@@ -163,8 +163,8 @@ public class LandscapeMapGrid
 /// the Level Select Designer's Landscape Maps tool:
 ///   Height   black = Low, white = High: the base the hill points (if on) add to
 ///   Noise    white = full rocky noise, black = smooth; Noise Height is how far full noise pushes
-///   Texture  Red, Blue or Yellow (or unpainted): which designation's parts the Level Select
-///            Landscape Tuner shades the ground with. Read by the shader, never baked.
+///   Texture  how much Red, Blue and Yellow (the rest unpainted): which designations the Level
+///            Select Landscape Tuner shades the ground with. Read by the shader, never baked.
 /// Each grid lies over its own world area (<see cref="LandscapeMapGrid.area"/>), so changing the
 /// tiles leaves what is painted where it is; the reads take the tile area for a grid without one.
 /// </summary>
@@ -183,20 +183,67 @@ public class LandscapeMaps
     [Tooltip("How far full (white) rocky noise pushes the ground, in metres.")]
     public float noiseHeight = 2f;
 
-    // Each cell one of the Texture* numbers below, not a grey.
-    public LandscapeMapGrid texture = new LandscapeMapGrid();
+    // The Texture map: how much of each cell is Red, Blue and Yellow, 0–1 each, the three never
+    // more than 1 together; what they leave is the unpainted Landscape. Draw sets one to 1 and the
+    // others to 0; Blend blurs all three, so the colours feather into each other. The three grids
+    // always share one size and area — change one, change them all (PaintGrids).
+    public LandscapeMapGrid paintRed    = new LandscapeMapGrid();
+    public LandscapeMapGrid paintBlue   = new LandscapeMapGrid();
+    public LandscapeMapGrid paintYellow = new LandscapeMapGrid();
 
-    // How soft each painted colour's edges are, where it meets the others and the unpainted
-    // Landscape. 0 is a crisp line that still runs in smooth curves rather than round the cells;
-    // 1 fades the colour out across the cells.
-    [Range(0f, 1f)] public float softenRed    = 0.3f;
-    [Range(0f, 1f)] public float softenBlue   = 0.3f;
-    [Range(0f, 1f)] public float softenYellow = 0.3f;
+    // LEGACY: the Texture map as it was painted before 2026-11-22, one colour per cell (the
+    // Texture* numbers below). Turned into the three grids above by UpgradeTexture, then emptied.
+    [HideInInspector] public LandscapeMapGrid texture = new LandscapeMapGrid();
 
-    // What a Texture map cell holds. Unpainted ground is the Landscape designation.
+    // What a legacy Texture map cell held, and the brush's colour pick. Unpainted ground is the
+    // Landscape designation.
     public const int TextureNone = 0, TextureRed = 1, TextureBlue = 2, TextureYellow = 3;
 
-    public bool IsEmpty => height.IsEmpty && noise.IsEmpty && texture.IsEmpty;
+    /// <summary>The Texture map's three grids, Red, Blue, Yellow — sized and placed together.</summary>
+    public LandscapeMapGrid[] PaintGrids => new[] { paintRed, paintBlue, paintYellow };
+
+    /// <summary>The Texture map's grid for a brush pick (TextureRed/Blue/Yellow), or null.</summary>
+    public LandscapeMapGrid PaintGrid(int colour) => colour switch
+    {
+        TextureRed    => paintRed,
+        TextureBlue   => paintBlue,
+        TextureYellow => paintYellow,
+        _             => null,
+    };
+
+    public bool PaintIsEmpty => paintRed == null || paintRed.IsEmpty;
+
+    public bool IsEmpty => height.IsEmpty && noise.IsEmpty && PaintIsEmpty && (texture == null || texture.IsEmpty);
+
+    /// <summary>True while the Texture map is still the legacy one-colour-per-cell grid.</summary>
+    public bool NeedsTextureUpgrade => texture != null && !texture.IsEmpty && PaintIsEmpty;
+
+    /// <summary>
+    /// Turns a legacy one-colour-per-cell Texture map into the three amount grids (a cell's colour
+    /// all of it, the others none) and empties the legacy grid. Nothing when there is none.
+    /// </summary>
+    public void UpgradeTexture()
+    {
+        paintRed    ??= new LandscapeMapGrid();
+        paintBlue   ??= new LandscapeMapGrid();
+        paintYellow ??= new LandscapeMapGrid();
+        if (!NeedsTextureUpgrade) return;
+
+        foreach (var g in PaintGrids)
+        {
+            g.density = texture.density;
+            g.cellsX  = texture.cellsX;
+            g.cellsZ  = texture.cellsZ;
+            g.area    = texture.area;
+            g.cells   = new float[texture.cells.Length];
+        }
+        for (int i = 0; i < texture.cells.Length; i++)
+        {
+            var g = PaintGrid(Mathf.RoundToInt(texture.cells[i]));
+            if (g != null) g.cells[i] = 1f;
+        }
+        texture = new LandscapeMapGrid();
+    }
 
     public void CopyFrom(LandscapeMaps o)
     {
@@ -206,11 +253,25 @@ public class LandscapeMaps
         high = o.high;
         noise.CopyFrom(o.noise);
         noiseHeight = o.noiseHeight;
-        if (o.texture != null) texture.CopyFrom(o.texture);
-        else                   texture = new LandscapeMapGrid();
-        softenRed    = o.softenRed;
-        softenBlue   = o.softenBlue;
-        softenYellow = o.softenYellow;
+        CopyPaintFrom(o);
+    }
+
+    /// <summary>Takes only the Texture map from <paramref name="o"/> (upgraded if it is legacy).</summary>
+    public void CopyPaintFrom(LandscapeMaps o)
+    {
+        if (o == null) return;
+        paintRed    = Copy(o.paintRed);
+        paintBlue   = Copy(o.paintBlue);
+        paintYellow = Copy(o.paintYellow);
+        texture     = Copy(o.texture);
+        UpgradeTexture();
+
+        static LandscapeMapGrid Copy(LandscapeMapGrid g)
+        {
+            var c = new LandscapeMapGrid();
+            if (g != null) c.CopyFrom(g);
+            return c;
+        }
     }
 
     /// <summary>
@@ -222,8 +283,8 @@ public class LandscapeMaps
     public void PaintWeights(float u, float v, out float red, out float blue, out float yellow)
     {
         red = blue = yellow = 0f;
-        var g = texture;
-        if (g == null || g.IsEmpty) return;
+        if (PaintIsEmpty) return;
+        var g = paintRed;
 
         int   ix = Mathf.FloorToInt(u), iz = Mathf.FloorToInt(v);
         float tx = u - ix,              tz = v - iz;
@@ -237,16 +298,16 @@ public class LandscapeMaps
             {
                 float w  = CatmullRom(tx, x) * wz;
                 int   cx = Mathf.Clamp(ix + x - 1, 0, g.cellsX - 1);
-                int   c  = Mathf.RoundToInt(g.cells[cz * g.cellsX + cx]);
-                if      (c == TextureRed)    pr += w;
-                else if (c == TextureBlue)   pb += w;
-                else if (c == TextureYellow) py += w;
+                int   k  = cz * g.cellsX + cx;
+                pr += w * paintRed.cells[k];
+                pb += w * paintBlue.cells[k];
+                py += w * paintYellow.cells[k];
             }
         }
 
-        red    = PaintEdge(Mathf.Clamp01(pr), softenRed);
-        blue   = PaintEdge(Mathf.Clamp01(pb), softenBlue);
-        yellow = PaintEdge(Mathf.Clamp01(py), softenYellow);
+        red    = Mathf.Clamp01(pr);
+        blue   = Mathf.Clamp01(pb);
+        yellow = Mathf.Clamp01(py);
 
         float sum = red + blue + yellow;
         if (sum > 1f) { red /= sum; blue /= sum; yellow /= sum; }
@@ -263,15 +324,6 @@ public class LandscapeMaps
             2 => 0.5f * (t + 4f * t2 - 3f * t3),
             _ => 0.5f * (-t2 + t3),
         };
-    }
-
-    // How much of the point one colour keeps — the shader's LandscapePaintEdge.
-    static float PaintEdge(float painted, float soften)
-    {
-        float half = 0.5f * Mathf.Clamp01(soften);
-        if (half <= 1e-4f) return painted > 0.5f ? 1f : 0f;
-        float t = Mathf.Clamp01((painted - (0.5f - half)) / (2f * half));
-        return t * t * (3f - 2f * t);
     }
 
     /// <summary>Metres above the tile base the height map puts the ground; 0 with no height map.</summary>

@@ -54,3 +54,4 @@ MonoBehaviour:
   columnRadius: 0.45
   towerPreset: {fileID: 11400000, guid: a370b7f97b3af794f857163502ab0e74, type: 2}
   turretPreset: {fileID: 0}
+  towerScale: 0.46

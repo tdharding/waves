@@ -1,0 +1,865 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 741f7d8869405864e8b3c7e598bb483f, type: 3}
+  m_Name: PC_Renderer_RendererPreset
+  m_EditorClassIdentifier: Assembly-CSharp::RendererPreset
+  entries:
+  - name: ScreenSpaceAmbientOcclusion
+    on: 1
+    kind: 5
+    cameras: 0
+    timing: 300
+    queue: 0
+    layers:
+      serializedVersion: 2
+      m_Bits: 0
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 0}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 0
+    depthTest: 4
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: SonarGrid
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 500
+    queue: 0
+    layers:
+      serializedVersion: 2
+      m_Bits: 512
+    passNames: []
+    overrideMode: 1
+    overrideMaterial: {fileID: 2100000, guid: 042f8c28f34066e4cb15e8cbc45fa47f, type: 2}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: -6465566751694194690, guid: 9ee68e17e6df37c4997cee19b965b3c4, type: 3}
+    overrideShaderPass: 4
+    overrideDepth: 1
+    depthTest: 5
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 15
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: BoatHidden
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 300
+    queue: 0
+    layers:
+      serializedVersion: 2
+      m_Bits: 64
+    passNames: []
+    overrideMode: 1
+    overrideMaterial: {fileID: 2100000, guid: b1db233fb918e5b4685e87e19c4baf61, type: 2}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 5
+    depthWrite: 0
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: BoatHiddenTransparents
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 500
+    queue: 1
+    layers:
+      serializedVersion: 2
+      m_Bits: 64
+    passNames: []
+    overrideMode: 1
+    overrideMaterial: {fileID: 2100000, guid: b1db233fb918e5b4685e87e19c4baf61, type: 2}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 2
+    depthWrite: 0
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: BoatVisible
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 500
+    queue: 0
+    layers:
+      serializedVersion: 2
+      m_Bits: 64
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 0}
+    overrideMaterialPass: 6
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 2
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: SoulFish
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 1000
+    queue: 1
+    layers:
+      serializedVersion: 2
+      m_Bits: 2048
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 2100000, guid: b4449ea3900b85c42b2cbbc495323892, type: 2}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 2
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: MazeCollisionEdge
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 500
+    queue: 1
+    layers:
+      serializedVersion: 2
+      m_Bits: 256
+    passNames: []
+    overrideMode: 2
+    overrideMaterial: {fileID: 2100000, guid: 400900271ff2b2448a53096ac7068088, type: 2}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: -6465566751694194690, guid: e28c2919134951946847c51273762312, type: 3}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 5
+    depthWrite: 0
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: MainRenderTextureURPrendererscript
+    on: 0
+    kind: 4
+    cameras: 0
+    timing: 300
+    queue: 0
+    layers:
+      serializedVersion: 2
+      m_Bits: 0
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 0}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 0
+    depthTest: 4
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 2100000, guid: 174b2731eede17f4d91c96123121c30c, type: 2}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: MazeCenterFX
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 500
+    queue: 1
+    layers:
+      serializedVersion: 2
+      m_Bits: 4096
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 2100000, guid: 1cd4e58830040024487a2ebce7c8f54f, type: 2}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 2
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: VideoFXOverlay
+    on: 1
+    kind: 1
+    cameras: 0
+    timing: 550
+    queue: 0
+    layers:
+      serializedVersion: 2
+      m_Bits: 0
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 0}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 0
+    depthTest: 4
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 2100000, guid: ffd074326ef0af14aa61dcf3b333c532, type: 2}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: PowerWarpRendererFeature
+    on: 1
+    kind: 2
+    cameras: 0
+    timing: 550
+    queue: 0
+    layers:
+      serializedVersion: 2
+      m_Bits: 0
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 0}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 0
+    depthTest: 4
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 2100000, guid: 84938ed75dd706e44bc9e55f9178fa7b, type: 2}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: DitheredEffectRenderFeature
+    on: 1
+    kind: 1
+    cameras: 0
+    timing: 550
+    queue: 0
+    layers:
+      serializedVersion: 2
+      m_Bits: 0
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 0}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 0
+    depthTest: 4
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 2100000, guid: 174b2731eede17f4d91c96123121c30c, type: 2}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: GlowFXRendererFeature
+    on: 1
+    kind: 3
+    cameras: 0
+    timing: 550
+    queue: 0
+    layers:
+      serializedVersion: 2
+      m_Bits: 0
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 0}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 0
+    depthTest: 4
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 2100000, guid: f01e1856af3df9f4fbfb78f5f4d4970a, type: 2}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 4800000, guid: 8e2ec42ab110f0446a6c1639f1eb9e09, type: 3}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: WaterSplashFX
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 500
+    queue: 1
+    layers:
+      serializedVersion: 2
+      m_Bits: 8192
+    passNames: []
+    overrideMode: 2
+    overrideMaterial: {fileID: 0}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: -6465566751694194690, guid: cedba3fee21308045a09c78946680b60, type: 3}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 5
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: soulfishglow
+    on: 0
+    kind: 0
+    cameras: 0
+    timing: 500
+    queue: 1
+    layers:
+      serializedVersion: 2
+      m_Bits: 512
+    passNames: []
+    overrideMode: 1
+    overrideMaterial: {fileID: 2100000, guid: 27ac49d01487ed340bfd14518616f1be, type: 2}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 5
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: Explosions
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 500
+    queue: 1
+    layers:
+      serializedVersion: 2
+      m_Bits: 65536
+    passNames: []
+    overrideMode: 1
+    overrideMaterial: {fileID: 2100000, guid: 009fb14dfae30684cb938e96bf4a3542, type: 2}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 2
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 60
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0
+  - name: INDICATORS
+    on: 1
+    kind: 0
+    cameras: 0
+    timing: 500
+    queue: 1
+    layers:
+      serializedVersion: 2
+      m_Bits: 131072
+    passNames: []
+    overrideMode: 0
+    overrideMaterial: {fileID: 0}
+    overrideMaterialPass: 0
+    overrideShader: {fileID: 0}
+    overrideShaderPass: 0
+    overrideDepth: 1
+    depthTest: 2
+    depthWrite: 1
+    stencil:
+      overrideStencilState: 0
+      stencilReference: 0
+      stencilCompareFunction: 8
+      passOperation: 0
+      failOperation: 0
+      zFailOperation: 0
+    cameraSettings:
+      overrideCamera: 0
+      restoreCamera: 1
+      offset: {x: 0, y: 0, z: 0, w: 0}
+      cameraFieldOfView: 87
+    material: {fileID: 0}
+    glowLayer:
+      serializedVersion: 0
+      m_Bits: 256
+    boatGlowLayer:
+      serializedVersion: 0
+      m_Bits: 512
+    silhouetteShader: {fileID: 0}
+    ssao:
+      method: 1
+      source: 1
+      normalQuality: 1
+      intensity: 0.4
+      directLightingStrength: 0.315
+      radius: 0.3
+      samples: 1
+      blurQuality: 0
+      falloff: 100
+      downsample: 0
+      afterOpaque: 0

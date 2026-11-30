@@ -22,6 +22,17 @@
 #ifndef LEVEL_SELECT_BOAT_LIGHT_INCLUDED
 #define LEVEL_SELECT_BOAT_LIGHT_INCLUDED
 
+// The instanced light points (street lights, Power Warp orbs, the soul fish) — the water takes
+// them in its Boat Light node, lit the same as the stone: N·L against the water's up, times the
+// structure preset's Lamp Light. No lights in the scene = no count = nothing added.
+#include "Assets/ScriptsData/VisualEffectGraphScripts/InstancedLights.hlsl"
+
+// Guarded: RiverRunShading.hlsl declares it too.
+#ifndef RIVER_RUN_LAMP_LIGHT_DECLARED
+#define RIVER_RUN_LAMP_LIGHT_DECLARED
+float _RiverRunLampLight;
+#endif
+
 // xyz where the boat is drawn.
 float4 _LevelSelectBoatPosition;
 
@@ -61,10 +72,14 @@ float3 LevelSelectBoatLightOnto(float3 colour, float3 n, float3 worldPos, float 
     return colour + _LevelSelectBoatLightColour.rgb * LevelSelectBoatLightAmount(n, worldPos, facing);
 }
 
-// The subgraph's node, for the river water — the pool only.
+// The subgraph's node, for the river water — the boat's pool only, plus the instanced light
+// points the way the stone takes them.
 void LevelSelectBoatLight_float(float3 In, float3 WorldPos, out float3 Out)
 {
-    Out = LevelSelectBoatLightOnto(In, float3(0.0, 1.0, 0.0), WorldPos, 0.0);
+    float3 up = float3(0.0, 1.0, 0.0);
+    float lamps, lampsNear;
+    InstancedLights_float(WorldPos, up, lamps, lampsNear);
+    Out = LevelSelectBoatLightOnto(In, up, WorldPos, 0.0) + lamps * _RiverRunLampLight;
 }
 
 void LevelSelectBoatLight_half(half3 In, float3 WorldPos, out half3 Out)

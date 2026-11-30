@@ -15,6 +15,11 @@ public class LandscapeTileMesh : MonoBehaviour
     [Range(1, 100)] public int subdivisionsX = 20;
     [Range(1, 100)] public int subdivisionsZ = 20;
 
+    [Tooltip("Grid triangles near a river or lake edge are split this many times each way before " +
+             "being clipped to the edge (was fixed at 4). Set from the designer's Procedural " +
+             "Generation > Complexity > Landscape.")]
+    [Range(1, 16)] public int edgeSplit = 4;
+
     private MeshFilter _meshFilter;
 
     // Under a LandscapeTool the tile's mesh is its baked one, saved as an asset — never replaced

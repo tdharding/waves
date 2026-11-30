@@ -1,0 +1,29 @@
+        EditorGUILayout.Space();
+
+        var pickedDistantFade = LevelSelectRiverPresetLibrary.DrawPicker(
+            new GUIContent("Distant Fade Preset",
+                           "The two Distant Fade Planes out from the boat, shared by everything " +
+                           "wearing the DistantFadePlane subgraph. Tuned in the Distant Fade " +
+                           "Planes foldout of the Level Select Lighting window. None means no fade."),
+            _data.distantFadePreset);
+
+        var distantFadePreset = (LevelSelectDistantFadePreset)EditorGUILayout.ObjectField(
+            pickedDistantFade, typeof(LevelSelectDistantFadePreset), false);
+
+        if (distantFadePreset != _data.distantFadePreset)
+        {
+            Undo.RecordObject(_data, "Set Distant Fade Preset");
+            _data.distantFadePreset = distantFadePreset;
+            MarkDirty();
+
+            _data.ApplyAesthetics();
+            SceneView.RepaintAll();
+        }
+
+
+    [Tooltip("The two Distant Fade Planes out from the boat, shared by everything wearing the " +
+             "DistantFadePlane subgraph. Tuned in the Distant Fade Planes foldout of the Level " +
+             "Select Lighting window. No preset means no fade.")]
+    [FormerlySerializedAs("whiteFadePreset")]
+    public LevelSelectDistantFadePreset distantFadePreset;
+

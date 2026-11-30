@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 859a77ef3d9743e4f9dea276e82324c9, type: 3}
+  m_Name: Interiortest1
+  m_EditorClassIdentifier: Assembly-CSharp::InteriorDesignerData
+  targetScenePath: 
+  scenePrefabs: []
+  waterlineY: 0
+  depthBelowWater: 1
+  wavePreset: {fileID: 0}
+  stoneMaterial: {fileID: 0}
+  outpostMaterial: {fileID: 0}
+  structurePreset: {fileID: 0}
+  cameraProfile: {fileID: 0}
+  boatStart: {x: 0, y: 0}
+  boatHeading: 0
+  walls: []
+  structures: []
+  outposts: []
+  whirlpools: []
+  fishBowls: []
+  whirlpoolDepth: 5
+  whirlpoolSwirl: 2
+  lastId: 0

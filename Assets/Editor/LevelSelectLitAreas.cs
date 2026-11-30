@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 /// Lit Areas: whether the light reaches a circle on the ground or the water, and if not, what is
 /// in the way. A line goes from the light to the circle's middle and to points round its edge,
 /// and each line is tested against the same drawn meshes the shadow bake casts from
-/// (<see cref="LevelSelectShadowBaker.CasterParents"/>), so what blocks a line here is what puts
+/// (<see cref="LevelSelectShadowBaker.WorldRenderers"/>), so what blocks a line here is what puts
 /// the circle in shadow once the shadows are baked again.
 ///
 /// The thing in the way is named as the piece the designer builds it as — a wall, a river run,
@@ -87,22 +87,18 @@ public static class LevelSelectLitAreas
         _drawnScene = scene;
         int water   = LayerMask.NameToLayer("Water");
 
-        foreach (var root in scene.GetRootGameObjects())
+        foreach (var (_, r) in LevelSelectShadowBaker.WorldRenderers(scene))
         {
-            if (System.Array.IndexOf(LevelSelectShadowBaker.CasterParents, root.name) < 0) continue;
-            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(false))
+            if (!r.enabled) continue;
+            if (!r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
+            _drawn.Add(new Drawn
             {
-                if (!r.enabled) continue;
-                if (!r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
-                _drawn.Add(new Drawn
-                {
-                    renderer = r,
-                    bounds   = r.bounds,
-                    toLocal  = r.worldToLocalMatrix,
-                    mesh     = mf.sharedMesh,
-                    water    = water >= 0 && r.gameObject.layer == water,
-                });
-            }
+                renderer = r,
+                bounds   = r.bounds,
+                toLocal  = r.worldToLocalMatrix,
+                mesh     = mf.sharedMesh,
+                water    = water >= 0 && r.gameObject.layer == water,
+            });
         }
         return _drawn;
     }

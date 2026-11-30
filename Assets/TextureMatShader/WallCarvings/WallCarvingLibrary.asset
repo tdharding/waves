@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: faedac5d8dccd7e44b138d10f75f2566, type: 3}
+  m_Name: WallCarvingLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::WallCarvingLibrary
+  carvings:
+  - carvingName: PawnRight
+    normalMap: {fileID: 2800000, guid: 8bcaecee285da1348a990ff82adf2cd9, type: 3}

@@ -27,12 +27,16 @@ float  _TravelSoulFishStrength;  // master multiplier on the result
 float4 _TravelSoulFishGlow;      // x = glow radius (world units), y = glow intensity 0–1
 
 // WorldPos : fragment world position (Position node, World space)
-// Colour   : RGBA of the fish covering this pixel, over its white glow on the water
-// Alpha    : coverage on its own — lerp the water toward white with this
+// Colour   : RGBA of the fish covering this pixel
+// Alpha    : the fish's coverage on its own — lerp the water toward the fish with this
+// Glow     : the white glow round each river fish, kept apart from the fish so it can be ADDED on
+//            top of the finished water (after the soul zone) and only ever brighten it. It is cut
+//            out under the fish, so the fish always sit above their glow.
 void TravellingSoulFish_float(
     float3 WorldPos,
     out float4 Colour,
-    out float  Alpha)
+    out float  Alpha,
+    out float  Glow)
 {
     float4 accum = float4(0.0, 0.0, 0.0, 0.0);
     float  cover = 0.0;
@@ -76,13 +80,11 @@ void TravellingSoulFish_float(
         glow = max(glow, g);
     }
 
-    // The fish laid over its glow. No glow = exactly the fish as before.
-    glow *= saturate(_TravelSoulFishGlow.y);
-    float  a   = cover + glow * (1.0 - cover);
-    float3 rgb = a > 1e-4 ? (accum.rgb * cover + glow * (1.0 - cover)) / a : accum.rgb;
-
-    Colour = float4(rgb, a) * _TravelSoulFishStrength;
-    Alpha  = a * _TravelSoulFishStrength;
+    // The fish alone in Colour/Alpha. The glow goes out separately, cut out under the fish so they
+    // sit above it.
+    Colour = float4(accum.rgb, cover) * _TravelSoulFishStrength;
+    Alpha  = cover * _TravelSoulFishStrength;
+    Glow   = glow * saturate(_TravelSoulFishGlow.y) * (1.0 - saturate(cover)) * _TravelSoulFishStrength;
 }
 
 // Half variant — Shader Graph appends _float or _half depending on node/graph precision, and a
@@ -90,10 +92,12 @@ void TravellingSoulFish_float(
 void TravellingSoulFish_half(
     half3 WorldPos,
     out half4 Colour,
-    out half  Alpha)
+    out half  Alpha,
+    out half  Glow)
 {
-    float4 c; float a;
-    TravellingSoulFish_float(WorldPos, c, a);
+    float4 c; float a; float g;
+    TravellingSoulFish_float(WorldPos, c, a, g);
     Colour = (half4)c;
     Alpha  = (half)a;
+    Glow   = (half)g;
 }

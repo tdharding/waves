@@ -37,7 +37,7 @@ public static class SoulConsumption
             SoulsOnBoatDisplayManager.Instance?.ConsumeSoulFromDisplay(soulIdentity);
         }
 
-        LevelDataController.Instance?.FishingController?.ConsumeSoulVisual();
+        LevelScene.Current?.FishingController?.ConsumeSoulVisual();
 
         Debug.Log($"[SoulConsumption] Soul {soulIdentity} spent — tracker={(trackerHasSoul ? "removed" : "not tracked")}, save + display + boat visual updated.");
     }

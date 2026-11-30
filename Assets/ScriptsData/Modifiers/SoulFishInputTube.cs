@@ -63,9 +63,9 @@ public class SoulFishInputTube : MonoBehaviour
         if (fishingController != null) return;
 
         fishingController = Object.FindAnyObjectByType<FishingController>();
-        if (fishingController == null && LevelDataController.Instance != null)
+        if (fishingController == null && LevelScene.Current != null)
         {
-            fishingController = LevelDataController.Instance.FishingController;
+            fishingController = LevelScene.Current.FishingController;
         }
     }
 

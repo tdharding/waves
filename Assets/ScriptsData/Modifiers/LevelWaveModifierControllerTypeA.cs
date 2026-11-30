@@ -43,7 +43,7 @@ public class LevelWaveModifierControllerTypeA : MonoBehaviour
 
     private void Start()
     {
-        wavePlane = LevelDataController.Instance?.GetWaveTransform();
+        wavePlane = LevelScene.Current?.GetWaveTransform();
 
         foreach (var entry in slots)
         {

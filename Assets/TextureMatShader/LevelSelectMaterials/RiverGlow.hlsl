@@ -12,6 +12,8 @@
 // Drop the RiverGlow subgraph between a graph's colour and its output (after Level Select Shadow,
 // so the glow still lights what the light leaves in shadow): Colour in, the same colour out,
 // brightened towards white (or, by Keep Bank Colour, its own colour) where the river lights it. The water itself is not drawn with it.
+// Under Water (0–1, left at 0 everywhere but the runs) says a face is under the water, where the
+// glow can only come down from the surface — the run wires River Run Shading's Under Water into it.
 //
 // The soul path glow is added here too, so every graph with this node gets it with no rewiring:
 // baked round each soul route's band, it comes up behind the band's front as the band draws out.
@@ -110,8 +112,18 @@ int3 RiverGlow_Cell(float3 p, float4 origin, float3 gridSize, out bool inGrid)
     return inGrid ? int3(cell) : int3(0, 0, 0);
 }
 
+// Which way the glow comes from, for a face `under` the water (0 above it, 1 below). A face under
+// shallow water is lifted off itself to above the surface before it reads, where the glow comes up
+// from the water beneath it — turned against a floor looking up, that is no glow at all, right
+// where the glow is strongest. Under the water the glow can only come down from the surface, so it
+// is turned to come from above.
+float3 RiverGlow_From(float3 dir, float under)
+{
+    return float3(dir.x, lerp(dir.y, abs(dir.y), saturate(under)), dir.z);
+}
+
 // The river's glow on a face with normal n, times the Glow Strength.
-float RiverGlow_River(float3 WorldPos, float3 n)
+float RiverGlow_River(float3 WorldPos, float3 n, float under)
 {
     float spacing  = _RiverGlowOrigin.w;
     float strength = _RiverGlowGrid.w;
@@ -135,13 +147,13 @@ float RiverGlow_River(float3 WorldPos, float3 n)
 
     // How much reaches a face with this normal: all-round glow plus, by Glow Facing, what comes
     // from its side, never below nothing.
-    float lit = max(0.0, 0.25 * glow.w + _RiverGlowLook.y * dot(n, glow.xyz));
+    float lit = max(0.0, 0.25 * glow.w + _RiverGlowLook.y * dot(n, RiverGlow_From(glow.xyz, under)));
     return lit * strength;
 }
 
 // The soul path glow on a face with normal n, times its Glow Strength (Pool Glow Strength for a
 // tank's pool fill), and only as much of it as has come up behind its route's band front.
-float RiverGlow_Soul(float3 WorldPos, float3 n)
+float RiverGlow_Soul(float3 WorldPos, float3 n, float under)
 {
     float spacing       = _SoulGlowOrigin.w;
     float routeStrength = _SoulGlowStrength;
@@ -158,7 +170,7 @@ float RiverGlow_Soul(float3 WorldPos, float3 n)
 
     float4 glow = SAMPLE_TEXTURE3D_LOD(_SoulGlowAtlas, sampler_SoulGlowAtlas,
                                        texel / _SoulGlowAtlasSize.xyz, 0);
-    float lit = max(0.0, 0.25 * glow.w + 0.5 * dot(n, glow.xyz));
+    float lit = max(0.0, 0.25 * glow.w + 0.5 * dot(n, RiverGlow_From(glow.xyz, under)));
     if (lit <= 0.0) return 0.0;
 
     // How much of it has come up: each of the eight points round this place is lit by one route,
@@ -192,13 +204,15 @@ float RiverGlow_Soul(float3 WorldPos, float3 n)
     return lit * revealed;
 }
 
-void RiverGlow_float(float3 Colour, float3 Normal, float3 WorldPos, out float3 Out)
+// UnderWater: 0 above the water, 1 under it — the River Run Shading node's Under Water. Left at 0
+// (the hills, the fog, the water) nothing changes.
+void RiverGlow_float(float3 Colour, float3 Normal, float3 WorldPos, float UnderWater, out float3 Out)
 {
     Out = Colour;
 
     float3 n      = normalize(Normal);
-    float  river  = RiverGlow_River(WorldPos, n);
-    float  soul   = RiverGlow_Soul(WorldPos, n);
+    float  river  = RiverGlow_River(WorldPos, n, UnderWater);
+    float  soul   = RiverGlow_Soul(WorldPos, n, UnderWater);
     float  amount = saturate(river + soul);
     if (amount <= 0.0) return;
 
@@ -212,10 +226,10 @@ void RiverGlow_float(float3 Colour, float3 Normal, float3 WorldPos, out float3 O
     Out = lerp(Colour, target, amount);
 }
 
-void RiverGlow_half(half3 Colour, half3 Normal, half3 WorldPos, out half3 Out)
+void RiverGlow_half(half3 Colour, half3 Normal, half3 WorldPos, half UnderWater, out half3 Out)
 {
     float3 colour;
-    RiverGlow_float(Colour, Normal, WorldPos, colour);
+    RiverGlow_float(Colour, Normal, WorldPos, UnderWater, colour);
     Out = colour;
 }
 

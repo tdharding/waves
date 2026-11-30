@@ -61,7 +61,7 @@ public class BoatAnchor : MonoBehaviour
         {
             if (boat == null)
             {
-                var ldc = LevelDataController.Instance;
+                var ldc = LevelScene.Current;
                 if (ldc != null) boat = ldc.GetBoatMovement();
             }
             return boat;

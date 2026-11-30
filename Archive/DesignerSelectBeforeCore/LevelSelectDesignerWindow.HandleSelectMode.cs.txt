@@ -1,0 +1,380 @@
+    private void HandleSelectMode(Event e)
+    {
+        if (HandleShotCameraInput(e)) return;
+        if (HandlePerchDrag(e)) return;
+        if (HandleSpikeDrag(e)) return;
+        if (HandleNomKabarTreeDrag(e)) return;
+        if (HandleBlobStructureDrag(e)) return;
+        if (HandleStructureSphereDrag(e)) return;
+        if (HandleStructureDrag(e)) return;
+        if (HandleStructureKeys(e)) return;
+
+        if (e.type == EventType.KeyDown &&
+            (e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.Backspace) &&
+            SelectedPerchMarker != null)
+        {
+            DeleteSelectedPerchMarker();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown &&
+            (e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.Backspace) &&
+            SelectedSpike != null)
+        {
+            DeleteSelectedSpike();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.D && SelectedSpike != null)
+        {
+            DuplicateSelectedSpike();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown &&
+            (e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.Backspace) &&
+            SelectedNomKabarTree != null)
+        {
+            DeleteSelectedNomKabarTree();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.D && SelectedNomKabarTree != null)
+        {
+            DuplicateSelectedNomKabarTree();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown &&
+            (e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.Backspace) &&
+            SelectedBlobStructure != null)
+        {
+            DeleteSelectedBlobStructure();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.D && SelectedBlobStructure != null)
+        {
+            DuplicateSelectedBlobStructure();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown &&
+            (e.keyCode == KeyCode.Delete || e.keyCode == KeyCode.Backspace) &&
+            SelectedStructureSphere != null)
+        {
+            DeleteSelectedStructureSphere();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.D && SelectedStructureSphere != null)
+        {
+            DuplicateSelectedStructureSphere();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.MouseDown && e.button == 0)
+        {
+            // Perch markers are drawn over everything else, so they are tried first, then the
+            // spikes, trees and blobs drawn just beneath them.
+            _selectedPerchId         = null;
+            _selectedSpikeId         = null;
+            _selectedNomKabarTreeId  = null;
+            _selectedBlobStructureId = null;
+            _selectedStructureSphereId = null;
+            _selectedStructureId     = null;
+            _selectedShotCamera      = null;
+            if (TryPickStructure(e)) return;   // picks it alone — clears everything else itself
+            if (TryPickPerchMarker(e) || TryPickSpike(e) || TryPickNomKabarTree(e) || TryPickBlobStructure(e) || TryPickStructureSphere(e))
+            {
+                _selectedNodeId      = null;
+                _selectedPathId      = null;
+                _selectedObstacleId  = null;
+                _selectedArenaNodeId = null;
+                _selectedShopNodeId  = null;
+                _selectedPoolNodeId  = null;
+                _selectedOutpostId   = null;
+                _selectedEntranceIdx = -1;
+                ClearWallAndPipeSelection();
+                return;
+            }
+
+            string nodeId    = FindNodeAtCanvas(e.mousePosition);
+            bool   startDrag = true;
+            if (nodeId != null && e.shift)
+            {
+                // Shift+click adds the node to the picked ones, or takes it away (no drag then).
+                string shown = ToggleNodeInGroup(nodeId);
+                if (shown == null)
+                {
+                    ClearRiverSelectionForWallOrPipe();
+                    Repaint();
+                    e.Use();
+                    return;
+                }
+                startDrag = shown == nodeId;
+                nodeId    = shown;
+            }
+            else if (nodeId != null)
+            {
+                PickNodeAlone(nodeId);
+            }
+            if (nodeId != null)
+            {
+                _selectedNodeId     = nodeId;
+                _selectedObstacleId = null;
+                // Alt+drag slides the node along its river; Alt on a node that can't slide just picks it.
+                bool slide          = e.alt && !e.shift;
+                _isSlidingNode      = startDrag && slide && BeginNodeSlide(nodeId);
+                _isDraggingNode     = startDrag && !slide && !BeginNodeGroupDrag(e.mousePosition);
+                _draggingNodeId     = nodeId;
+                var node            = _data.nodes.Find(n => n.id == nodeId);
+                _dragOffset         = e.mousePosition - (Vector2)WorldToCanvas(node.worldPosition);
+                _selectedPathId     = _data.paths.Find(p => p.nodeIds.Contains(nodeId))?.pathId;
+                _selectedArenaNodeId = node?.type == LevelSelectDesignerData.NodeType.ArenaEnd ? nodeId : null;
+                _selectedShopNodeId  = node?.type == LevelSelectDesignerData.NodeType.ShopEnd  ? nodeId : null;
+                _selectedPoolNodeId  = _data.PoolAt(nodeId) != null ? nodeId : null;
+                _selectedEntranceIdx = -1;
+                ClearWallAndPipeSelection();
+                Repaint();
+                e.Use();
+                return;
+            }
+
+            // Wall and pipe nodes — walls are drawn over pipes, so they are tried first.
+            if (FindWallNodeAtCanvas(e.mousePosition, out string wallId, out int wallNode))
+            {
+                ClearRiverSelectionForWallOrPipe();
+                SelectPipe(null, -1, -1);
+                SelectWall(wallId, wallNode);
+                _wallDragOffset = e.mousePosition - WorldToCanvas(WallNodeWorldFlat(SelectedWall.nodes[wallNode]));
+                BeginWallNodeSlide(e, SelectedWall, wallNode);   // Alt+drag slides it along the wall
+                _isDraggingWall = true;
+                _wallNodeMoved  = false;
+                e.Use();
+                return;
+            }
+            // A pipe node drops straight into Pipe mode, so its tools (Shift+click supports,
+            // right-click delete, drawing) are to hand; the drag carries on there.
+            if (FindPipeNodeAtCanvas(e.mousePosition, out string pipeId, out int pipeNode))
+            {
+                SetMode(DesignerMode.Pipe);
+                ClearRiverSelectionForWallOrPipe();
+                SelectWall(null, -1);
+                SelectPipe(pipeId, pipeNode, -1);
+                _pipeDragOffset = e.mousePosition - WorldToCanvas(PipeNodeWorldFlat(SelectedPipe.nodes[pipeNode]));
+                _isDraggingPipe = true;
+                _pipeNodeMoved  = false;
+                e.Use();
+                return;
+            }
+
+            string obsId = FindObstacleAtCanvas(e.mousePosition);
+            if (obsId != null)
+            {
+                ClearWallAndPipeSelection();
+                _selectedObstacleId    = obsId;
+                _selectedNodeId        = null;
+                _selectedShopNodeId    = null;
+                _selectedPoolNodeId    = null;
+                _isDraggingObstacle    = true;
+                _draggingObstacleId    = obsId;
+                Repaint();
+                e.Use();
+                return;
+            }
+
+            string pathId = FindPathAtCanvas(e.mousePosition);
+            // If the clicked path has a shop node at either end, auto-select it
+            _selectedShopNodeId = null;
+            if (pathId != null)
+            {
+                var clickedPath = _data.paths.Find(p => p.pathId == pathId);
+                if (clickedPath != null)
+                {
+                    foreach (var nid in clickedPath.nodeIds)
+                    {
+                        var n = _data.nodes.Find(x => x.id == nid);
+                        if (n?.type == LevelSelectDesignerData.NodeType.ShopEnd &&
+                            _data.shops.Exists(s => s.nodeId == nid))
+                        {
+                            _selectedShopNodeId = nid;
+                            break;
+                        }
+                    }
+                }
+            }
+            _selectedPathId     = pathId;
+            _selectedNodeId     = null;
+            _selectedObstacleId = null;
+            _selectedPoolNodeId = null;
+            ClearWallAndPipeSelection();
+            Repaint();
+            e.Use();
+        }
+
+        if (e.type == EventType.MouseDrag && _isDraggingWall)
+        {
+            var wall = SelectedWall;
+            if (wall != null && _selectedWallNode >= 0 && _selectedWallNode < wall.nodes.Count)
+            {
+                Undo.RecordObject(_data, "Move Wall Node");
+                wall.nodes[_selectedWallNode].positionXZ = WallNodeDragTo(e.mousePosition - _wallDragOffset);
+                _wallNodeMoved = true;
+                MarkDirty();
+            }
+            Repaint();
+            e.Use();
+        }
+
+        if (e.type == EventType.MouseUp && _isDraggingWall)
+        {
+            _isDraggingWall = false;
+            _wallSlideLine  = null;
+            if (_wallNodeMoved) RebuildWall(SelectedWall);
+        }
+
+        if (e.type == EventType.MouseDrag && _isDraggingPipe)
+        {
+            var pipe = SelectedPipe;
+            if (pipe != null && _selectedPipeNode >= 0 && _selectedPipeNode < pipe.nodes.Count)
+            {
+                Undo.RecordObject(_data, "Move Pipe Node");
+                pipe.nodes[_selectedPipeNode].positionXZ = CanvasToWorld2D(e.mousePosition - _pipeDragOffset);
+                _pipeNodeMoved = true;
+                MarkDirty();
+            }
+            Repaint();
+            e.Use();
+        }
+
+        if (e.type == EventType.MouseUp && _isDraggingPipe)
+        {
+            _isDraggingPipe = false;
+            if (_pipeNodeMoved) RebuildPipe(SelectedPipe);
+        }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Delete &&
+            (_selectedWallNode >= 0 && SelectedWall != null || _selectedPipeNode >= 0 && SelectedPipe != null))
+        {
+            // Only ever a node here — the whole wall or pipe is removed from its own mode.
+            if (_selectedWallNode >= 0 && SelectedWall != null) DeleteSelectedWallPart();
+            else                                                DeleteSelectedPipePart();
+            e.Use();
+            return;
+        }
+
+        if (e.type == EventType.MouseDrag && _isDraggingNodeGroup)
+        {
+            DragNodeGroup(e.mousePosition);
+            e.Use();
+        }
+
+        if (e.type == EventType.MouseUp && _isDraggingNodeGroup)
+            EndNodeGroupDrag();
+
+        if (e.type == EventType.MouseDrag && _isSlidingNode)
+        {
+            DragNodeSlide(e.mousePosition - _dragOffset);
+            e.Use();
+        }
+
+        if (e.type == EventType.MouseUp && _isSlidingNode)
+            EndNodeSlide();
+
+        if (e.type == EventType.MouseDrag && _isDraggingNode)
+        {
+            var node = _data.nodes.Find(n => n.id == _draggingNodeId);
+            // Lead-ins and compass entrances are locked to their pool or arena — they move with it.
+            // In-between nodes are placed off their neighbours.
+            if (node != null && !IsLockedNode(node.id) && !IsPlacedInBetween(node.id))
+            {
+                Undo.RecordObject(_data, "Move Node");
+                var np = CanvasToWorldPos(e.mousePosition - _dragOffset);
+
+                // Secondary entrance nodes constrained to inner ring — position IS the direction
+                var ownerArena = FindArenaForSecondaryNode(node.id);
+                if (ownerArena != null)
+                {
+                    float   clampR      = GetArenaRadius(ownerArena);
+                    Vector3 trueCenter  = GetTrueArenaCenter(ownerArena);
+                    Vector3 dir = np - trueCenter; dir.y = 0f;
+                    if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
+                    np   = trueCenter + dir.normalized * clampR;
+                    np.y = trueCenter.y;
+                }
+
+                node.worldPosition = new Vector3(np.x, node.worldPosition.y, np.z);
+                MarkDirty();
+                Repaint();
+            }
+            e.Use();
+        }
+
+        if (e.type == EventType.MouseUp && _isDraggingNode)
+        {
+            _isDraggingNode = false;
+            _draggingNodeId = null;
+        }
+
+        if (e.type == EventType.MouseDrag && _isDraggingObstacle)
+        {
+            var obs = _data.obstacles.Find(o => o.obstacleId == _draggingObstacleId);
+            if (obs != null)
+            {
+                var path = _data.paths.Find(p => p.pathId == obs.pathId);
+                if (path != null)
+                {
+                    Undo.RecordObject(_data, "Move Obstacle");
+                    obs.pathT = Mathf.Clamp01(FindTOnPath(path, e.mousePosition));
+                    EditorUtility.SetDirty(_data);
+                    Repaint();
+                }
+            }
+            e.Use();
+        }
+
+        if (e.type == EventType.MouseUp && _isDraggingObstacle)
+        {
+            _isDraggingObstacle = false;
+            _draggingObstacleId = null;
+        }
+
+        if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Delete)
+        {
+            if (_selectedNodeId != null && IsLeadInNode(_selectedNodeId))
+            {
+                _consoleStatusMsg = "That node is a lead-in — it is locked to its pool, arena or " +
+                                    "junction. Remove that, or use Refresh Lead-ins on it.";
+                Repaint();
+                e.Use();
+            }
+            else if (_selectedNodeId != null)
+            {
+                Undo.RecordObject(_data, "Delete Node");
+                DeleteNode(_selectedNodeId);
+                _selectedNodeId = null;
+                MarkDirty();
+                Repaint();
+                e.Use();
+            }
+            else if (_selectedPathId != null)
+            {
+                Undo.RecordObject(_data, "Delete Path");
+                DeletePath(_selectedPathId);
+                _selectedPathId = null;
+                MarkDirty();
+                Repaint();
+                e.Use();
+            }
+        }
+    }

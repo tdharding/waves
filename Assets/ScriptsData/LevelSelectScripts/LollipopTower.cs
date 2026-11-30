@@ -6,9 +6,13 @@ using UnityEngine;
 /// A lollipop tower: a cylinder stem with an orb on top. Stands on installation outposts, and
 /// optionally in the middle of a pool's island.
 ///
+///         o
+///         |       <- top lollipop (a linked preset, at top lollipop scale), when ticked
+///        /_\      <- cap (cap radius in to cap top radius, cap height), 0 height = none
 ///        ___
-///       /   \     <- orb (orb radius)
+///       /   \     <- orb (orb radius) — a sphere, or a doughnut standing upright (orb shape)
 ///       \___/
+///        \_/      <- orb seat (stem radius out to orb seat radius, orb seat height), 0 height = none
 ///         |
 ///         |       <- stem (stem radius, stem height)
 ///        _|_
@@ -18,8 +22,8 @@ using UnityEngine;
 ///    /_________\  <- lower ramp (lower ramp radius in to base radius, lower ramp height),
 ///                    standing at y = 0; 0 height = none
 ///
-/// The orb is seated where the stem's top edge meets its surface, so the stem runs its full
-/// height into the orb with no ledge and no gap.
+/// The orb is seated where the stem's top edge — or the orb seat's, when there is one — meets its
+/// surface, so the stem runs its full height into the orb with no ledge and no gap.
 /// </summary>
 [Serializable]
 public class LollipopTower
@@ -55,6 +59,53 @@ public class LollipopTower
 
     [Tooltip("Height of the second base, on top of the ramp. 0 = no second base.")]
     [Min(0f)] public float base2Height = 0f;
+
+    [Tooltip("Height of the orb seat — a cone on top of the stem, from the stem's radius out to the orb " +
+             "seat radius, that the orb sits in. 0 = no orb seat, and the orb sits on the stem.")]
+    [Min(0f)] public float orbSeatHeight = 0f;
+
+    [Tooltip("Radius of the orb seat's top, where the orb sits in it.")]
+    [Min(0.001f)] public float orbSeatRadius = 0.05f;
+
+    /// <summary>What stands on top of the stem. Never reorder — saved as a number.</summary>
+    public enum OrbShape { Sphere = 0, Doughnut = 1 }
+
+    [Tooltip("The shape on top: a sphere, or a doughnut standing upright like a wheel, its hole looking " +
+             "forward. Destruction is for the sphere only.")]
+    public OrbShape orbShape = OrbShape.Sphere;
+
+    [Tooltip("How thick the doughnut's ring is, from its outside in to its hole. Orb Radius is its outside.")]
+    [Min(0.001f)] public float doughnutThickness = 0.04f;
+
+    [Tooltip("The doughnut's hole size, as a share of what Doughnut Thickness leaves. 1 = as Thickness " +
+             "leaves it; bigger opens the hole (the ring goes thinner round it, its outside stays at Orb " +
+             "Radius and its depth at Thickness); 0 closes it.")]
+    [Min(0f)] public float doughnutHoleScale = 1f;
+
+    [Tooltip("Which way the doughnut's hole faces, in degrees round the upright. 0 = looking forward.")]
+    public float doughnutHoleAngle = 0f;
+
+    [Tooltip("Stands a small lollipop on top of the orb, on its cap — built from Top Lollipop Preset.")]
+    public bool topLollipop = false;
+
+    [Tooltip("The lollipop tower preset the top lollipop is built from — linked, so editing it changes " +
+             "every top lollipop built from it. Built whole: its own Destruction, Inner Lollipop and Top " +
+             "Lollipop are left off.")]
+    public LollipopTowerPreset topLollipopPreset;
+
+    [Tooltip("The top lollipop's size, as a share of its preset's. Filled in to suit the orb when a preset " +
+             "is picked.")]
+    [Min(0.001f)] public float topLollipopScale = 0.3f;
+
+    [Tooltip("Height of the cap — a cone on top of the orb, from the cap radius on the orb in to the cap " +
+             "top radius, that the top lollipop stands on. 0 = no cap, and the top lollipop stands on the orb.")]
+    [Min(0f)] public float capHeight = 0f;
+
+    [Tooltip("Radius of the cap's foot, where it sits on the orb.")]
+    [Min(0.001f)] public float capRadius = 0.05f;
+
+    [Tooltip("Radius of the cap's flat top, where the top lollipop stands.")]
+    [Min(0.001f)] public float capTopRadius = 0.03f;
 
     [Tooltip("Breaks holes into the orb. The orb becomes a hollow shell, seen inside through the holes.")]
     public bool destruction = false;
@@ -222,22 +273,234 @@ public class LollipopTower
     [Range(0.05f, 1f)] public float innerLollipopSize = 0.6f;
 
     /// <summary>
-    /// The very top of the orb, measured up from the tower's base. The angel lands here, so it is
-    /// worked out the same way the mesh is built: the tiers stacked bottom up, then the stem, then
-    /// the orb seated where the stem's top edge meets its surface.
+    /// A Pipe Connector: a sleeve round the stem, and a hollow socket standing out of it level,
+    /// that a pipe's end can be linked into (the pipe's end node's Socket, in the Pipe panel).
+    ///
+    ///          ___________
+    ///     ____|           |____________
+    ///    |    |   sleeve  |  socket  ==|   <- mouth: where a linked pipe's end sits
+    ///    |____|           |____________|
+    ///         |___________|
+    ///           stem
+    /// </summary>
+    [Serializable]
+    public class PipeConnector
+    {
+        [Tooltip("How high the middle of the sleeve and socket stand up the stem, from the stem's foot " +
+                 "(the top of the ramps and bases).")]
+        public float height = 0.15f;
+
+        [Tooltip("Which way the socket stands out, in degrees round the stem.")]
+        public float around = 0f;
+
+        [Tooltip("Radius of the sleeve round the stem, out to its outside.")]
+        [Min(0.001f)] public float sleeveRadius = 0.035f;
+
+        [Tooltip("How long the sleeve is, up the stem.")]
+        [Min(0.001f)] public float sleeveLength = 0.05f;
+
+        [Tooltip("Radius of the socket, out to its outside.")]
+        [Min(0.001f)] public float socketRadius = 0.015f;
+
+        [Tooltip("How far the socket stands out past the sleeve.")]
+        [Min(0f)] public float socketLength = 0.03f;
+
+        [Tooltip("Thickness of the socket's wall — the bore is what is left inside it. 0 = solid.")]
+        [Min(0f)] public float socketWall = 0.004f;
+
+        [Tooltip("Which way each socket after the first stands out, in degrees round the stem — up to " +
+                 "two more, the same size as the first.")]
+        public List<float> moreSockets = new List<float>();
+
+        /// <summary>The most sockets one sleeve can carry.</summary>
+        public const int MaxSockets = 3;
+
+        public PipeConnector Clone()
+        {
+            var copy = (PipeConnector)MemberwiseClone();
+            copy.moreSockets = moreSockets != null ? new List<float>(moreSockets) : new List<float>();
+            return copy;
+        }
+
+        /// <summary>How many sockets stand out of this sleeve: the first, and up to two more.</summary>
+        public int SocketCount => 1 + Mathf.Min(moreSockets?.Count ?? 0, MaxSockets - 1);
+
+        /// <summary>Which way socket <paramref name="socket"/> stands out, in degrees round the stem.</summary>
+        public float SocketAround(int socket) => socket <= 0 ? around : moreSockets[socket - 1];
+
+        /// <summary>The way socket <paramref name="socket"/> stands out, level.</summary>
+        public Vector3 SocketDirection(int socket)
+        {
+            float a = SocketAround(socket) * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+        }
+
+        /// <summary>The way the first socket stands out, level.</summary>
+        public Vector3 Direction => SocketDirection(0);
+    }
+
+    [Tooltip("Pipe Connectors on the stem — each a sleeve round it with a socket a pipe's end can be linked into.")]
+    public List<PipeConnector> pipeConnectors = new List<PipeConnector>();
+
+    /// <summary>
+    /// Where Pipe Connector <paramref name="index"/>'s socket mouth is, up from the tower's base
+    /// (the middle of its open end), the way it faces, and its radius. False when there is none.
+    /// A connector's Height counts from the stem's foot, so the tiers under it are added — the
+    /// same place <see cref="Append"/> builds it.
+    /// </summary>
+    public bool PipeSocket(int index, out Vector3 mouth, out Vector3 facing, out float radius) =>
+        PipeSocket(index, 0, out mouth, out facing, out radius);
+
+    /// <summary>The same, for socket <paramref name="socket"/> of connector <paramref name="index"/> (0 = its first).</summary>
+    public bool PipeSocket(int index, int socket, out Vector3 mouth, out Vector3 facing, out float radius)
+    {
+        mouth = facing = default; radius = 0f;
+        if (pipeConnectors == null || index < 0 || index >= pipeConnectors.Count || pipeConnectors[index] == null)
+            return false;
+
+        var c = pipeConnectors[index];
+        if (socket < 0 || socket >= c.SocketCount) return false;
+        facing = c.SocketDirection(socket);
+        radius = Mathf.Max(0.001f, c.socketRadius);
+        mouth  = Vector3.up * (TiersHeight + c.height) + facing * (SleeveOuter(c) + Mathf.Max(0f, c.socketLength));
+        return true;
+    }
+
+    /// <summary>How tall the lower ramp, base, upper ramp and second base stand together — where the stem's foot is.</summary>
+    public float TiersHeight => Mathf.Max(0f, lowerRampHeight) + Mathf.Max(0f, baseHeight) +
+                                Mathf.Max(0f, rampHeight) + Mathf.Max(0f, base2Height);
+
+    // The sleeve's outside — never inside the stem.
+    float SleeveOuter(PipeConnector c) => Mathf.Max(Mathf.Max(0.001f, stemRadius) + 0.0005f, c.sleeveRadius);
+
+    /// <summary>
+    /// The very top of the tower, measured up from its base — the orb's top, or the top lollipop's
+    /// (or its cap's, before a preset is picked). The angel lands here, so it is worked out the same
+    /// way the mesh is built.
     /// </summary>
     public float TopY
     {
         get
         {
-            float r = Mathf.Max(0.001f, stemRadius);
-            float R = Mathf.Max(0.001f, orbRadius);
+            float orbTop = OrbCentreY + Mathf.Max(0.001f, orbRadius);
+            if (!topLollipop) return orbTop;
 
-            float tiers = Mathf.Max(0f, lowerRampHeight) + Mathf.Max(0f, baseHeight) + Mathf.Max(0f, rampHeight) + Mathf.Max(0f, base2Height);
-            float seat  = Mathf.Sqrt(Mathf.Max(0f, R * R - r * r));
-
-            return tiers + Mathf.Max(0f, stemHeight) + seat + R;
+            var top = TopLollipop();
+            return top != null ? TopLollipopFootY(top) + top.TopY : Mathf.Max(orbTop, TopLollipopFootY(null));
         }
+    }
+
+    /// <summary>
+    /// The orb's centre, measured up from the tower's base: the tiers stacked bottom up, then the
+    /// stem, then the orb seat, then the orb seated where the top edge under it meets its surface.
+    /// A turret's head turns about this point.
+    /// </summary>
+    public float OrbCentreY
+    {
+        get
+        {
+            float tiers = Mathf.Max(0f, lowerRampHeight) + Mathf.Max(0f, baseHeight) + Mathf.Max(0f, rampHeight) + Mathf.Max(0f, base2Height);
+            return tiers + Mathf.Max(0f, stemHeight) + Mathf.Max(0f, orbSeatHeight) + OrbLift(SeatedRadius);
+        }
+    }
+
+    /// <summary>
+    /// The top lollipop as it is built: its preset whole — its own Destruction, Inner Lollipop and
+    /// Top Lollipop left off, so nothing nests — at Top Lollipop Scale. Null when it is off or has
+    /// no preset.
+    /// </summary>
+    LollipopTower TopLollipop()
+    {
+        if (!topLollipop || topLollipopPreset == null || topLollipopPreset.tower == null) return null;
+        return WholeFrom(topLollipopPreset).Scaled(Mathf.Max(0.001f, topLollipopScale));
+    }
+
+    /// <summary><paramref name="preset"/>'s tower with its Destruction, Inner Lollipop and Top Lollipop off.</summary>
+    static LollipopTower WholeFrom(LollipopTowerPreset preset)
+    {
+        var tower = preset.Build();
+        tower.destruction   = false;
+        tower.innerLollipop = false;
+        tower.topLollipop   = false;
+        tower.pipeConnectors = new List<PipeConnector>();   // a nested lollipop is never piped into
+        return tower;
+    }
+
+    /// <summary>
+    /// Where the top lollipop's base stands, up from the tower's base: the cap's flat top, or — with
+    /// no cap — sunk into the orb so the rim of <paramref name="top"/>'s foot lies on its surface.
+    /// </summary>
+    float TopLollipopFootY(LollipopTower top)
+    {
+        if (capHeight > 0f)
+            return OrbCentreY + OrbLift(Mathf.Max(0.001f, capRadius)) + capHeight;
+        return OrbCentreY + OrbLift(top != null ? Mathf.Max(0.001f, top.FootRadius) : 0f);
+    }
+
+    /// <summary>
+    /// A Top Lollipop Scale that suits this orb for <paramref name="preset"/>: the top lollipop
+    /// stands as tall as the orb's radius. Filled in when a preset is picked; edited freely after.
+    /// </summary>
+    public float TopLollipopFitScale(LollipopTowerPreset preset)
+    {
+        if (preset == null || preset.tower == null) return topLollipopScale;
+        return Mathf.Max(0.001f, Mathf.Max(0.001f, orbRadius) / Mathf.Max(0.001f, WholeFrom(preset).TopY));
+    }
+
+    /// <summary>The radius of the top edge the orb sits on: the orb seat's, or the stem's when there is none.</summary>
+    float SeatedRadius => orbSeatHeight > 0f ? Mathf.Max(0.001f, orbSeatRadius) : Mathf.Max(0.001f, stemRadius);
+
+    /// <summary>Half the doughnut's thickness: half its ring's depth, front to back.</summary>
+    float DoughnutTube => Mathf.Clamp(doughnutThickness, 0.001f, Mathf.Max(0.001f, orbRadius)) * 0.5f;
+
+    /// <summary>The radius of the doughnut's hole: what Thickness leaves, times Hole Scale.</summary>
+    float DoughnutHole
+    {
+        get
+        {
+            float R = Mathf.Max(0.001f, orbRadius);
+            return Mathf.Clamp((R - DoughnutTube * 2f) * Mathf.Max(0f, doughnutHoleScale), 0f, R * 0.98f);
+        }
+    }
+
+    /// <summary>Half the doughnut ring's width, from its hole out to its outside.</summary>
+    float DoughnutTubeWide => (Mathf.Max(0.001f, orbRadius) - DoughnutHole) * 0.5f;
+
+    /// <summary>
+    /// The widest top edge the orb closes over — the sphere's radius, or the doughnut ring's, cut
+    /// across. A stem or orb seat this wide or wider pokes out past it, so it is capped.
+    /// </summary>
+    float OrbMeetRadius => orbShape == OrbShape.Doughnut ? DoughnutTube : Mathf.Max(0.001f, orbRadius);
+
+    /// <summary>
+    /// How far above a top edge of radius <paramref name="r"/> the orb's centre sits, so that edge
+    /// lies on its surface. A doughnut's underside curves two ways, so the edge is lifted only as
+    /// far as its shallowest point allows: it meets the doughnut across the ring and sinks just
+    /// inside it along the ring. The orb is the same above as below, so this is also how far above
+    /// the centre a cap's foot of radius <paramref name="r"/> sits on its top.
+    /// </summary>
+    float OrbLift(float r)
+    {
+        float R = Mathf.Max(0.001f, orbRadius);
+        if (orbShape != OrbShape.Doughnut) return Mathf.Sqrt(Mathf.Max(0f, R * R - r * r));
+
+        float t  = DoughnutTube;                           // half its depth, across the ring
+        float tw = DoughnutTubeWide;                       // half its width, hole to outside
+        float Rm = R - tw;                                 // out to the middle of the ring
+        r = Mathf.Min(r, t);
+
+        // The edge is round, so which way the hole faces never changes how far up it sits.
+        float lift = float.MaxValue;
+        for (int i = 0; i <= 32; i++)
+        {
+            float a     = i * Mathf.PI * 0.5f / 32;
+            float along = r * Mathf.Cos(a);                // along the ring
+            float cross = r * Mathf.Sin(a);                // across it
+            float c     = cross / t;
+            float reach = Rm + tw * Mathf.Sqrt(Mathf.Max(0f, 1f - c * c));
+            lift = Mathf.Min(lift, Mathf.Sqrt(Mathf.Max(0f, reach * reach - along * along)));
+        }
+        return lift;
     }
 
     /// <summary>
@@ -251,6 +514,7 @@ public class LollipopTower
     {
         var copy = (LollipopTower)MemberwiseClone();
         copy.holes = holes?.ConvertAll(h => h?.Clone()) ?? new List<Hole>();
+        copy.pipeConnectors = pipeConnectors?.ConvertAll(c => c?.Clone()) ?? new List<PipeConnector>();
         return copy;
     }
 
@@ -275,12 +539,30 @@ public class LollipopTower
         copy.rampHeight  *= s;
         copy.base2Radius *= s;
         copy.base2Height *= s;
+        copy.orbSeatHeight *= s;
+        copy.orbSeatRadius *= s;
+        copy.doughnutThickness *= s;
+        copy.topLollipopScale *= s;
+        copy.capHeight    *= s;
+        copy.capRadius    *= s;
+        copy.capTopRadius *= s;
         copy.holeEdgeThickness *= s;
+        foreach (var c in copy.pipeConnectors)
+        {
+            if (c == null) continue;
+            c.height       *= s;
+            c.sleeveRadius *= s;
+            c.sleeveLength *= s;
+            c.socketRadius *= s;
+            c.socketLength *= s;
+            c.socketWall   *= s;
+        }
         return copy;
     }
 
-    const int Sides = 24;
-    const int OrbRings = 16;
+    // Procedural Generation > Complexity (GeneratedMeshComplexity) — were fixed at 24 and 16.
+    static int Sides    => GeneratedMeshComplexity.Current.TowerSides;
+    static int OrbRings => GeneratedMeshComplexity.Current.TowerOrbRings;
 
     /// <summary>
     /// The tower on its own, base at the origin, carrying the river run stone shading. Each part
@@ -296,8 +578,11 @@ public class LollipopTower
         var tris  = new List<int>();
         var kinds = new List<float>();
         var parts = new List<int>();
+        var towerParts = new List<TowerScalePart>();
+        var designations = new List<StoneDesignation>();
 
-        Append(verts, norms, uvs, tris, Vector3.zero, kinds, shading, parts);
+        Append(verts, norms, uvs, tris, Vector3.zero, kinds, shading, parts, towerParts: towerParts,
+               designations: designations);
 
         var mesh = new Mesh { name = "LollipopTower" };
         mesh.SetVertices(verts);
@@ -307,8 +592,11 @@ public class LollipopTower
         mesh.RecalculateBounds();
 
         // River run stone shading, read off its base, with each part's colour as the settings say.
+        // The Pipe Connectors carry their own Designation; everything else the tower's.
         return RiverMeshBuilder.ShadeAsStone(mesh, rimTopY, 0f, kinds, parts,
-                                             designation: RiverRunShadingSettings.TowerAs(shading));
+                                             designation: RiverRunShadingSettings.TowerAs(shading),
+                                             faceDesignations: designations,
+                                             faceTowerParts: towerParts);
     }
 
     /// <summary>
@@ -319,13 +607,22 @@ public class LollipopTower
     /// <paramref name="parts"/>, when given, is filled the same way with which tier each face is
     /// on — lower ramp, base, upper ramp, second base — so the stone shading draws a seam at every join between
     /// them, however steep the ramp. Faces already there, and the stem and orb, are part 0.
+    /// <paramref name="towerParts"/>, when given, is filled the same way with which faces are the
+    /// orb and the stem, for their Scale Overrides; everything else is None.
     /// </summary>
     public void Append(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
                        Vector3 basePos, List<float> kinds = null, RiverRunShadingSettings shading = null,
                        List<int> parts = null, bool withOrb = true,
                        string upperRampLabel = "Upper Ramp", string stemLabel = "Stem",
-                       string tierLabel = null, string orbLabel = "Orb")
+                       string tierLabel = null, string orbLabel = "Orb",
+                       List<TowerScalePart> towerParts = null,
+                       string seatLabel = "Orb Seat", string doughnutLabel = "Doughnut",
+                       List<StoneDesignation> designations = null)
     {
+        // With <designations>, the tower's faces are marked the tower's Designation and its Pipe
+        // Connectors their own. A caller with faces of its own designates them before calling.
+        var towerAs = RiverRunShadingSettings.TowerAs(shading);
+
         var sideKind = shading != null ? shading.towerBaseSides : StoneFaceKind.Auto;
         var capKind  = shading != null ? shading.towerBaseTop   : StoneFaceKind.Auto;
         var stemKind = shading != null ? shading.towerStem : StoneFaceKind.Auto;
@@ -335,14 +632,18 @@ public class LollipopTower
         var upperRampTopKind = shading != null ? shading.towerUpperRampTop    : StoneFaceKind.Auto;
         var base2SideKind    = shading != null ? shading.towerSecondBaseSides : StoneFaceKind.Auto;
         var base2CapKind     = shading != null ? shading.towerSecondBaseTop   : StoneFaceKind.Auto;
+        var seatKind         = shading != null ? shading.towerOrbSeat         : StoneFaceKind.D;
+        var doughnutKind     = shading != null ? shading.towerDoughnut        : StoneFaceKind.D;
 
         StoneFaces.Tag(kinds, tris, StoneFaceKind.Auto);
         StoneFaces.Part(parts, tris, 0);
         PartLabels.Mark(null, verts, tris);
 
-        float r = Mathf.Max(0.001f, stemRadius);
-        float h = Mathf.Max(0f, stemHeight);
-        float R = Mathf.Max(0.001f, orbRadius);
+        float r     = Mathf.Max(0.001f, stemRadius);
+        float h     = Mathf.Max(0f, stemHeight);
+        float seatH = Mathf.Max(0f, orbSeatHeight);
+        float seatR = Mathf.Max(0.001f, orbSeatRadius);
+        float meet  = OrbMeetRadius;
 
         // ── Lower ramp, base, upper ramp and second base, bottom up — each off at zero height. A
         //    tier is capped unless the one on it covers its whole top ──
@@ -372,6 +673,7 @@ public class LollipopTower
                        true, base2SideKind, base2CapKind, tierLabel ?? "Base 2");
 
         // ── Stem: smooth sides, one column doubled at the seam so u runs round unbroken ──
+        StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
         if (h > 0f)
         {
             int start = verts.Count;
@@ -391,8 +693,9 @@ public class LollipopTower
                 AddTri(tris, verts, norms, b0, t1, b1);
             }
 
-            // A stem wider than its orb pokes out past it, so it is capped.
-            if (r >= R)
+            // A stem wider than its orb pokes out past it, so it is capped. An orb seat on it
+            // closes it instead.
+            if (seatH <= 0f && r >= meet)
             {
                 int centre = verts.Count;
                 verts.Add(basePos + Vector3.up * h); norms.Add(Vector3.up); uvs.Add(Vector2.zero);
@@ -408,15 +711,281 @@ public class LollipopTower
 
             StoneFaces.Tag(kinds, tris, stemKind);
             StoneFaces.Part(parts, tris, 0);
+            StoneFaces.TowerPart(towerParts, tris, TowerScalePart.Stem);
             PartLabels.Mark(stemLabel, verts, tris);
         }
 
-        // ── Orb: seated so the stem's top edge lies on its surface. A turret builds its own,
-        //    as a separate piece that turns ──
-        if (!withOrb) return;
+        // ── Pipe Connectors: a sleeve round the stem and a socket standing out of it, each their
+        //    own Designation ──
+        if (pipeConnectors != null && pipeConnectors.Count > 0)
+        {
+            StoneFaces.Designate(designations, tris, towerAs);
+            StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
+            foreach (var c in pipeConnectors)
+                if (c != null) AppendPipeConnector(verts, norms, uvs, tris, kinds, parts, towerParts, shading,
+                                                   basePos, c);   // basePos has climbed the tiers: the stem's foot
+            StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
+            StoneFaces.Designate(designations, tris, StoneDesignation.PipeConnectors);
+        }
 
-        Vector3 orbCentre = basePos + Vector3.up * (h + Mathf.Sqrt(Mathf.Max(0f, R * R - r * r)));
-        AppendOrbPart(verts, norms, uvs, tris, kinds, parts, shading, orbCentre, R, orbLabel);
+        // ── Orb seat: a cone from the stem's top edge out to the orb seat radius, its own part so
+        //    a seam runs where it meets the stem. Capped when it is wider than the orb closes over ──
+        Vector3 top = basePos + Vector3.up * h;
+        if (seatH > 0f)
+        {
+            AppendRing(verts, norms, uvs, tris, kinds, parts, 5, ref top, r, seatR, seatH,
+                       seatR >= meet, seatKind, seatKind, seatLabel);
+            StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
+        }
+
+        // ── Orb: seated so the top edge under it lies on its surface. A turret builds its own,
+        //    as a separate piece that turns ──
+        if (!withOrb) { StoneFaces.Designate(designations, tris, towerAs); return; }
+
+        Vector3 orbCentre = top + Vector3.up * OrbLift(seatH > 0f ? seatR : r);
+        if (orbShape == OrbShape.Doughnut)
+            AppendDoughnut(verts, norms, uvs, tris, kinds, parts, towerParts, orbCentre, doughnutKind, doughnutLabel);
+        else
+            AppendOrbPart(verts, norms, uvs, tris, kinds, parts, shading, orbCentre,
+                          Mathf.Max(0.001f, orbRadius), orbLabel, towerParts);
+
+        if (topLollipop)
+            AppendTopLollipop(verts, norms, uvs, tris, kinds, parts, towerParts, shading, orbCentre, meet);
+
+        StoneFaces.Designate(designations, tris, towerAs);
+    }
+
+    /// <summary>
+    /// One Pipe Connector, round a stem standing at <paramref name="basePos"/>: the sleeve — a short
+    /// drum round the stem, closed top and bottom — and the socket — a tube standing out of it
+    /// level, starting inside the stem so no gap shows, open at its mouth with a bore down to the
+    /// sleeve's face when it has a wall. Sizes are the user's own: nothing is held to the stem's.
+    /// </summary>
+    void AppendPipeConnector(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
+                             List<float> kinds, List<int> parts, List<TowerScalePart> towerParts,
+                             RiverRunShadingSettings shading, Vector3 basePos, PipeConnector c)
+    {
+        var sleeveKind = shading != null ? shading.pipeConnectorSleeve       : StoneFaceKind.D;
+        var socketKind = shading != null ? shading.pipeConnectorSocket       : StoneFaceKind.D;
+        var insideKind = shading != null ? shading.pipeConnectorSocketInside : StoneFaceKind.D;
+
+        float   r      = Mathf.Max(0.001f, stemRadius);
+        float   R      = SleeveOuter(c);
+        float   half   = Mathf.Max(0.001f, c.sleeveLength) * 0.5f;
+        Vector3 middle = basePos + Vector3.up * c.height;
+
+        // ── Sleeve: round side, then its top and underside from the stem out ──
+        Vector3 foot = middle + Vector3.down * half;
+        AppendRing(verts, norms, uvs, tris, kinds, parts, 7, ref foot, R, R, half * 2f, false,
+                   sleeveKind, sleeveKind, "Sleeve");
+        AppendFlatRing(verts, norms, uvs, tris, middle + Vector3.up * half,   Vector3.up,   r, R);
+        AppendFlatRing(verts, norms, uvs, tris, middle + Vector3.down * half, Vector3.down, r, R);
+        StoneFaces.Tag(kinds, tris, sleeveKind);
+        StoneFaces.Part(parts, tris, 7);
+        PartLabels.Mark("Sleeve", verts, tris);
+
+        // ── Sockets: the first, and up to two more round the sleeve, all the same size ──
+        float rs     = Mathf.Max(0.001f, c.socketRadius);
+        float rb     = rs - Mathf.Max(0f, c.socketWall);
+        bool  bored  = c.socketWall > 0f && rb > 0.0005f && c.socketLength > 0f;
+        float mouthT = R + Mathf.Max(0f, c.socketLength);
+
+        for (int s = 0; s < c.SocketCount; s++)
+        {
+            Vector3 d      = c.SocketDirection(s);
+            Vector3 across = Vector3.Cross(Vector3.up, d).normalized;
+
+            // Its outside, from the stem's middle out to the mouth — the stem and sleeve hide its back.
+            AppendTube(verts, norms, uvs, tris, middle, d, across, rs, 0f, mouthT, outward: true);
+            AppendDisc(verts, norms, uvs, tris, middle, -d, across, rs);
+            if (bored) AppendFlatRing(verts, norms, uvs, tris, middle + d * mouthT, d, rb, rs, across);
+            else       AppendDisc(verts, norms, uvs, tris, middle + d * mouthT, d, across, rs);
+            StoneFaces.Tag(kinds, tris, socketKind);
+            StoneFaces.Part(parts, tris, 8);
+            PartLabels.Mark("Socket", verts, tris);
+
+            if (!bored) continue;
+
+            // Its bore, from the mouth back to the sleeve's face, and the back it ends at.
+            AppendTube(verts, norms, uvs, tris, middle, d, across, rb, R, mouthT, outward: false);
+            AppendDisc(verts, norms, uvs, tris, middle + d * R, d, across, rb);
+            StoneFaces.Tag(kinds, tris, insideKind);
+            StoneFaces.Part(parts, tris, 9);
+            PartLabels.Mark("Socket Inside", verts, tris);
+        }
+    }
+
+    // A flat ring facing <normal>, from radius <inner> out to <outer> round <centre>. <across> is
+    // one direction in its plane (any level one when the ring lies flat).
+    static void AppendFlatRing(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
+                               Vector3 centre, Vector3 normal, float inner, float outer, Vector3? across = null)
+    {
+        Vector3 e1 = across ?? Vector3.right;
+        Vector3 e2 = Vector3.Cross(normal, e1).normalized;
+        int start = verts.Count;
+        for (int i = 0; i <= Sides; i++)
+        {
+            float   a = i * Mathf.PI * 2f / Sides;
+            Vector3 o = e1 * Mathf.Cos(a) + e2 * Mathf.Sin(a);
+            verts.Add(centre + o * inner); norms.Add(normal); uvs.Add(new Vector2(o.x * inner, o.z * inner));
+            verts.Add(centre + o * outer); norms.Add(normal); uvs.Add(new Vector2(o.x * outer, o.z * outer));
+        }
+        for (int i = 0; i < Sides; i++)
+        {
+            int i0 = start + i * 2, o0 = i0 + 1, i1 = i0 + 2, o1 = i0 + 3;
+            AddTri(tris, verts, norms, i0, o0, o1);
+            AddTri(tris, verts, norms, i0, o1, i1);
+        }
+    }
+
+    // A round disc of <radius> round <centre>, facing <normal>.
+    static void AppendDisc(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
+                           Vector3 centre, Vector3 normal, Vector3 across, float radius)
+    {
+        Vector3 e2 = Vector3.Cross(normal, across).normalized;
+        int c0 = verts.Count;
+        verts.Add(centre); norms.Add(normal); uvs.Add(Vector2.zero);
+        for (int i = 0; i <= Sides; i++)
+        {
+            float   a = i * Mathf.PI * 2f / Sides;
+            Vector3 o = (across * Mathf.Cos(a) + e2 * Mathf.Sin(a)) * radius;
+            verts.Add(centre + o); norms.Add(normal); uvs.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius);
+        }
+        for (int i = 0; i < Sides; i++)
+            AddTri(tris, verts, norms, c0, c0 + 1 + i, c0 + 2 + i);
+    }
+
+    // A tube of <radius> along <axis> from <from> to <to> past <centre>, its faces looking out
+    // (or in, for a bore).
+    static void AppendTube(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
+                           Vector3 centre, Vector3 axis, Vector3 across, float radius, float from, float to,
+                           bool outward)
+    {
+        Vector3 e2 = Vector3.Cross(axis, across).normalized;
+        int start = verts.Count;
+        for (int i = 0; i <= Sides; i++)
+        {
+            float   a = i * Mathf.PI * 2f / Sides;
+            Vector3 o = across * Mathf.Cos(a) + e2 * Mathf.Sin(a);
+            Vector3 n = outward ? o : -o;
+            float   u = a * radius;
+            verts.Add(centre + axis * from + o * radius); norms.Add(n); uvs.Add(new Vector2(u, from));
+            verts.Add(centre + axis * to   + o * radius); norms.Add(n); uvs.Add(new Vector2(u, to));
+        }
+        for (int i = 0; i < Sides; i++)
+        {
+            int b0 = start + i * 2, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
+            AddTri(tris, verts, norms, b0, t0, t1);
+            AddTri(tris, verts, norms, b0, t1, b1);
+        }
+    }
+
+    /// <summary>
+    /// The cap on top of the orb — the orb seat the other way up: its foot of Cap Radius sitting on
+    /// the orb's surface, in to Cap Top Radius at its flat top — and the top lollipop standing on
+    /// it, or sunk into the orb by its foot's rim when there is no cap. A cap wider than the orb
+    /// closes over is closed underneath too.
+    /// </summary>
+    void AppendTopLollipop(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
+                           List<float> kinds, List<int> parts, List<TowerScalePart> towerParts,
+                           RiverRunShadingSettings shading, Vector3 orbCentre, float meet)
+    {
+        const string capLabel = "Cap", stemLabel = "Top Lollipop Stem", baseLabel = "Top Lollipop Base",
+                     orbLabel = "Top Lollipop Orb";
+        var capKind = shading != null ? shading.towerCap : StoneFaceKind.D;
+        var top     = TopLollipop();
+        float orbY  = OrbCentreY;
+
+        StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
+        if (capHeight > 0f)
+        {
+            float   capR = Mathf.Max(0.001f, capRadius);
+            Vector3 foot = orbCentre + Vector3.up * OrbLift(capR);
+            if (capR >= meet)
+            {
+                int centre = verts.Count;
+                verts.Add(foot); norms.Add(Vector3.down); uvs.Add(Vector2.zero);
+                for (int i = 0; i <= Sides; i++)
+                {
+                    float   a = i * Mathf.PI * 2f / Sides;
+                    Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * capR;
+                    verts.Add(foot + d); norms.Add(Vector3.down); uvs.Add(new Vector2(d.x, d.z));
+                }
+                for (int i = 0; i < Sides; i++)
+                    AddTri(tris, verts, norms, centre, centre + 1 + i, centre + 2 + i);
+                StoneFaces.Tag(kinds, tris, capKind);
+                StoneFaces.Part(parts, tris, 6);
+                PartLabels.Mark(capLabel, verts, tris);
+            }
+            AppendRing(verts, norms, uvs, tris, kinds, parts, 6, ref foot, capR, Mathf.Max(0.001f, capTopRadius),
+                       capHeight, true, capKind, capKind, capLabel);
+            StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
+        }
+
+        if (top == null) return;
+        Vector3 basePos = orbCentre + Vector3.up * (TopLollipopFootY(top) - orbY);
+        top.Append(verts, norms, uvs, tris, basePos, kinds, RiverRunShadingSettings.ForTopLollipop(shading), parts,
+                   stemLabel: stemLabel, tierLabel: baseLabel, orbLabel: orbLabel,
+                   seatLabel: stemLabel, doughnutLabel: orbLabel);
+        StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
+    }
+
+    // Procedural Generation > Complexity — were fixed at 20 (round the doughnut) and 10 (round its ring).
+    static int DoughnutSides     => GeneratedMeshComplexity.Current.TowerDoughnutSides;
+    static int DoughnutTubeSides => GeneratedMeshComplexity.Current.TowerDoughnutTubeSides;
+
+    /// <summary>
+    /// The doughnut in place of the orb: a ring standing upright like a wheel round
+    /// <paramref name="centre"/>, its hole looking forward (along z) turned by Hole Angle round the
+    /// upright, Orb Radius out to its outside, Doughnut Thickness its depth, and Hole Scale sizing
+    /// the hole (the ring's cut goes oval when the hole is scaled). Its seam runs round the ring at
+    /// the very bottom, where the stem comes in. Never broken — Destruction is the sphere's.
+    /// </summary>
+    void AppendDoughnut(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
+                        List<float> kinds, List<int> parts, List<TowerScalePart> towerParts,
+                        Vector3 centre, StoneFaceKind kind, string label)
+    {
+        StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
+
+        float t  = DoughnutTube;                           // half its depth, front to back
+        float tw = DoughnutTubeWide;                       // half its width, hole to outside
+        float Rm = Mathf.Max(0.001f, orbRadius) - tw;      // out to the middle of the ring
+        float uvT = (t + tw) * 0.5f;
+
+        Quaternion turn    = Quaternion.Euler(0f, doughnutHoleAngle, 0f);
+        Vector3    right   = turn * Vector3.right;
+        Vector3    forward = turn * Vector3.forward;
+
+        int start = verts.Count, cols = DoughnutTubeSides + 1;
+        for (int i = 0; i <= DoughnutSides; i++)
+        {
+            float   a   = i * Mathf.PI * 2f / DoughnutSides;                  // 0 at the bottom
+            Vector3 outward = right * Mathf.Sin(a) + Vector3.down * Mathf.Cos(a); // out from the hole
+            for (int j = 0; j <= DoughnutTubeSides; j++)
+            {
+                float   b  = j * Mathf.PI * 2f / DoughnutTubeSides;
+                float   cb = Mathf.Cos(b), sb = Mathf.Sin(b);
+                Vector3 n  = (outward * (cb * t) + forward * (sb * tw)).normalized;
+                verts.Add(centre + outward * (Rm + cb * tw) + forward * (sb * t));
+                norms.Add(n);
+                uvs.Add(new Vector2(a * Rm, b * uvT));
+            }
+        }
+        for (int i = 0; i < DoughnutSides; i++)
+        {
+            for (int j = 0; j < DoughnutTubeSides; j++)
+            {
+                int p = start + i * cols + j, q = p + 1;
+                int s = p + cols,             u = s + 1;
+                AddTri(tris, verts, norms, p, q, u);
+                AddTri(tris, verts, norms, p, u, s);
+            }
+        }
+
+        StoneFaces.Tag(kinds, tris, kind);
+        StoneFaces.Part(parts, tris, 0);
+        StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
+        PartLabels.Mark(label, verts, tris);
     }
 
     /// <summary>
@@ -449,12 +1018,17 @@ public class LollipopTower
 
     /// <summary>
     /// The orb, centred on <paramref name="orbCentre"/>: whole, or — with Destruction on — the
-    /// hollow shell with its holes, and the inner lollipop when that is on.
+    /// hollow shell with its holes, and the inner lollipop when that is on. Only the orb's outside
+    /// is marked Orb in <paramref name="towerParts"/>: the inside, the hole edge and the inner
+    /// lollipop are parts of their own.
     /// </summary>
     void AppendOrbPart(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
                        List<float> kinds, List<int> parts, RiverRunShadingSettings shading,
-                       Vector3 orbCentre, float R, string orbLabel)
+                       Vector3 orbCentre, float R, string orbLabel,
+                       List<TowerScalePart> towerParts = null)
     {
+        StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
+
         var orbKind = shading != null ? shading.towerOrb : StoneFaceKind.Auto;
         if (!destruction)
         {
@@ -462,16 +1036,19 @@ public class LollipopTower
 
             StoneFaces.Tag(kinds, tris, orbKind);
             StoneFaces.Part(parts, tris, 0);
+            StoneFaces.TowerPart(towerParts, tris, TowerScalePart.Orb);
             PartLabels.Mark(orbLabel, verts, tris);
             return;
         }
 
         var insideKind = shading != null ? shading.towerOrbInside   : StoneFaceKind.D;
         var edgeKind   = shading != null ? shading.towerOrbHoleEdge : StoneFaceKind.D;
-        AppendBrokenOrb(verts, norms, uvs, tris, kinds, parts, orbCentre, R, orbKind, insideKind, edgeKind);
+        AppendBrokenOrb(verts, norms, uvs, tris, kinds, parts, orbCentre, R, orbKind, insideKind, edgeKind,
+                        towerParts);
 
         if (innerLollipop)
             AppendInnerLollipop(verts, norms, uvs, tris, kinds, parts, shading, orbCentre, R);
+        StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
     }
 
     /// <summary>
@@ -490,6 +1067,8 @@ public class LollipopTower
         var inner = innerLollipopPreset.Build();
         inner.destruction   = false;
         inner.innerLollipop = false;
+        inner.topLollipop   = false;
+        inner.pipeConnectors = new List<PipeConnector>();
 
         float Ri     = R - Mathf.Clamp(holeEdgeThickness, 0.001f, R * 0.9f);
         float height = Mathf.Max(0.001f, inner.TopY);
@@ -510,12 +1089,14 @@ public class LollipopTower
         inner.Scaled(scale).Append(verts, norms, uvs, tris, basePos, kinds,
                                    RiverRunShadingSettings.ForInnerLollipop(shading), parts,
                                    stemLabel: "Inner Lollipop Stem", tierLabel: "Inner Lollipop Base",
-                                   orbLabel: "Inner Lollipop Orb");
+                                   orbLabel: "Inner Lollipop Orb",
+                                   seatLabel: "Inner Lollipop Stem", doughnutLabel: "Inner Lollipop Orb");
     }
 
-    const int ShellSides = 96;    // the broken orb's grid, round it
-    const int ShellRings = 48;    // and top to bottom
-    const int EdgeSteps  = 256;   // each hole's edge, looked up round it
+    // Procedural Generation > Complexity — were fixed at 96, 48 and 256.
+    static int ShellSides => GeneratedMeshComplexity.Current.TowerBrokenOrbSides;   // the broken orb's grid, round it
+    static int ShellRings => GeneratedMeshComplexity.Current.TowerBrokenOrbRings;   // and top to bottom
+    static int EdgeSteps  => GeneratedMeshComplexity.Current.TowerHoleEdgeSteps;    // each hole's edge, looked up round it
 
     /// <summary>
     /// The orb with Destruction on: a hollow shell of radius <paramref name="R"/>, its inside
@@ -527,7 +1108,8 @@ public class LollipopTower
     /// </summary>
     void AppendBrokenOrb(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
                          List<float> kinds, List<int> parts, Vector3 centre, float R,
-                         StoneFaceKind orbKind, StoneFaceKind insideKind, StoneFaceKind edgeKind)
+                         StoneFaceKind orbKind, StoneFaceKind insideKind, StoneFaceKind edgeKind,
+                         List<TowerScalePart> towerParts = null)
     {
         float Ri  = R - Mathf.Clamp(holeEdgeThickness, 0.001f, R * 0.9f);
         var   cut = new HoleCut(Holes);
@@ -622,11 +1204,13 @@ public class LollipopTower
         AppendShell(R, 1f);
         StoneFaces.Tag(kinds, tris, orbKind);
         StoneFaces.Part(parts, tris, 0);
+        StoneFaces.TowerPart(towerParts, tris, TowerScalePart.Orb);
         PartLabels.Mark("Orb", verts, tris);
 
         AppendShell(Ri, -1f);
         StoneFaces.Tag(kinds, tris, insideKind);
         StoneFaces.Part(parts, tris, 0);
+        StoneFaces.TowerPart(towerParts, tris, TowerScalePart.None);
         PartLabels.Mark("Orb Inside", verts, tris);
 
         // ── Edge band: walked round each opening, outside edge to inside edge, facing into the hole ──
@@ -818,11 +1402,6 @@ public class LollipopTower
         return x - Mathf.Floor(x);
     }
 
-    /// <summary>
-    /// The orb's centre, measured up from the tower's base — where the stem's top edge meets its
-    /// surface. A turret's head turns about this point.
-    /// </summary>
-    public float OrbCentreY => TopY - Mathf.Max(0.001f, orbRadius);
 
     /// <summary>A sphere of radius <paramref name="R"/> round <paramref name="centre"/>.</summary>
     public static void AppendOrb(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,

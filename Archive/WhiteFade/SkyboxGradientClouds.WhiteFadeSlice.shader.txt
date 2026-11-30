@@ -1,0 +1,26 @@
+                    if (fd <= 0.0) continue;
+
+                    float2 uv = float2(dot(r, right), dot(r, up)) / (fd * p.zw) * 0.5 + 0.5;
+                    if (any(uv < 0.0) || any(uv > 1.0)) continue;
+
+                    float2 cellXY = float2(fmod(cell, grid), floor(cell / grid));
+                    float2 auv    = (cellXY + lerp(_AtlasPad, 1.0 - _AtlasPad, uv)) / grid;
+                    half4  cloud  = SAMPLE_TEXTURE2D_LOD(_CloudAtlas, sampler_CloudAtlas, auv, 0);
+
+                    col = lerp(col, cloud.rgb, cloud.a * _CloudOpacity);
+                }
+
+                // The white fade. The sky is endlessly far from the boat, so it is past Radius
+                // everywhere: the full fade at Opacity, as the far landscape gets. The picture is
+                // read through a point 1 m out along this direction, which lands on the same spot
+                // of the screen. No rising gradient — the sky has no world height.
+                float4 picture = WhiteFadeScreenPicture(_WorldSpaceCameraPos + d);
+                col = lerp(col, lerp(col, picture.rgb, picture.a), _WhiteFadeOpacity * _WhiteFadeSky);
+                col = WhiteFadeSaturate(col, _WhiteFadeSky);
+
+                return half4(col, 1.0);
+            }
+            ENDHLSL
+        }
+    }
+    Fallback Off

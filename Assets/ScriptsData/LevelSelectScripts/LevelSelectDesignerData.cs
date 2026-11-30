@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Serialization;
 
 [CreateAssetMenu(fileName = "LevelSelectDesignerData", menuName = "Level Select/Designer Data")]
-public class LevelSelectDesignerData : ScriptableObject
+public partial class LevelSelectDesignerData : ScriptableObject
 {
     public enum NodeType { Waypoint, JunctionSplit, ArenaEnd, ShopEnd }
     public enum SegmentType { MainRiver, PrimaryBranch, Secondary, Tertiary }
@@ -16,6 +16,12 @@ public class LevelSelectDesignerData : ScriptableObject
     /// onto it.
     /// </summary>
     public enum RunType { StructuralRiverRun, LandscapeNaturalRiverRun }
+
+    /// <summary>
+    /// How a wall or a lake is laid out from above. Free Shape runs through its nodes as they were
+    /// drawn; Round makes it a circle round a centre, its nodes standing on the circle.
+    /// </summary>
+    public enum OutlineShape { FreeShape, Round }
 
     /// <summary>The four sides of a pool a river can come in on. North is +Z, east is +X.</summary>
     public enum Compass { North, East, South, West }
@@ -77,6 +83,13 @@ public class LevelSelectDesignerData : ScriptableObject
         public CinematicStart cinematicStart  = CinematicStart.SailInto;
         public string         cinematicPrompt = "Look";
         [Min(0f)] public float cinematicReach = 3f;
+
+        [Tooltip("Press E only: the Event (EventLibrary id) pressing E here triggers. Empty = none.")]
+        public string cinematicTriggersEvent = "";
+
+        [Tooltip("The Event (EventLibrary id) that has to have been triggered before this cinematic plays " +
+                 "(Sail Into Box or Press E). Empty = no condition.")]
+        public string cinematicNeedsEvent = "";
         // Pin Cameras: the preset's cameras, orbit points and end cameras move with this node.
         // cinematicPinnedAt is where the node stood when they were last moved — the next move
         // shifts them by the difference.
@@ -99,6 +112,8 @@ public class LevelSelectDesignerData : ScriptableObject
         // (+ = down it), keeping its size.
         public float                             cameraInfluenceBoxOffsetAcross;
         public float                             cameraInfluenceBoxOffsetAlong;
+        // The box turned about its own centre, in degrees, in the river's frame (X tips it, Y turns it, Z rolls it).
+        public Vector3                           cameraInfluenceBoxRotation;
         [Min(0f)] public float                   cameraInfluenceFade   = 1f;
         // Where boxes overlap, the lowest number wins (1 beats 2); the same number = the strongest pull.
         [Min(1)] public int                      cameraInfluencePriority = 1;
@@ -111,7 +126,7 @@ public class LevelSelectDesignerData : ScriptableObject
         // Cut: straight to the camera and back (Cut), or moving there and back over Transition Time.
         public LevelSelectCameraInfluence.Blend  cameraInfluenceBlend  = LevelSelectCameraInfluence.Blend.Cut;
         [Min(0f)] public float                   cameraInfluenceTransitionTime = 1f;
-        // In the box: the fog full at this distance instead of the world's White Fade Radius, and the
+        // In the box: the fog full at this distance instead of the world's Plane 2 Distant Fade Radius, and the
         // depth of field focused on the camera's View Target (a scene object, kept on the camera itself).
         public bool                              cameraInfluenceOverrideFog;
         [Min(0f)] public float                   cameraInfluenceFogDistance;
@@ -119,7 +134,13 @@ public class LevelSelectDesignerData : ScriptableObject
         // Cut: the depth of field focuses on the boat instead, kept on it as it moves.
         // On by default; Focus On View Target, when on, wins over it.
         public bool                              cameraInfluenceFocusTrackBoat = true;
+        // In the box: the background fully blurred from this far in front of the camera back. 0 = off.
+        [Min(0f)] public float                   cameraInfluenceBlurDistance;
         public Vector3                           cameraInfluencePinnedAt;
+        // The View Target is an empty point Set View Target made (CameraInfluenceViewTarget_<node> under
+        // CAMERAINFLUENCES), standing here — built again from this spot if it goes. Moves with the node.
+        public bool                              cameraInfluenceViewPoint;
+        public Vector3                           cameraInfluenceViewPointAt;
     }
 
     public enum CinematicStart { SailInto, PressKey }
@@ -174,6 +195,13 @@ public class LevelSelectDesignerData : ScriptableObject
                  "Seen from above the path keeps its curves.")]
         [Range(0f, 1f)] public float angularHeights;
 
+        [Tooltip("River Walkway set on the whole path: from Offset along the path, for Length. A " +
+                 "node with River Walkway ticked overrides it from that node to the next node.")]
+        public DesignerPathWalkway pathWalkway = new();
+
+        [Tooltip("River Walkway 2 set on the whole path, the same way as River Walkway.")]
+        public DesignerPathWalkway pathWalkway2 = new();
+
         [Tooltip("Lets this path's river run shape the landscape around it.")]
         public bool landscapeInfluence;
 
@@ -225,6 +253,16 @@ public class LevelSelectDesignerData : ScriptableObject
                  "plain vertical wall.")]
         [Min(0f)] public float outerFlare;
 
+        [Tooltip("Landscape Natural River Run only. How far, in world units, each bank wobbles in " +
+                 "and out at the waterline — each bank on its own noise. The rim's outer edge stays " +
+                 "put, and the wobble eases out at the run's ends, junction mouths, rim nodes, " +
+                 "bridges, archways and portholes. 0 is a straight bank.")]
+        [Min(0f)] public float bankNoise;
+
+        [Tooltip("Landscape Natural River Run only. How far along the river, in world units, one " +
+                 "wobble of the Bank Noise runs — and how far it takes to ease out.")]
+        [Min(0.1f)] public float bankNoiseLength = 4f;
+
         [Tooltip("Gives this path's water its own colour in place of the Level Select River " +
                  "Tuner's Water Colour. The lines, grain and depth still go on over it.")]
         public bool waterColourOverride;
@@ -242,8 +280,13 @@ public class LevelSelectDesignerData : ScriptableObject
         public string riverPathId;   // path the junction was clicked on (mid-stream)
         public string branchPathId;  // path extruded from the junction node (branch)
 
+        [Tooltip("No longer used (2026-11-10): a crossroads is found from the rivers at the node " +
+                 "and built as a square hub. Kept only so older data still loads.")]
+        [HideInInspector] public string mirrorBranchPathId;
+
         [Tooltip("The lead-in nodes this junction placed beside it — one either side on the " +
-                 "river running through, one on the branch — all at the junction's height.")]
+                 "river running through, one on the branch (and one on the mirror branch) — all " +
+                 "at the junction's height.")]
         public List<JunctionLeadIn> leadIns = new();
     }
 
@@ -320,6 +363,44 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("How far out past this door the boat appears when the player leaves the level " +
                  "by it, facing away from the door.")]
         [Min(0f)] public float boatSpawnDistance = 3f;
+
+        [Tooltip("What the Enter prompt reads at this door. Empty = \"Enter\" and the level's name.")]
+        public string enterPrompt = "";
+
+        [Tooltip("How near the boat has to be to this door to be offered Enter, flat across the " +
+                 "water. Also the door's trigger sphere, where souls are counted into the level.")]
+        [Min(0f)] public float enterReach = 2.87f;
+
+        [Tooltip("The Level Designer level this door leads into, and the door there the boat comes out of.")]
+        public DesignerDoorLink doorLink = new DesignerDoorLink();
+    }
+
+    /// <summary>
+    /// Where a door leads: another Level Designer level, and the door in it the boat comes out of —
+    /// one of that level's arena doors (its arena's node + entrance) or wall entrances (the wall's
+    /// id + its node's id).
+    /// </summary>
+    [Serializable]
+    public class DesignerDoorLink
+    {
+        [Tooltip("The Level Designer level this door leads into.")]
+        public LevelSelectDesignerData level;
+
+        public string arenaNodeId = "";
+        public int    entrance;
+        public string wallId      = "";
+        public string wallNodeId  = "";
+
+        /// <summary>Whether a door in the level has been picked.</summary>
+        public bool HasDoor => !string.IsNullOrEmpty(arenaNodeId) || !string.IsNullOrEmpty(wallId);
+
+        /// <summary>Leads somewhere: a level, and a door in it.</summary>
+        public bool IsSet => level != null && HasDoor;
+
+        /// <summary>The picked door, the way the doors in the level's scene name themselves.</summary>
+        public string DoorKey => !string.IsNullOrEmpty(arenaNodeId)
+            ? LevelSelectDoors.ArenaKey(arenaNodeId, entrance)
+            : LevelSelectDoors.WallKey(wallId, wallNodeId);
     }
 
     [Serializable]
@@ -378,12 +459,22 @@ public class LevelSelectDesignerData : ScriptableObject
         [Min(0.001f)] public float centreTowerScale = 1f;
 
         [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
-                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "Designation's Scale in the NomKabar Structure Material Tuner — grain, decals, normal maps and seam " +
                  "extent. Live. Kept with this placement, not saved into the preset.")]
         public bool centreTowerTextureScaleOverride;
 
         [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
         [Min(0.01f)] public float centreTowerTextureScale = 1f;
+
+        [Tooltip("Power Warp Effect: ticked, the screen pinches or bulges round this tower's orb — the tower " +
+                 "itself, the boat and the angel left unbent. How it bends is its Power Warp Preset, under the " +
+                 "tick. Kept with this placement, not saved into the preset.")]
+        public bool centreTowerPowerWarpEffect;
+
+        [Tooltip("How this tower's Power Warp bends the screen — pinch or bulge, radius, feather, " +
+                 "strength, brightness, fade time. Shared: every tower wearing it changes with it. None = no " +
+                 "warp. Kept with this placement, not saved into the preset.")]
+        public PowerWarpPreset centreTowerPowerWarpPreset;
 
         [Tooltip("Tick to give the river arriving at this arena's primary entrance its own " +
                  "overlap. Left off, it follows River Overlap in Procedural Generation.")]
@@ -405,6 +496,24 @@ public class LevelSelectDesignerData : ScriptableObject
                  "level by it, facing away from the door.")]
         [Min(0f)] public float boatSpawnDistance = 3f;
 
+        [Tooltip("What the Enter prompt reads at the primary door. Empty = \"Enter\" and the level's name.")]
+        public string enterPrompt = "";
+
+        [Tooltip("How near the boat has to be to the primary door to be offered Enter, flat across " +
+                 "the water. Also the door's trigger sphere, where souls are counted into the level.")]
+        [Min(0f)] public float enterReach = 2.87f;
+
+        [Tooltip("The Level Designer level the primary door leads into, and the door there the boat comes out of.")]
+        public DesignerDoorLink doorLink = new DesignerDoorLink();
+
+        /// <summary>Where door <paramref name="entranceIndex"/> of this arena leads. Null when it has no door.</summary>
+        public DesignerDoorLink DoorLinkAt(int entranceIndex)
+        {
+            if (entranceIndex == this.entranceIndex) return doorLink ??= new DesignerDoorLink();
+            var sec = secondaryEntrances?.Find(s => s != null && s.entranceIndex == entranceIndex);
+            return sec == null ? null : sec.doorLink ??= new DesignerDoorLink();
+        }
+
         // One entry per additional entrance beyond the primary (nodeId above)
         public List<DesignerArenaEntrance> secondaryEntrances = new List<DesignerArenaEntrance>();
 
@@ -417,6 +526,56 @@ public class LevelSelectDesignerData : ScriptableObject
 
         [Tooltip("The lead-in nodes this arena placed, one per entrance a river arrives at.")]
         public List<ArenaLeadIn> leadIns = new();
+
+        [Tooltip("This arena's locked doors, one entry per entrance that has been ticked Locked " +
+                 "(an entry left unticked keeps its prompt and reach for next time).")]
+        public List<DesignerDoorLock> doorLocks = new();
+
+        /// <summary>The lock on entrance <paramref name="entranceIndex"/>, or none.</summary>
+        public DesignerDoorLock DoorLockAt(int entranceIndex)
+            => doorLocks?.Find(l => l != null && l.entranceIndex == entranceIndex);
+
+        /// <summary>Whether entrance <paramref name="entranceIndex"/> is ticked Locked.</summary>
+        public bool IsDoorLocked(int entranceIndex) => DoorLockAt(entranceIndex) is { locked: true };
+    }
+
+    /// <summary>
+    /// A lock on one arena entrance: the door lets nothing in until it is unlocked by pressing E at
+    /// it. With a Needs Event, E is offered only once that Event has been triggered; without one,
+    /// straight away.
+    /// </summary>
+    [Serializable]
+    public class DesignerDoorLock
+    {
+        [Tooltip("Index into GridData.entrances for the door this locks.")]
+        public int entranceIndex = -1;
+
+        [Tooltip("Whether the door is locked.")]
+        public bool locked;
+
+        [Tooltip("What the prompt reads at the door. The key is added by the prompt itself.")]
+        public string prompt = "Unlock the door";
+
+        [Tooltip("How near the boat has to be to the door, measured flat across the water.")]
+        [Min(0f)] public float radius = 3f;
+
+        [Tooltip("Pressing E to unlock the door also plays a camera sequence.")]
+        public bool unlockCinematic;
+
+        [Tooltip("The camera sequence played as the door is unlocked.")]
+        public CameraSequencePreset unlockCinematicPreset;
+
+        // Same as a node's Pin Cameras: the preset's cameras move with the door's node.
+        // unlockCinematicPinnedAt is where that node stood when they were last moved.
+        public bool    unlockCinematicPinCameras;
+        public Vector3 unlockCinematicPinnedAt;
+
+        [Tooltip("The Event (EventLibrary id) that has to have been triggered before E unlocks the " +
+                 "door. Empty = E unlocks it straight away.")]
+        public string needsEvent = "";
+
+        [Tooltip("The Event (EventLibrary id) unlocking the door triggers. Empty = none.")]
+        public string triggersEvent = "";
     }
 
     /// <summary>
@@ -492,6 +651,13 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("How far below the water surface the soul fish gate's foot goes, so nothing swims under it.")]
         [Min(0f)] public float gateDrop = 0.1f;
 
+        [Tooltip("The soul fish gate stops the boat until it is opened.")]
+        public bool gateBlocksBoat;
+
+        [Tooltip("The soul fish gate holds this pool's fish in until it is opened. Off: they go as soon " +
+                 "as the soul juice reaches their path.")]
+        public bool gateBlocksSouls = true;
+
         [Tooltip("The souls circling in this pool when it is a Soul Fish Area — claimed here, so no level or " +
                  "route can take them too.")]
         public List<SoulData> soulFishAreaSouls = new List<SoulData>();
@@ -524,12 +690,22 @@ public class LevelSelectDesignerData : ScriptableObject
         [Min(0.001f)] public float towerScale = 1f;
 
         [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
-                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "Designation's Scale in the NomKabar Structure Material Tuner — grain, decals, normal maps and seam " +
                  "extent. Live. Kept with this placement, not saved into the preset.")]
         public bool towerTextureScaleOverride;
 
         [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
         [Min(0.01f)] public float towerTextureScale = 1f;
+
+        [Tooltip("Power Warp Effect: ticked, the screen pinches or bulges round this tower's orb — the tower " +
+                 "itself, the boat and the angel left unbent. How it bends is its Power Warp Preset, under the " +
+                 "tick. Kept with this placement, not saved into the preset.")]
+        public bool towerPowerWarpEffect;
+
+        [Tooltip("How this tower's Power Warp bends the screen — pinch or bulge, radius, feather, " +
+                 "strength, brightness, fade time. Shared: every tower wearing it changes with it. None = no " +
+                 "warp. Kept with this placement, not saved into the preset.")]
+        public PowerWarpPreset towerPowerWarpPreset;
 
         [Tooltip("Whether the angel lands on top of the tower on this island.")]
         public DesignerPerch towerPerch = new DesignerPerch();
@@ -576,6 +752,9 @@ public class LevelSelectDesignerData : ScriptableObject
         // is where the pool's node stood when they were last moved.
         public bool    towerCinematicPinCameras;
         public Vector3 towerCinematicPinnedAt;
+
+        [Tooltip("Soul juice tank: the Event (EventLibrary id) letting its souls out triggers. Empty = none.")]
+        public string towerTriggersEvent = "";
     }
 
     /// <summary>
@@ -610,7 +789,7 @@ public class LevelSelectDesignerData : ScriptableObject
 
     // Which way an outpost's slope runs along the walkway from its opening, looking down the
     // path the way it was drawn.
-    public enum OutpostSlopeWay { Downstream, Upstream }
+    public enum OutpostSlopeWay { Downstream, Upstream, Front }
 
     /// <summary>
     /// A square block standing beside a river run — an installation outpost. It is placed at a
@@ -693,6 +872,14 @@ public class LevelSelectDesignerData : ScriptableObject
         public bool TowerOnAColumn => (columnDownstream && towerOnDownstream) ||
                                       (columnUpstream   && towerOnUpstream);
 
+        [Tooltip("Round holes bored into the solid block, from its river face or its back face. " +
+                 "Saved in the outpost preset.")]
+        public List<DesignerOutpostPorthole> portholes = new();
+
+        [Tooltip("Carvings from the Wall Carving Library on the block's outside faces. Saved in the " +
+                 "outpost preset.")]
+        public List<DesignerOutpostCarving> carvings = new();
+
         // The opening and its slope stay with the placement, not the preset: they are only built
         // where a river walkway runs along this bank.
 
@@ -711,8 +898,8 @@ public class LevelSelectDesignerData : ScriptableObject
                  "front of the opening, then straight down along the walkway.")]
         public bool slope = false;
 
-        [Tooltip("Which way the slope runs along the walkway from the opening, looking down the " +
-                 "path the way it was drawn.")]
+        [Tooltip("Which way the slope runs from the opening: along the walkway down or up the " +
+                 "path the way it was drawn, or Front — straight out from the face toward the river.")]
         public OutpostSlopeWay slopeWay = OutpostSlopeWay.Downstream;
 
         [Tooltip("How long the flat part is, measured from the far edge of the opening — never " +
@@ -749,12 +936,22 @@ public class LevelSelectDesignerData : ScriptableObject
         [Min(0.001f)] public float towerScale = 1f;
 
         [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
-                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "Designation's Scale in the NomKabar Structure Material Tuner — grain, decals, normal maps and seam " +
                  "extent. Live. Kept with this placement, not saved into the preset.")]
         public bool towerTextureScaleOverride;
 
         [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
         [Min(0.01f)] public float towerTextureScale = 1f;
+
+        [Tooltip("Power Warp Effect: ticked, the screen pinches or bulges round this tower's orb — the tower " +
+                 "itself, the boat and the angel left unbent. How it bends is its Power Warp Preset, under the " +
+                 "tick. Kept with this placement, not saved into the preset.")]
+        public bool towerPowerWarpEffect;
+
+        [Tooltip("How this tower's Power Warp bends the screen — pinch or bulge, radius, feather, " +
+                 "strength, brightness, fade time. Shared: every tower wearing it changes with it. None = no " +
+                 "warp. Kept with this placement, not saved into the preset.")]
+        public PowerWarpPreset towerPowerWarpPreset;
 
         [Tooltip("Whether the angel lands on top of this outpost's tower.")]
         public DesignerPerch towerPerch = new DesignerPerch();
@@ -778,8 +975,95 @@ public class LevelSelectDesignerData : ScriptableObject
             copy.turret     = turret?.Clone();
             copy.towerPerch = towerPerch?.Clone();
             copy.bothLeft   = bothLeft?.Clone();
+            copy.portholes  = ClonePortholes(portholes);
+            copy.carvings   = CloneCarvings(carvings);
             return copy;
         }
+
+        /// <summary>A copy of a carving list, each carving its own — never shared with the original.</summary>
+        public static List<DesignerOutpostCarving> CloneCarvings(List<DesignerOutpostCarving> list)
+            => list == null ? new List<DesignerOutpostCarving>()
+                            : list.FindAll(c => c != null).ConvertAll(c => c.Clone());
+
+        /// <summary>A copy of a porthole list, each porthole its own — never shared with the original.</summary>
+        public static List<DesignerOutpostPorthole> ClonePortholes(List<DesignerOutpostPorthole> list)
+            => list == null ? new List<DesignerOutpostPorthole>()
+                            : list.FindAll(h => h != null).ConvertAll(h => h.Clone());
+    }
+
+    /// <summary>Which face of an outpost's block a porthole is bored into.</summary>
+    public enum OutpostPortholeFace { RiverFace, BackFace }
+
+    /// <summary>
+    /// A porthole on an installation outpost: a round hole bored straight into the solid block
+    /// under its floor, from the face toward the river or the back face, as deep as its Bore Depth
+    /// — right through and out of the other face when that reaches it. The river porthole's
+    /// settings, plus which face and how deep.
+    /// </summary>
+    [Serializable]
+    public class DesignerOutpostPorthole
+    {
+        [Tooltip("Whether the porthole is on. Kept when off, so its settings come back.")]
+        public bool enabled = true;
+
+        [Tooltip("Which face it is bored into: the one toward the river, or the back face.")]
+        public OutpostPortholeFace face = OutpostPortholeFace.RiverFace;
+
+        [Tooltip("The porthole's radius. Kept small enough to fit in the block under its floor.")]
+        [Min(0f)] public float radius = 0.08f;
+
+        [Tooltip("How high the porthole's centre is above the river run's rim top. Kept so the " +
+                 "hole stays in the block under its floor.")]
+        public float height = 0.2f;
+
+        [Tooltip("Moves the porthole along the block from its middle — down the path the way it " +
+                 "was drawn when positive. Kept clear of the block's ends.")]
+        public float offsetAlong = 0f;
+
+        [Tooltip("How far it is bored in from its face. As deep as the block or more goes right " +
+                 "through and out of the other face.")]
+        [Min(0.001f)] public float boreDepth = 0.2f;
+
+        public DesignerOutpostPorthole Clone() => (DesignerOutpostPorthole)MemberwiseClone();
+    }
+
+    /// <summary>Which outside face of an outpost's block a carving is on.</summary>
+    public enum OutpostCarvingFace { RiverFace, BackFace, UpstreamEnd, DownstreamEnd }
+
+    /// <summary>
+    /// A carving on an installation outpost: a normal map from the Wall Carving Library on one of
+    /// the block's outside faces, drawn by the stone shader as a wall node's Carving is.
+    /// </summary>
+    [Serializable]
+    public class DesignerOutpostCarving
+    {
+        [Tooltip("Whether the carving is on. Kept when off, so its settings come back.")]
+        public bool enabled = true;
+
+        [Tooltip("Which carving, by its name in the Wall Carving Library.")]
+        public string carvingName = "";
+
+        [Tooltip("Which outside face it is on: toward the river, the back, or the end up or down the " +
+                 "path the way it was drawn.")]
+        public OutpostCarvingFace face = OutpostCarvingFace.RiverFace;
+
+        [Tooltip("How high the carving's middle is above the river run's rim top.")]
+        public float height = 0.2f;
+
+        [Tooltip("Moves the carving across its face from the middle — on the river and back faces " +
+                 "down the path the way it was drawn when positive; on the ends away from the river.")]
+        public float offsetAlong = 0f;
+
+        [Tooltip("How wide the carving is. Its height follows from the picture's shape.")]
+        [Min(0.0001f)] public float scale = 0.15f;
+
+        [Tooltip("How deep the carving's relief looks: 0 flat, 1 as the picture is drawn, above 1 deeper.")]
+        [Min(0f)] public float strength = 1f;
+
+        [Tooltip("How far the carving is turned about its middle, in degrees: clockwise as seen standing in front of the face, 0 upright.")]
+        public float rotation;
+
+        public DesignerOutpostCarving Clone() => (DesignerOutpostCarving)MemberwiseClone();
     }
 
     public enum StructureShape { Block, RoundColumn }
@@ -796,12 +1080,25 @@ public class LevelSelectDesignerData : ScriptableObject
     /// own, written onto it before it is used. It is never in <see cref="outposts"/>.
     /// </summary>
     [Serializable]
-    public class DesignerStructure
+    public class DesignerStructure : IIslandPiece
     {
         public string structureId;
 
         [Tooltip("Where its centre stands on the map.")]
         public Vector2 positionXZ;
+
+        Vector2 IIslandPiece.PositionXZ { get => positionXZ; set => positionXZ = value; }
+        [Tooltip("The island whose preset placement point stood this here — empty for a piece placed by hand.")]
+        [HideInInspector] public string islandId;
+        [HideInInspector] public string islandPointId;
+        string IIslandPiece.IslandId      { get => islandId;      set => islandId      = value; }
+        string IIslandPiece.IslandPointId { get => islandPointId; set => islandPointId = value; }
+        [Tooltip("The Scale of the island placement point that stood it — every size of its preset multiplied by it.")]
+        [HideInInspector] public float islandPointScale = 1f;
+
+        [Tooltip("The Freestanding Structure preset its settings come from — Edit it in the designer, and every " +
+                 "structure using it changes with it. None: its settings are its own.")]
+        public FreestandingStructurePreset structurePreset;
 
         [Tooltip("A rectangular block, or a round column.")]
         public StructureShape shape = StructureShape.Block;
@@ -842,12 +1139,22 @@ public class LevelSelectDesignerData : ScriptableObject
         [Min(0.001f)] public float towerScale = 1f;
 
         [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
-                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "Designation's Scale in the NomKabar Structure Material Tuner — grain, decals, normal maps and seam " +
                  "extent. Live. Kept with this placement, not saved into the preset.")]
         public bool towerTextureScaleOverride;
 
         [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
         [Min(0.01f)] public float towerTextureScale = 1f;
+
+        [Tooltip("Power Warp Effect: ticked, the screen pinches or bulges round this tower's orb — the tower " +
+                 "itself, the boat and the angel left unbent. How it bends is its Power Warp Preset, under the " +
+                 "tick. Kept with this placement, not saved into the preset.")]
+        public bool towerPowerWarpEffect;
+
+        [Tooltip("How this tower's Power Warp bends the screen — pinch or bulge, radius, feather, " +
+                 "strength, brightness, fade time. Shared: every tower wearing it changes with it. None = no " +
+                 "warp. Kept with this placement, not saved into the preset.")]
+        public PowerWarpPreset towerPowerWarpPreset;
 
         [Tooltip("Somewhere the angel can land — the top of the tower, or the structure's top.")]
         public DesignerPerch perch = new DesignerPerch();
@@ -860,7 +1167,7 @@ public class LevelSelectDesignerData : ScriptableObject
         public OcclusionStyle occlusionStyle;
 
         [Tooltip("Pushes fog away from it, with the FogMap's Rock numbers.")]
-        public bool fogRepel;
+        public bool fogRepel = true;
         [Tooltip("Uses Fog Repel Radius instead of the structure's own size.")]
         public bool fogRepelOverride;
         [Tooltip("The radius fog is held off from, when Override Radius is ticked.")]
@@ -902,6 +1209,10 @@ public class LevelSelectDesignerData : ScriptableObject
 
         [Tooltip("Which poster in the map's poster library it shows, by name.")]
         public string posterName;
+
+        [Tooltip("The Event (EventLibrary id) this triggers once its interaction has finished — a " +
+                 "puzzle only once solved. Empty = none.")]
+        public string triggersEvent = "";
 
         public DesignerInteract Clone() => (DesignerInteract)MemberwiseClone();
     }
@@ -951,9 +1262,30 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("What she says here. Split on \"/\" into one line per press.")]
         [TextArea(1, 4)] public string talkText = "";
 
+        [Tooltip("Talk branch: the Event (EventLibrary id) that decides which lines she says. Once " +
+                 "triggered she says the 'if triggered' lines instead. Empty = no branch.")]
+        public string talkBranchEvent = "";
+
+        [Tooltip("Talk branch: what she says once the branch's Event has been triggered. Split on \"/\".")]
+        [TextArea(1, 4)] public string talkTextIfTriggered = "";
+
+        [Tooltip("The Event (EventLibrary id) talking to her here triggers. Empty = none.")]
+        public string talkTriggersEvent = "";
+
         [Tooltip("How far her talk camera sits from her while she talks here, along its own view. " +
                  "0 = the distance authored on the angel prefab's camera.")]
         [Min(0f)] public float talkCameraDistance = 0f;
+
+        [Tooltip("This perch is one step of a Perch Chain. Perched on a step, she flies to the " +
+                 "any step of the chain the moment the boat enters that step's radius, and " +
+                 "stays with the chain until the boat enters a perch outside the group.")]
+        public bool chain = false;
+
+        [Tooltip("Which chain this perch belongs to. Steps sharing a group are one chain.")]
+        public string chainGroup = "";
+
+        [Tooltip("This perch's place in its chain. Kept for reference — she flies to any step.")]
+        public int chainStep = 1;
 
         public DesignerPerch Clone() => (DesignerPerch)MemberwiseClone();
     }
@@ -986,6 +1318,21 @@ public class LevelSelectDesignerData : ScriptableObject
     }
 
     /// <summary>
+    /// An Orb of Omalon dropped on the map (Add ▾ > Orbs of Omalon) — the collectable, built from
+    /// the Orb of Omalon prefab and sat on the water where it was dropped.
+    /// </summary>
+    [Serializable]
+    public class DesignerOrbOfOmalon
+    {
+        public string orbId;
+
+        [Tooltip("Where it sits on the map.")]
+        public Vector2 positionXZ;
+
+        public DesignerOrbOfOmalon Clone() => (DesignerOrbOfOmalon)MemberwiseClone();
+    }
+
+    /// <summary>
     /// A procedural spike standing in the landscape — the same generated rock the Grid Designer
     /// puts in a level (shape from a Spike Studio preset, size by a multiplier), but here it is
     /// part of the land rather than a rock in water: the preset's surface line (its y = 0) sits
@@ -995,12 +1342,19 @@ public class LevelSelectDesignerData : ScriptableObject
     /// collider.
     /// </summary>
     [Serializable]
-    public class DesignerSpike
+    public class DesignerSpike : IIslandPiece
     {
         public string spikeId;
 
         [Tooltip("Where it stands on the map.")]
         public Vector2 positionXZ;
+
+        Vector2 IIslandPiece.PositionXZ { get => positionXZ; set => positionXZ = value; }
+        [Tooltip("The island whose preset placement point stood this here — empty for a piece placed by hand.")]
+        [HideInInspector] public string islandId;
+        [HideInInspector] public string islandPointId;
+        string IIslandPiece.IslandId      { get => islandId;      set => islandId      = value; }
+        string IIslandPiece.IslandPointId { get => islandPointId; set => islandPointId = value; }
 
         [Tooltip("Shape this rock wears, authored in the Spike Studio. Presets live in " +
                  "Resources/Spikes. Unset falls back to the default shape.")]
@@ -1015,6 +1369,9 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("How it fades with Occlusion on: Whole Object fades all of it, Screen Circle only a " +
                  "soft circle round the boat on screen.")]
         public OcclusionStyle occlusionStyle;
+
+        [Tooltip("Pushes fog away from it, with the FogMap's Rock numbers.")]
+        public bool fogRepel = true;
 
         [Tooltip("Somewhere the angel can land — on the tip of this rock.")]
         public DesignerPerch perch = new DesignerPerch();
@@ -1033,12 +1390,19 @@ public class LevelSelectDesignerData : ScriptableObject
     /// landscape's own material. Starts as a copy of the Default NomKabarTree.
     /// </summary>
     [Serializable]
-    public class DesignerNomKabarTree
+    public class DesignerNomKabarTree : IIslandPiece
     {
         public string treeId;
 
         [Tooltip("Where it stands on the map.")]
         public Vector2 positionXZ;
+
+        Vector2 IIslandPiece.PositionXZ { get => positionXZ; set => positionXZ = value; }
+        [Tooltip("The island whose preset placement point stood this here — empty for a piece placed by hand.")]
+        [HideInInspector] public string islandId;
+        [HideInInspector] public string islandPointId;
+        string IIslandPiece.IslandId      { get => islandId;      set => islandId      = value; }
+        string IIslandPiece.IslandPointId { get => islandPointId; set => islandPointId = value; }
 
         [Tooltip("How far the whole tree is turned about its stem, in degrees.")]
         public float turn;
@@ -1053,6 +1417,9 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("The NomKabarTree preset this tree is built from — edit it with Edit in the designer, " +
                  "and this tree changes with it. Empty keeps the tree's own settings.")]
         public NomKabarTreePreset treePreset;
+
+        [Tooltip("Pushes fog away from it, with the FogMap's Rock numbers.")]
+        public bool fogRepel = true;
 
         [Tooltip("The angel lands on top of its highest TreeNodeEnd.")]
         public DesignerPerch perch = new DesignerPerch();
@@ -1073,12 +1440,19 @@ public class LevelSelectDesignerData : ScriptableObject
     /// Starts as a copy of the Default BlobStructure.
     /// </summary>
     [Serializable]
-    public class DesignerBlobStructure
+    public class DesignerBlobStructure : IIslandPiece
     {
         public string blobId;
 
         [Tooltip("Where it stands on the map.")]
         public Vector2 positionXZ;
+
+        Vector2 IIslandPiece.PositionXZ { get => positionXZ; set => positionXZ = value; }
+        [Tooltip("The island whose preset placement point stood this here — empty for a piece placed by hand.")]
+        [HideInInspector] public string islandId;
+        [HideInInspector] public string islandPointId;
+        string IIslandPiece.IslandId      { get => islandId;      set => islandId      = value; }
+        string IIslandPiece.IslandPointId { get => islandPointId; set => islandPointId = value; }
 
         [Tooltip("How far the whole structure is turned about its centre, in degrees.")]
         public float turn;
@@ -1094,6 +1468,9 @@ public class LevelSelectDesignerData : ScriptableObject
                  "and this one changes with it. Empty keeps its own settings.")]
         public BlobStructurePreset blobPreset;
 
+        [Tooltip("Pushes fog away from it, with the FogMap's Rock numbers.")]
+        public bool fogRepel = true;
+
         public DesignerBlobStructure Clone()
         {
             var copy = (DesignerBlobStructure)MemberwiseClone();
@@ -1108,12 +1485,19 @@ public class LevelSelectDesignerData : ScriptableObject
     /// lollipop settings give it.
     /// </summary>
     [System.Serializable]
-    public class DesignerStructureSphere
+    public class DesignerStructureSphere : IIslandPiece
     {
         public string sphereId;
 
         [Tooltip("Where it stands on the map.")]
         public Vector2 positionXZ;
+
+        Vector2 IIslandPiece.PositionXZ { get => positionXZ; set => positionXZ = value; }
+        [Tooltip("The island whose preset placement point stood this here — empty for a piece placed by hand.")]
+        [HideInInspector] public string islandId;
+        [HideInInspector] public string islandPointId;
+        string IIslandPiece.IslandId      { get => islandId;      set => islandId      = value; }
+        string IIslandPiece.IslandPointId { get => islandPointId; set => islandPointId = value; }
 
         [Tooltip("How far the sphere is turned about its centre, in degrees — which way its holes face.")]
         public float turn;
@@ -1127,7 +1511,7 @@ public class LevelSelectDesignerData : ScriptableObject
         [Min(0.001f)] public float scale = 1f;
 
         [Tooltip("Texture Scale Override: on, this sphere's stone takes the Scale beside it in place of its " +
-                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "Designation's Scale in the NomKabar Structure Material Tuner — grain, decals, normal maps and seam " +
                  "extent. Live. Kept with this placement, not saved into the preset.")]
         public bool textureScaleOverride;
 
@@ -1143,6 +1527,9 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("The lollipop tower preset this sphere is built from — edit it with Edit in the designer, " +
                  "and this one changes with it. Empty keeps its own settings.")]
         public LollipopTowerPreset towerPreset;
+
+        [Tooltip("Pushes fog away from it, with the FogMap's Rock numbers.")]
+        public bool fogRepel = true;
 
         public DesignerStructureSphere Clone()
         {
@@ -1190,9 +1577,19 @@ public class LevelSelectDesignerData : ScriptableObject
                  "1 = its height above the ground at every point, rising and falling with the hills.")]
         [Range(0f, 1f)] public float landscapeInfluence = 1f;
 
+        [Tooltip("How much this sheet follows the generated rivers under it — their rims, channels, " +
+                 "pools and water. 0 = the rivers make no difference; 1 = its height above the " +
+                 "river geometry wherever a river is under it, dipping into the channels and " +
+                 "rising over the rims.")]
+        [Range(0f, 1f)] public float riverInfluence;
+
         [Tooltip("Mesh smoothing passes. Each pass moves every point of the sheet towards the " +
                  "average of its neighbours, rounding off the creases between the squares. 0 = none.")]
         [Range(0, 20)] public int smoothing = 1;
+
+        [Tooltip("How far above the river water this sheet is held wherever water is under it, in " +
+                 "world units. 0 = right at the water's surface.")]
+        [Min(0f)] public float fogLiftOffWater;
 
         [Tooltip("How many fog masses are kept alive round the boat while it is in this zone, in " +
                  "place of the Fog Map's Blob Count. 0 = the Fog Map's (zones made before this " +
@@ -1254,6 +1651,48 @@ public class LevelSelectDesignerData : ScriptableObject
             other != null && Mathf.Approximately(width, other.width) &&
             Mathf.Approximately(height, other.height) && occlusion == other.occlusion &&
             occlusionStyle == other.occlusionStyle;
+    }
+
+    /// <summary>
+    /// A river walkway set on a whole path: built from <see cref="offset"/> along the path (from
+    /// its first node) for <see cref="length"/>. A node with the same walkway ticked overrides it
+    /// from that node to the next node of the path. Off on every path to begin with — then node
+    /// walkways work as they always have, node to next ticked node.
+    /// </summary>
+    [Serializable]
+    public class DesignerPathWalkway
+    {
+        [Tooltip("Whether this path carries the walkway.")]
+        public bool enabled;
+
+        [Tooltip("Fades it when it stands between the camera and the boat. Gives it a collider " +
+                 "only the camera's ray finds.")]
+        public bool occlusion;
+        [Tooltip("How it fades with Occlusion on: Whole Object fades all of it, Screen Circle only a " +
+                 "soft circle round the boat on screen.")]
+        public OcclusionStyle occlusionStyle;
+
+        [Tooltip("Which bank it runs along, looking down the path the way it was drawn — or both.")]
+        public WalkwaySide side = WalkwaySide.Both;
+
+        [Tooltip("How far it reaches out from the run's outer edge.")]
+        [Min(0.01f)] public float width = 0.2f;
+
+        [Tooltip("How far its top stands above the rim — below it when negative, 0 for flush.")]
+        public float height = 0f;
+
+        [Tooltip("How far along the path, from its first node, the walkway starts.")]
+        [Min(0f)] public float offset = 0f;
+
+        [Tooltip("How far along the path the walkway runs from its start.")]
+        [Min(0f)] public float length = 0f;
+
+        /// <summary>Its side, width, height and occlusion as a node walkway's, for building.</summary>
+        public DesignerWalkway AsWalkway() => new DesignerWalkway
+        {
+            nodeId = null, enabled = enabled, side = side, width = width, height = height,
+            occlusion = occlusion, occlusionStyle = occlusionStyle,
+        };
     }
 
     /// <summary>
@@ -1404,6 +1843,42 @@ public class LevelSelectDesignerData : ScriptableObject
     }
 
     /// <summary>
+    /// A carving set on a river node: a bespoke normal map from the Wall Carving Library on one of
+    /// the run's outer walls, as a wall node's Carving is on a wall's face.
+    /// </summary>
+    [Serializable]
+    public class DesignerRiverCarving
+    {
+        public string nodeId;
+
+        [Tooltip("Whether the carving is on. Kept when off, so its settings come back.")]
+        public bool enabled = true;
+
+        [Tooltip("Which carving, by its name in the Wall Carving Library.")]
+        public string carvingName = "";
+
+        [Tooltip("Which outer wall the carving is on: Left or Right looking down the river the way " +
+                 "the path was drawn.")]
+        public WallCarvingSide side;
+
+        [Tooltip("How high the carving's middle is above the run's underside.")]
+        public float height = 0.15f;
+
+        [Tooltip("Moves the carving along the river from its node — the way the path was drawn " +
+                 "when positive, back when negative.")]
+        public float offsetAlong;
+
+        [Tooltip("How wide the carving is. Its height follows from the picture's shape.")]
+        [Min(0.0001f)] public float scale = 0.15f;
+
+        [Tooltip("How deep the carving's relief looks: 0 flat, 1 as the picture is drawn, above 1 deeper.")]
+        [Min(0f)] public float strength = 1f;
+
+        [Tooltip("How far the carving is turned about its middle, in degrees: clockwise as seen standing in front of the face, 0 upright.")]
+        public float rotation;
+    }
+
+    /// <summary>
     /// A bridge set on a node: a flat deck straight across the river at a height above the rim,
     /// with a matching flat ramp at each end running out from the channel's edge, away from the
     /// river and down to the rim's height — over the rim and any walkways beside it.
@@ -1489,6 +1964,31 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("The preset this archway's shape comes from — it changes with it. " +
                  "None: the shape is this archway's own.")]
         public ArchwayPreset archwayPreset;
+
+        [Tooltip("Fills the opening with a gate — the soul fish pools' white grid — until a gate puzzle " +
+                 "opens it.")]
+        public bool gate;
+
+        [Tooltip("How far below the water surface the gate's foot goes, so nothing swims under it.")]
+        [Min(0f)] public float gateDrop = 0.1f;
+
+        [Tooltip("The doorway preset whose Gate settings the gate wears. None: the gate material's own look.")]
+        public DoorwayPreset gatePreset;
+
+        [Tooltip("The gate stops the boat until it is opened.")]
+        public bool gateBlocksBoat = true;
+
+        [Tooltip("The gate stops the soul juice and its fish on any soul path through the archway until " +
+                 "it is opened.")]
+        public bool gateBlocksSouls = true;
+
+        /// <summary>
+        /// The gate's name among every gate — what a gate puzzle's Opens Gate names and what is saved
+        /// once it is opened. A pool's gate goes by the pool's node.
+        /// </summary>
+        public string GateId => ArchwayGateId(nodeId, pathId);
+
+        public static string ArchwayGateId(string nodeId, string pathId) => $"archway:{nodeId}@{pathId}";
     }
 
     public enum RimNodeSide { Left, Right, Both }
@@ -1572,12 +2072,22 @@ public class LevelSelectDesignerData : ScriptableObject
         [Min(0.001f)] public float towerScale = 1f;
 
         [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
-                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "Designation's Scale in the NomKabar Structure Material Tuner — grain, decals, normal maps and seam " +
                  "extent. Live. Kept with this placement, not saved into the preset.")]
         public bool towerTextureScaleOverride;
 
         [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
         [Min(0.01f)] public float towerTextureScale = 1f;
+
+        [Tooltip("Power Warp Effect: ticked, the screen pinches or bulges round this tower's orb — the tower " +
+                 "itself, the boat and the angel left unbent. How it bends is its Power Warp Preset, under the " +
+                 "tick. Kept with this placement, not saved into the preset.")]
+        public bool towerPowerWarpEffect;
+
+        [Tooltip("How this tower's Power Warp bends the screen — pinch or bulge, radius, feather, " +
+                 "strength, brightness, fade time. Shared: every tower wearing it changes with it. None = no " +
+                 "warp. Kept with this placement, not saved into the preset.")]
+        public PowerWarpPreset towerPowerWarpPreset;
 
         [Tooltip("How tall the vert display point stands, from the node floor to the top marker " +
                  "on its prefab, when Topper is Vert Display Point.")]
@@ -1624,6 +2134,31 @@ public class LevelSelectDesignerData : ScriptableObject
                  "Display Height fields above are then the Right platform's.")]
         public RimNodeTopping bothLeft = new RimNodeTopping();
 
+        [Tooltip("The rim node preset these settings were last loaded from or saved to. Its posters and " +
+                 "gates stay with this node.")]
+        public RimNodePreset preset;
+
+        /// <summary>A deep copy — nothing is shared with this one.</summary>
+        public DesignerRimNode Clone()
+        {
+            var copy = (DesignerRimNode)MemberwiseClone();
+            copy.tower    = tower?.Clone();
+            copy.turret   = turret?.Clone();
+            copy.interact = interact?.Clone();
+            copy.bothLeft = bothLeft?.Clone();
+            return copy;
+        }
+
+        /// <summary>Takes every setting of <paramref name="source"/>, as a copy.</summary>
+        public void CopyFrom(DesignerRimNode source)
+        {
+            if (source == null) return;
+            var copy = source.Clone();
+            foreach (var field in typeof(DesignerRimNode).GetFields(
+                         System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                field.SetValue(this, field.GetValue(copy));
+        }
+
         /// <summary>
         /// What stands on one platform — +1 the right, -1 the left, looking down the path the
         /// way it was drawn. A copy: hand it back through <see cref="SetToppingOn"/>.
@@ -1643,6 +2178,8 @@ public class LevelSelectDesignerData : ScriptableObject
                 towerScale    = towerScale,
                 towerTextureScaleOverride = towerTextureScaleOverride,
                 towerTextureScale         = towerTextureScale,
+                towerPowerWarpEffect      = towerPowerWarpEffect,
+                towerPowerWarpPreset      = towerPowerWarpPreset,
                 displayHeight = displayHeight,
                 screen        = screen,
                 screenSize    = screenSize,
@@ -1674,6 +2211,8 @@ public class LevelSelectDesignerData : ScriptableObject
             towerScale    = topping.towerScale;
             towerTextureScaleOverride = topping.towerTextureScaleOverride;
             towerTextureScale         = topping.towerTextureScale;
+            towerPowerWarpEffect      = topping.towerPowerWarpEffect;
+            towerPowerWarpPreset      = topping.towerPowerWarpPreset;
             displayHeight = topping.displayHeight;
             screen        = topping.screen;
             screenSize    = topping.screenSize;
@@ -1703,6 +2242,9 @@ public class LevelSelectDesignerData : ScriptableObject
     /// the other places offer just the first two.
     /// </summary>
     public enum TowerKind { Lollipop, Turret, SoulJuiceTank, NomKabarTree, SoulFishBowl }
+
+    /// <summary>Which face of a wall a carving is on, looking along the wall from its first node.</summary>
+    public enum WallCarvingSide { Left, Right }
 
     /// <summary>
     /// What a rim node screen shows when the key is pressed: its poster, or the gate puzzle that
@@ -1736,12 +2278,22 @@ public class LevelSelectDesignerData : ScriptableObject
         [Min(0.001f)] public float towerScale = 1f;
 
         [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
-                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "Designation's Scale in the NomKabar Structure Material Tuner — grain, decals, normal maps and seam " +
                  "extent. Live. Kept with this placement, not saved into the preset.")]
         public bool towerTextureScaleOverride;
 
         [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
         [Min(0.01f)] public float towerTextureScale = 1f;
+
+        [Tooltip("Power Warp Effect: ticked, the screen pinches or bulges round this tower's orb — the tower " +
+                 "itself, the boat and the angel left unbent. How it bends is its Power Warp Preset, under the " +
+                 "tick. Kept with this placement, not saved into the preset.")]
+        public bool towerPowerWarpEffect;
+
+        [Tooltip("How this tower's Power Warp bends the screen — pinch or bulge, radius, feather, " +
+                 "strength, brightness, fade time. Shared: every tower wearing it changes with it. None = no " +
+                 "warp. Kept with this placement, not saved into the preset.")]
+        public PowerWarpPreset towerPowerWarpPreset;
 
         [Tooltip("How tall the vert display point stands, from the node floor to the top marker " +
                  "on its prefab, when Topper is Vert Display Point.")]
@@ -1828,12 +2380,29 @@ public class LevelSelectDesignerData : ScriptableObject
     {
         public Vector2 positionXZ;
 
+        [Tooltip("Tick to stand a support at this node: a stem down to the ground and a ring round " +
+                 "the pipe, the same as a support placed along the pipe.")]
+        public bool support;
+
         [Tooltip("Tick to give this node its own height. Left off, it takes the pipe's height.")]
         public bool overrideHeight;
 
-        [Tooltip("How far the pipe's centre line stands above the water here, when Override " +
-                 "Height is on.")]
-        [Min(0f)] public float height = 0.5f;
+        [Tooltip("How far the pipe's centre line stands above the ground under this node, when " +
+                 "Override Height is on. Below 0 sinks it.")]
+        public float height = 0.5f;
+
+        [Tooltip("Tick to give this node its own Height Above Water. Left off, it takes the pipe's. " +
+                 "Only counts while the pipe's Use Height Above Water is ticked and this node is over the water.")]
+        public bool overrideHeightAboveWater;
+
+        [Tooltip("How far the pipe's centre line stands above the flat water surface at this node, when " +
+                 "Override Height Above Water is on.")]
+        public float heightAboveWater = 0.5f;
+
+        [Tooltip("The lollipop Pipe Connector socket this end node is linked into (its PipeSockets key), " +
+                 "or empty. Linked, the node sits at the socket's mouth and the pipe runs straight out of it. " +
+                 "Only the first and last nodes link.")]
+        public string socketKey;
 
         [Tooltip("Tick to give this node its own pipe thickness. Left off, it takes the pipe's. " +
                  "The pipe eases from one node's thickness to the next.")]
@@ -1892,9 +2461,27 @@ public class LevelSelectDesignerData : ScriptableObject
         public List<PipeNode>    nodes    = new();
         public List<PipeSupport> supports = new();
 
-        [Tooltip("How far the pipe's centre line stands above the water, at every node that " +
-                 "doesn't override it.")]
-        [Min(0f)] public float height = 0.5f;
+        [Tooltip("The pipe preset this pipe's settings come from — linked, so editing it changes every " +
+                 "pipe using it. None = the settings are this pipe's own.")]
+        public PipePreset pipePreset;
+
+        [Tooltip("How far the pipe's centre line stands above the ground under each node that " +
+                 "doesn't override it. Below 0 sinks it.")]
+        public float height = 0.5f;
+
+        [Tooltip("Ticked, Height counts up from the ground under each node, so the pipe rises and falls " +
+                 "with the landscape. Unticked, Height counts up from the flat water surface everywhere, " +
+                 "so the pipe runs level and can go straight through hills and mountains.")]
+        public bool followLandscape = true;
+
+        [Tooltip("Tick so the nodes over the water (ground under them below the water surface) stand " +
+                 "Height Above Water above the flat water surface, not Height above the ground. Nodes " +
+                 "over land keep Height. Only counts while Follow Landscape is ticked.")]
+        public bool useHeightAboveWater;
+
+        [Tooltip("How far the pipe's centre line stands above the flat water surface at each node over " +
+                 "the water, when Use Height Above Water is ticked.")]
+        public float heightAboveWater = 0.5f;
 
         [Tooltip("The pipe's thickness, across the outside. The bends are rounded to match it.")]
         [Min(0.01f)] public float pipeThickness = 0.2f;
@@ -1915,8 +2502,27 @@ public class LevelSelectDesignerData : ScriptableObject
                  "soft circle round the boat on screen.")]
         public OcclusionStyle occlusionStyle;
 
+        [Tooltip("A Soul Juice Pipe: its stone takes the Soul Juice Pipes Designation in the NomKabar " +
+                 "Structure Material Tuner instead of the Pipes one.")]
+        public bool soulJuicePipe;
+
+        [Tooltip("Ticked, this pipe's stone takes Texture Scale in place of its Designation's Scale (Pipes, " +
+                 "or Soul Juice Pipes) in the NomKabar Structure Material Tuner. Live — no rebuild. Kept " +
+                 "with this pipe, not saved into the preset.")]
+        public bool textureScaleOverride;
+
+        [Tooltip("The stone Scale this pipe takes while its Texture Scale Override is ticked.")]
+        [Min(0.01f)] public float textureScale = 1f;
+
+        /// <summary>The Designation this pipe's stone is built as.</summary>
+        public StoneDesignation Designation =>
+            soulJuicePipe ? StoneDesignation.SoulJuicePipes : StoneDesignation.Pipes;
+
         public float HeightAt(int node) =>
             nodes[node].overrideHeight ? nodes[node].height : height;
+
+        public float HeightAboveWaterAt(int node) =>
+            nodes[node].overrideHeightAboveWater ? nodes[node].heightAboveWater : heightAboveWater;
 
         public float ThicknessAt(int node) =>
             nodes[node].overrideThickness ? nodes[node].thickness : pipeThickness;
@@ -1987,12 +2593,22 @@ public class LevelSelectDesignerData : ScriptableObject
         [Min(0.001f)] public float towerScale = 1f;
 
         [Tooltip("Texture Scale Override: on, this tower's stone takes the Scale beside it in place of its " +
-                 "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seam " +
+                 "Designation's Scale in the NomKabar Structure Material Tuner — grain, decals, normal maps and seam " +
                  "extent. Live. Kept with this placement, not saved into the preset.")]
         public bool towerTextureScaleOverride;
 
         [Tooltip("The Scale this tower's stone takes while Texture Scale Override is on.")]
         [Min(0.01f)] public float towerTextureScale = 1f;
+
+        [Tooltip("Power Warp Effect: ticked, the screen pinches or bulges round this tower's orb — the tower " +
+                 "itself, the boat and the angel left unbent. How it bends is its Power Warp Preset, under the " +
+                 "tick. Kept with this placement, not saved into the preset.")]
+        public bool towerPowerWarpEffect;
+
+        [Tooltip("How this tower's Power Warp bends the screen — pinch or bulge, radius, feather, " +
+                 "strength, brightness, fade time. Shared: every tower wearing it changes with it. None = no " +
+                 "warp. Kept with this placement, not saved into the preset.")]
+        public PowerWarpPreset towerPowerWarpPreset;
 
         [Tooltip("Whether the angel lands on top of the tower on this node.")]
         public DesignerPerch towerPerch = new DesignerPerch();
@@ -2016,6 +2632,56 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("How high the porthole's centre is, above the baseline (Canvas World Y); the Drop " +
                  "never moves it.")]
         public float portholeHeight = 0.2f;
+
+        [Tooltip("Draw a bespoke carving from the Wall Carving Library on one face of the wall here. " +
+                 "Inside its shape it takes the place of the tiled grid normal map.")]
+        public bool hasCarving;
+
+        [Tooltip("Which carving, by its name in the Wall Carving Library.")]
+        public string carvingName = "";
+
+        [Tooltip("Which face of the wall the carving is on: Left or Right looking along the wall " +
+                 "from its first node.")]
+        public WallCarvingSide carvingSide;
+
+        [Tooltip("How high the carving's middle is, measured like the porthole's height.")]
+        public float carvingHeight = 0.15f;
+
+        [Tooltip("How far along the wall the carving's middle sits from this node — either way.")]
+        public float carvingOffsetAlong;
+
+        [Tooltip("How wide the carving is. Its height follows from the picture's shape.")]
+        [Min(0.0001f)] public float carvingScale = 0.15f;
+
+        [Tooltip("How deep the carving's relief looks: 0 flat, 1 as the picture is drawn, above 1 deeper.")]
+        [Min(0f)] public float carvingStrength = 1f;
+
+        [Tooltip("How far the carving is turned about its middle, in degrees: clockwise as seen standing in front of the face, 0 upright.")]
+        public float carvingRotation;
+
+        [Tooltip("Set a giant NomKabar face (FaceNomKabarMesh1) on one face of the wall here, its flat " +
+                 "back against the wall.")]
+        public bool hasFace;
+
+        [Tooltip("Which face of the wall the face is on: Left or Right looking along the wall from its " +
+                 "first node.")]
+        public WallCarvingSide faceSide;
+
+        [Tooltip("How high the face's middle is, measured like the porthole's height.")]
+        public float faceHeight = 15f;
+
+        [Tooltip("How far along the wall the face's middle sits from this node — either way.")]
+        public float faceOffsetAlong;
+
+        [Tooltip("How big the face is: 1 = its size in Blender (about 9 wide, 11 tall, 4 deep).")]
+        [Min(0.001f)] public float faceScale = 1f;
+
+        [Tooltip("Ticked, this face's stone takes Face Texture Scale in place of the Walls Designation's " +
+                 "Scale in the NomKabar Structure Material Tuner. Live — no rebuild.")]
+        public bool faceTextureScaleOverride;
+
+        [Tooltip("The stone Scale this face takes while its Texture Scale Override is ticked.")]
+        [Min(0.01f)] public float faceTextureScale = 1f;
 
         [Tooltip("Breaks a hole down into the wall from its top here, through the lip too. Not on a " +
                  "node with a column, a tower or a porthole.")]
@@ -2067,6 +2733,42 @@ public class LevelSelectDesignerData : ScriptableObject
         [Tooltip("How much the bars' reach differs from bar to bar. 0 = all reach the same.")]
         [Range(0f, 1f)] public float holeGridReachUnevenness = 0.5f;
 
+        // ── Entrance: a way into a level at this node, as an arena door is (Level Select only) ──
+
+        [Tooltip("Make this node a way into a level: press E near it and the level loads. With an " +
+                 "archway here, the door stands in it.")]
+        public bool hasEntrance;
+
+        [Tooltip("The level this entrance leads into.")]
+        public GridData entranceGridData;
+
+        [Tooltip("Which of the level's entrances (GridData.entrances) the boat comes in by.")]
+        public int entranceIndex;
+
+        [Tooltip("The Level Designer level this entrance leads into, and the door there the boat comes out of.")]
+        public DesignerDoorLink doorLink = new DesignerDoorLink();
+
+        [Tooltip("What the Enter prompt reads at this door. Empty = \"Enter\" and the level's name.")]
+        public string enterPrompt = "";
+
+        [Tooltip("How near the boat has to be to this door to be offered Enter, flat across the " +
+                 "water. Also the door's trigger sphere, where souls are counted into the level.")]
+        [Min(0f)] public float enterReach = 2.87f;
+
+        [Tooltip("Which side of the wall the boat comes back out on when it leaves the level by " +
+                 "this door: Left or Right looking along the wall from its first node.")]
+        public WallCarvingSide boatExitSide;
+
+        [Tooltip("How far out from the wall's face the boat appears, facing away from the wall.")]
+        [Min(0f)] public float boatSpawnDistance = 3f;
+
+        [Tooltip("The door preset this door wears — edit it with Edit, and this door changes with it. " +
+                 "None = the default door (the first Arena Door preset).")]
+        public ArenaDoorPreset doorPreset;
+
+        [Tooltip("Whether this door is locked, and what unlocks it.")]
+        public DesignerDoorLock doorLock = new DesignerDoorLock();
+
         /// <summary>Whether this node's hole is built: Destruction on, and nothing on the node it can't share with.</summary>
         public bool HasDestruction => destruction && !hasColumn && !hasTower && !hasPorthole;
     }
@@ -2084,6 +2786,24 @@ public class LevelSelectDesignerData : ScriptableObject
 
         [Tooltip("Join the last node back to the first.")]
         public bool closed;
+
+        [Tooltip("How big the wall's node layout is: changing it moves every node out from, or in " +
+                 "towards, the nodes' middle. 1 = the size it was drawn.")]
+        [Min(0.01f)] public float scale = 1f;
+
+        [Tooltip("Free Shape runs the wall through its nodes as drawn. Round makes it a circle round " +
+                 "its centre, its nodes standing on the circle — open (Closed off) it is an arc from " +
+                 "the first node to the last.")]
+        public OutlineShape shape;
+
+        [Tooltip("Round only: the circle's middle on the map, world X and Z.")]
+        public Vector2 roundCentre;
+
+        [Tooltip("Round only: the circle's radius.")]
+        [Min(0.01f)] public float roundRadius = 1f;
+
+        // Round only: which way round the circle the nodes run, first to last, seen from above.
+        [HideInInspector] public bool roundClockwise;
 
         [Tooltip("Fades it when it stands between the camera and the boat. Its colliders are " +
                  "kept either way — unticked, the camera just looks past it.")]
@@ -2194,7 +2914,9 @@ public class LevelSelectDesignerData : ScriptableObject
     public List<DesignerRiverWidth> riverWidths = new();
     [Tooltip("River portholes set on nodes — a round hole bored across the run under its channel.")]
     public List<DesignerRiverPorthole> riverPortholes = new();
-    public List<DesignerPipe>     pipes     = new();
+    [Tooltip("River carvings set on nodes — a Wall Carving Library normal map on one of the run's outer walls.")]
+    public List<DesignerRiverCarving> riverCarvings = new();
+    public List<DesignerPipe>    pipes     = new();
     public List<DesignerWall>     walls     = new();
 
     [Tooltip("Set once wall archway and porthole heights are measured up from the baseline (Canvas " +
@@ -2204,6 +2926,12 @@ public class LevelSelectDesignerData : ScriptableObject
     [Tooltip("Perches standing on nothing generated — dropped where you like, for the angel to " +
              "land on whatever has no perch block of its own.")]
     public List<DesignerPerchMarker> perchMarkers = new();
+
+    [Tooltip("Orbs of Omalon dropped on the map — each one the Orb of Omalon prefab, sat on the water.")]
+    public List<DesignerOrbOfOmalon> orbsOfOmalon = new();
+
+    [Tooltip("What each Orb of Omalon is built from — the OrbOfOmalon collectable prefab.")]
+    public GameObject orbOfOmalonPrefab;
 
     [Tooltip("Procedural spikes standing in the landscape, on its baseline.")]
     public List<DesignerSpike> spikes = new();
@@ -2234,8 +2962,16 @@ public class LevelSelectDesignerData : ScriptableObject
     // Retired with the on-rails boat. Kept so designer assets written before that still
     // load without complaint; nothing reads it, and nothing is spawned from it.
     public GameObject junctionScriptObject;
+    // Retired 2026-11-21: Generate builds each arena and its doors itself now (no prefab). Kept so
+    // designer assets written before that still load; nothing reads them. Old prefabs in
+    // Archive/ArenaPrefabs.
     public GameObject arenaPrefab;
-    public GameObject arenaEntrancePrefab; // LEVELSELECTARENAENTRANCE — spawned per entrance
+    public GameObject arenaEntrancePrefab;
+
+    [Tooltip("The scene every arena door loads (must be in Build Settings). Was set on the old " +
+             "arena entrance prefab.")]
+    public string arenaDoorScene = "Waves1";
+
     public GameObject obstaclePrefab;
     public GameObject shopPrefab;
     // River shape — blocks and junctions are both built from these, so they always mate.
@@ -2281,6 +3017,10 @@ public class LevelSelectDesignerData : ScriptableObject
              "and arena walls alike, so they all end at the same height and the world reads as " +
              "bottomless. One number for the lot; nothing overrides it.")]
     [Min(0f)] public float     generatedDrop = 8f;
+
+    [Tooltip("The side, ring and step counts the generated pieces are built with — Procedural " +
+             "Generation > Complexity.")]
+    public GeneratedMeshComplexity complexity = new GeneratedMeshComplexity();
 
     public RiverProfile       defaultRiverProfile = new RiverProfile();
     public List<RiverProfile> riverProfiles       = new();
@@ -2355,7 +3095,7 @@ public class LevelSelectDesignerData : ScriptableObject
     public bool hillPointsOn = true;
 
     [Tooltip("The painted base height map and rocky noise map this world's landscape wears. " +
-             "Painted in Landscape ▾ > Landscape Maps.")]
+             "Painted in the Landscape Maps Tuner; picked in ScenePresets.")]
     public LandscapeMapsPreset landscapeMapsPreset;
 
     /// <summary>
@@ -2452,7 +3192,7 @@ public class LevelSelectDesignerData : ScriptableObject
 
     [Tooltip("How the STRUCTURES look — the generated stone the rivers run through: the colour " +
              "of each part of a run, its grain, the dark along its seams and the white off the " +
-             "waterline. Authored in Tools > Waves > Level Select Run Shading Tuner. No preset " +
+             "waterline. Authored in Tools > Tuners > NomKabar Structure Material Tuner. No preset " +
              "means bare unlit stone, for the same reason as above.")]
     public LevelSelectRiverStructurePreset structurePreset;
 
@@ -2461,15 +3201,28 @@ public class LevelSelectDesignerData : ScriptableObject
              "Landscape Tuner. No preset means plain unlit stone.")]
     public LevelSelectLandscapePreset landscapePreset;
 
-    [Tooltip("The white fade out from the boat, shared by the river runs, the landscape and the " +
-             "spikes through the WhiteFade subgraph. Tuned in the White Fade foldout of the Run " +
-             "Shading Tuner or the Landscape Tuner. No preset means no fade.")]
-    public LevelSelectWhiteFadePreset whiteFadePreset;
+    // The Distant Fade Planes (once the White Fade preset here) belong to the lighting now: the
+    // scene's LevelSelectLight, kept in a LevelSelectLightingPreset, pushed by LevelSelectLight.Push.
+
+    [Tooltip("This world's lighting — the preset the Level Select Lighting tuner loads onto the scene's " +
+             "light whenever this level's scene is the open one. The light itself still carries the " +
+             "values; this only says which preset they belong to. None leaves the tuner on its own row.")]
+    public LevelSelectLightingPreset lightingPreset;
+
+    [Tooltip("How this world's boat drives, turns, sits on the water and leans — authored in Tools > " +
+             "Level Design > Boat Control Tuner. Picking one puts it in the scene's boat control Preset " +
+             "slot (saved with the scene). None leaves the boat control as it is.")]
+    public LevelSelectBoatControlPreset boatControlPreset;
 
     [Tooltip("This world's sky — a gradient and drifting clouds, authored in Tools > Level Design " +
              "> Skybox Generator. Picking one in the designer puts its material on the scene's " +
              "skybox (saved with the scene). None leaves the scene's skybox as it is.")]
     public SkyboxPreset skyboxPreset;
+
+    [Tooltip("This world's screen effects — so far the Power Warp round each lollipop with Power Warp " +
+             "Effect ticked. Its list fills itself from the ticked towers; each entry carries that " +
+             "tower's settings. None means no effects.")]
+    public EffectsPreset effectsPreset;
 
     // No longer the light: that is the scene's LevelSelectLight object now. Kept only as where
     // Spawn Light first stands the object, so a world spawns its light exactly where it was lit
@@ -2516,15 +3269,20 @@ public class LevelSelectDesignerData : ScriptableObject
         // globals.
         RiverEdgeRippleSettings.Push(waterPreset     != null ? waterPreset.edgeRipples    : null);
         RiverWaterMouth.Push(waterMouths);
+        RippleAreas.Push(lakes, waterPreset != null ? waterPreset.edgeRipples : null);
         RiverSoulZoneSettings.Push(waterPreset       != null ? waterPreset.soulZone       : null);
         RiverDepthSettings.Push(waterPreset          != null ? waterPreset.depth          : null);
+        BoatTrailSettings.Push(waterPreset           != null ? waterPreset.boatTrail      : null);
+        if (waterPreset != null) waterPreset.TakeReflectionsFromLightOnce(LevelSelectLight.Current);
+        RiverReflectionSettings.Push(waterPreset     != null ? waterPreset.reflections    : null);
         RiverRunShadingSettings.Push(structurePreset != null ? structurePreset.runShading : null);
         LandscapeShadingSettings.Push(landscapePreset != null ? landscapePreset.landscapeShading : null);
-        WhiteFadeSettings.Push(whiteFadePreset != null ? whiteFadePreset.whiteFade : null);
-        WhiteFadeScreenPicture.Push(whiteFadePreset != null ? whiteFadePreset.screenPicture : null);
+
+        // The screen effects. Also where each Power Warp's fade on and off moves on.
+        PowerWarp.Push(effectsPreset);
 
         // The one light the runs, the hills and the spikes are turned against — the scene's
-        // LevelSelectLight object, its position and strength both.
+        // LevelSelectLight object, its position and strength both — and the Distant Fade Planes.
         LevelSelectLight.Push();
 
         // Where the water lies, which is what places the waterline band on the stone. Pushed from
@@ -2561,7 +3319,7 @@ public class LevelSelectDesignerData : ScriptableObject
     public GameObject soulsOnBoatDisplayScriptPrefab;
     public GameObject arenaSoulsWindowPrefab;
     public GameObject videoPlayerControllerPrefab;
-    public GameObject boatPrefab;
+    // boatPrefab removed 2026-11-21 — the boat is built by script (LevelDesigner.PlayerBoat.cs).
 
     // UI Canvas prefabs
     public GameObject canvasParentPrefab;
@@ -2591,6 +3349,26 @@ public class LevelSelectDesignerData : ScriptableObject
     // Node the boat starts at on a save that has never seen the map. Empty → head of the main river.
     public string boatStartNodeId = "";
 
+    // The door the boat starts out of on a save that has never seen the map — out at that door's
+    // boat exit, facing away from it. An arena door (the arena's node id + its entrance) or a wall
+    // entrance (the wall's id + its node's id). Empty → the start node, lake spot or main river.
+    public string boatStartDoorArena    = "";
+    public int    boatStartDoorEntrance;
+    public string boatStartDoorWall     = "";
+    public string boatStartDoorWallNode = "";
+
+    /// <summary>Whether the boat starts out of a door (Setup &gt; Start Door).</summary>
+    public bool HasBoatStartDoor => !string.IsNullOrEmpty(boatStartDoorArena) ||
+                                    !string.IsNullOrEmpty(boatStartDoorWall);
+
+    [Tooltip("Which way the boat faces at its start, in degrees turned from the way it would face " +
+             "anyway — down the river, or in toward the lake's middle. 0 leaves it facing that way.")]
+    [Range(-180f, 180f)] public float boatStartFacing;
+
+    [Tooltip("The boat's design: the Boat Design Model on the boat builds its parts from this preset. " +
+             "None leaves the boat as it is.")]
+    public BoatDesignPreset boatDesignPreset;
+
     // Node the boat starts at when the designer's "Play From Playtest Position" launches the
     // scene. Editor playtesting only — a build never reads it. Empty → none set.
     public string playtestBoatNodeId = "";
@@ -2615,13 +3393,34 @@ public float canvasOriginX      = 0f;
     [Serializable]
     public class SoulRoutePoint
     {
-        public enum PointKind { Node, Arena }
+        public enum PointKind { Node, Arena, Lake, Tower }
 
-        [Tooltip("Node = a point on the river. Arena = a level the souls pass through.")]
+        [Tooltip("Node = a point on the river. Arena = a level the souls pass through. Lake = a point " +
+                 "anywhere on a lake's water. Tower = a freestanding lollipop tower the fish circle.")]
         public PointKind kind = PointKind.Node;
 
-        [Tooltip("DesignerNode.id for a river point, or DesignerArena.nodeId for an arena.")]
+        [Tooltip("DesignerNode.id for a river point, or DesignerArena.nodeId for an arena. A lake point " +
+                 "or tower point carries an id of its own here (LakeRoutePointPrefix / TowerRoutePointPrefix), " +
+                 "so the route's walk names it like any node.")]
         public string nodeId = "";
+
+        [Tooltip("Lake point only: where it stands on the lake's water, world X and Z.")]
+        public Vector2 lakePositionXZ;
+
+        [Tooltip("Lake point only: the lake it stands on (DesignerLake.id).")]
+        public string lakeId = "";
+
+        [Tooltip("Lake point only: how rounded the route runs through this point — 0 a sharp corner, " +
+                 "1 fully rounded.")]
+        [Range(0f, 1f)] public float curve = 1f;
+
+        [Tooltip("Tower point only: the freestanding structure (DesignerStructure.structureId) whose " +
+                 "lollipop tower the route goes round.")]
+        public string structureId = "";
+
+        [Tooltip("Tower point only: radius of the ring round the tower — the soul juice goes round it and " +
+                 "the fish circle on it.")]
+        [Min(0.1f)] public float ringRadius = 1.5f;
 
         [Tooltip("Arena only: index into GridData.entrances for the door souls arrive at. -1 = unset.")]
         public int entranceIn = -1;
@@ -2632,6 +3431,18 @@ public float canvasOriginX      = 0f;
         [Tooltip("Authored but unread in v1 — what the player must do to open the stretch that " +
                  "ENDS at this point. Empty means it opens as soon as the point before it does.")]
         public string gateCondition = "";
+
+        [Tooltip("Soul juice path, pool point only: the soul juice goes right round the pool and " +
+                 "holds there, and the fish on it circle the pool, until its Needs Event is triggered.")]
+        public bool stop;
+
+        [Tooltip("The Event (EventLibrary id) the soul juice and fish wait at this destination for. " +
+                 "Empty = they don't wait — except at a stop off point, where they hold for good.")]
+        public string needsEvent = "";
+
+        [Tooltip("The Event (EventLibrary id) triggered when the soul juice reaches this destination " +
+                 "(a stop off point: once it has gone right round the pool). Empty = none.")]
+        public string triggersEvent = "";
     }
 
     [Serializable]
@@ -2703,11 +3514,7 @@ public float canvasOriginX      = 0f;
                 continue;
             }
 
-            if (previous != null)
-            {
-                var between = graph.NodesBetween(previous, nodeId);
-                if (between != null) ids.AddRange(between);
-            }
+            if (previous != null) FillRouteStep(graph, ids, previous, nodeId);
 
             pointIdIndex?.Add(ids.Count);
             ids.Add(nodeId);
@@ -2803,6 +3610,12 @@ public float canvasOriginX      = 0f;
     public List<string> NodesBetween(string a, string b) => new RiverGraph(this).NodesBetween(a, b);
 
     /// <summary>
+    /// True when a route can get from <paramref name="a"/> to <paramref name="b"/>: along the
+    /// rivers, across a lake both stand in, or along the rivers to and from a lake's mouths.
+    /// </summary>
+    public bool RouteStepConnects(string a, string b) => FillRouteStep(new RiverGraph(this), null, a, b);
+
+    /// <summary>
     /// Every river as one network: a link between each pair of neighbouring nodes on a path. Rivers
     /// meet where they share a node — a junction, a pool, a river join — so no extra links are
     /// needed. Built once per route walk; links are weighed by distance on the ground.
@@ -2858,6 +3671,25 @@ public float canvasOriginX      = 0f;
             if (string.IsNullOrEmpty(from) || string.IsNullOrEmpty(to) || from == to) return;
             if (!_links.TryGetValue(from, out var list)) _links[from] = list = new List<string>();
             if (!list.Contains(to)) list.Add(to);
+        }
+
+        /// <summary>True when a river runs from this node — a lake outline node that is a river's mouth.</summary>
+        public bool HasRiver(string id) => !string.IsNullOrEmpty(id) && _links.ContainsKey(id);
+
+        /// <summary>
+        /// As <see cref="NodesBetween(string, string)"/>, with how far that is along the rivers.
+        /// </summary>
+        public List<string> NodesBetween(string a, string b, out float distance)
+        {
+            var list = NodesBetween(a, b);
+            distance = float.MaxValue;
+            if (list == null) return null;
+
+            distance = 0f;
+            string previous = a;
+            foreach (string n in list) { distance += Distance(previous, n); previous = n; }
+            distance += Distance(previous, b);
+            return list;
         }
 
         private float Distance(string a, string b)
@@ -2923,11 +3755,15 @@ public float canvasOriginX      = 0f;
         return null;
     }
 
-    /// <summary>World position of a node by id, or Vector3.zero when it is unknown.</summary>
+    /// <summary>
+    /// World position of a node by id, or Vector3.zero when it is unknown. A soul route's lake
+    /// point or tower point answers too, by the id it carries (see <see cref="FreeRoutePointPosition"/>).
+    /// </summary>
     public Vector3 NodeWorldPosition(string nodeId)
     {
         var node = nodes.Find(n => n.id == nodeId);
-        return node != null ? node.worldPosition : Vector3.zero;
+        if (node != null) return node.worldPosition;
+        return FreeRoutePointPosition(nodeId, out Vector3 free) ? free : Vector3.zero;
     }
 
     /// <summary>The river join set on a node, or null when it carries none.</summary>
@@ -2998,6 +3834,13 @@ public float canvasOriginX      = 0f;
     {
         if (string.IsNullOrEmpty(nodeId) || riverPortholes == null) return null;
         return riverPortholes.Find(p => p != null && p.nodeId == nodeId);
+    }
+
+    /// <summary>The river carving set on a node — on or off — or null when it has never had one.</summary>
+    public DesignerRiverCarving RiverCarvingAt(string nodeId)
+    {
+        if (string.IsNullOrEmpty(nodeId) || riverCarvings == null) return null;
+        return riverCarvings.Find(c => c != null && c.nodeId == nodeId);
     }
 
     /// <summary>The bridge across the river at a node, or null when it carries none.</summary>
@@ -3136,9 +3979,25 @@ public float canvasOriginX      = 0f;
     /// </summary>
     public bool TryGetBoatStart(out Vector3 position, out Vector3 forward, out bool inPool)
     {
+        bool found = TryGetBoatStartUnturned(out position, out forward, out inPool);
+        // Turned by the Facing Direction the start was given.
+        if (found) forward = Quaternion.Euler(0f, boatStartFacing, 0f) * forward;
+        return found;
+    }
+
+    bool TryGetBoatStartUnturned(out Vector3 position, out Vector3 forward, out bool inPool)
+    {
         position = Vector3.zero;
         forward  = Vector3.forward;
         inPool   = false;
+
+        // Put down anywhere on a lake's water, when that is where it was set.
+        var startLake = boatStartOnLake ? LakeAt(boatStartLakePosition) : null;
+        if (startLake != null)
+        {
+            inPool = true;
+            return LakePose(startLake, boatStartLakePosition, boatStartLakeForward, out position, out forward);
+        }
 
         if (!TryGetBoatStartNode(out string startId, out string aheadId)) return false;
 
@@ -3156,13 +4015,25 @@ public float canvasOriginX      = 0f;
         forward  = Vector3.forward;
         inPool   = false;
 
+        // The playtest boat put down anywhere on a lake.
+        if (nodeId == PlaytestLakeMarker)
+        {
+            var playLake = playtestBoatOnLake ? LakeAt(playtestLakePosition) : null;
+            if (playLake == null) return false;
+            inPool = true;
+            return LakePose(playLake, playtestLakePosition, playtestLakeForward, out position, out forward);
+        }
+
         if (!TryGetNodeAhead(nodeId, out string aheadId)) return false;
 
         return TryGetBoatPose(nodeId, aheadId, out position, out forward, out inPool);
     }
 
-    /// <summary>Whether a playtest start node has been set and still stands on a river.</summary>
-    public bool HasPlaytestBoatNode => TryGetNodeAhead(playtestBoatNodeId, out _);
+    /// <summary>Whether a playtest start node has been set and still stands on a river — or the
+    /// playtest boat stands on a lake.</summary>
+    public bool HasPlaytestBoatNode => playtestBoatOnLake
+        ? LakeAt(playtestLakePosition) != null
+        : TryGetNodeAhead(playtestBoatNodeId, out _);
 
     // The boat on startId facing aheadId, or on the water of the pool startId sits in.
     bool TryGetBoatPose(string startId, string aheadId, out Vector3 position, out Vector3 forward, out bool inPool)

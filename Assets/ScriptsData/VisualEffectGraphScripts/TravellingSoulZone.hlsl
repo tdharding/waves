@@ -18,7 +18,7 @@
 //   .w  = ±(1 + arc length along the route to this point)
 //         sign: positive = joins the next point, negative = last point of its route
 // A souls pool tower's bowl is one lone point (.w negative) — a disc .y wide filling its water.
-#define TRAVELZONE_MAX_POINTS 128
+#define TRAVELZONE_MAX_POINTS 256
 
 // The soul juice pouring from a tank's tap: an upright column the zone covers in full, its grain
 // running down it. Tops .xyz = the spout (the top of the flow), .w = its radius there; Bottoms =
@@ -28,13 +28,17 @@
 
 // The soul juice tanks' discs come first in the points, one each: TankCount of them have a look
 // of their own (the tap's Pool Fill once the pool fills) in place of the zone's — x brightness,
-// y grain size, z grain strength, w grain speed. Must match MaxZoneTanks in
-// TravellingSoulFishController.
+// y grain size, z grain strength, w grain speed. TankFills alongside: x where the disc's soft
+// edge begins (0..1 of its radius — the Pool Fill's Edge Softness, or the zone's Fade Start
+// before it fills), y the full radius the pool fill reaches (world units): above 0 the grain
+// spreads out in circles from the disc's middle — under the spout — in place of scrolling.
+// Must match MaxZoneTanks in TravellingSoulFishController.
 #define TRAVELZONE_MAX_TANKS 8
 
 float4 _TravelSoulZonePositions[TRAVELZONE_MAX_POINTS];
 float  _TravelSoulZoneCount;
 float4 _TravelSoulZoneTankLooks[TRAVELZONE_MAX_TANKS];
+float4 _TravelSoulZoneTankFills[TRAVELZONE_MAX_TANKS];
 float  _TravelSoulZoneTankCount;
 
 float4 _TravelSoulZoneFlowTops[TRAVELZONE_MAX_FLOWS];
@@ -99,6 +103,28 @@ float TravelZoneGrainLift(float2 uv, float size, float strength, float speed)
     return saturate(TravelZoneGradientNoise(p) + 0.5) * saturate(strength);
 }
 
+// The same lift, the grain spreading out in circles from a middle instead of scrolling: laid out
+// by distance out (moving outward at speed) and round (cells as wide as they are long at reach,
+// narrower in towards the middle), so each fleck travels straight out and widens as it goes.
+// Round the middle is read twice, the jump in the angle on opposite sides (-x, +x), each faded to
+// nothing at its own jump and the two kept to one noise's contrast, so there's no seam.
+float TravelZoneSpreadLift(float2 offset, float reach, float size, float strength, float speed)
+{
+    if (size <= 0.0 || strength <= 0.0) return 0.0;
+
+    float d       = length(offset);
+    float outward = (d - _Time.y * speed) / size;
+    float around  = reach / size;   // cells per radian
+
+    float wA = d > 1e-5 ? 0.5 + 0.5 * offset.x / d : 0.5;   // 0 at -x, where atan2 jumps
+    float wB = 1.0 - wA;                                     // 0 at +x, where the flipped one jumps
+    float nA = TravelZoneGradientNoise(float2(outward, atan2( offset.y,  offset.x) * around));
+    float nB = TravelZoneGradientNoise(float2(outward, atan2(-offset.y, -offset.x) * around + 37.0));
+    float n  = (nA * wA + nB * wB) / max(sqrt(wA * wA + wB * wB), 1e-4);
+
+    return saturate(n + 0.5) * saturate(strength);
+}
+
 // Mask   : 0..1 coverage of the band (already times Strength)
 // PathUV : x = distance along the route, y = signed distance across it — world units, unscrolled
 // Colour : the base colour, lightened by the grain, scrolling along the route, times Mask (alpha included)
@@ -128,7 +154,9 @@ void TravellingSoulZone_float(
     int    tankCount  = min((int)_TravelSoulZoneTankCount, TRAVELZONE_MAX_TANKS);
     float  bestTankT  = 1e9;
     float4 tankLook   = float4(0.0, 0.0, 0.0, 0.0);
+    float4 tankFill   = float4(0.0, 0.0, 0.0, 0.0);
     float2 tankUV     = float2(0.0, 0.0);
+    float2 tankOffset = float2(0.0, 0.0);   // from the disc's middle, for the grain spreading out
     float  bestOtherT = 1e9;
     float2 otherUV    = float2(0.0, 0.0);
 
@@ -214,9 +242,11 @@ void TravellingSoulZone_float(
         {
             if (tPoint < bestTankT)
             {
-                bestTankT = tPoint;
-                tankLook  = _TravelSoulZoneTankLooks[i];
-                tankUV    = pointUV;
+                bestTankT  = tPoint;
+                tankLook   = _TravelSoulZoneTankLooks[i];
+                tankFill   = _TravelSoulZoneTankFills[i];
+                tankUV     = pointUV;
+                tankOffset = pa;
             }
         }
         else if (tPoint < bestOtherT)
@@ -233,9 +263,12 @@ void TravellingSoulZone_float(
     }
 
     // The band, and round it the outer path with the same soft edge at its own strength; where
-    // they overlap the stronger shows.
+    // they overlap the stronger shows. A tank's disc has a soft edge of its own (the pool fill's
+    // Edge Softness) — kept just short of 1 so a hard edge never divides by nothing.
     float fadeStart = saturate(_TravelSoulZoneFadeStart);
-    float inner     = 1.0 - smoothstep(fadeStart, 1.0, bestT);
+    float tankFade  = min(saturate(tankFill.x), 0.999);
+    float tankCover = 1.0 - smoothstep(tankFade, 1.0, bestTankT);
+    float inner     = inFlow ? 1.0 : max(1.0 - smoothstep(fadeStart, 1.0, bestOtherT), tankCover);
     float outer     = outerWidth > 0.0 ? (1.0 - smoothstep(fadeStart, 1.0, bestOuterT)) * outerStrength : 0.0;
     Mask   = max(inner, outer) * _TravelSoulZoneStrength;
     PathUV = bestUV;
@@ -256,7 +289,6 @@ void TravellingSoulZone_float(
     {
         // A tank's pool fill in its own look, everything else in the zone's: blended by how much
         // each covers here, so a route running out of a filled pool doesn't step.
-        float tankCover  = 1.0 - smoothstep(fadeStart, 1.0, bestTankT);
         float otherCover = max(1.0 - smoothstep(fadeStart, 1.0, bestOtherT), outer);
         float covers     = tankCover + otherCover;
         float tankShare  = covers > 1e-4 ? tankCover / covers : 0.0;
@@ -265,9 +297,12 @@ void TravellingSoulZone_float(
                        ? TravelZoneGrainLift(tankShare > 0.0 ? otherUV : bestUV, _TravelSoulZoneGrainSize,
                                              _TravelSoulZoneGrainStrength, _TravelSoulZoneScrollSpeed)
                        : 0.0;
-        float poolLift = tankShare > 0.0
-                       ? TravelZoneGrainLift(tankUV, tankLook.y, tankLook.z, tankLook.w)
-                       : 0.0;
+        // A filled pool's grain spreads out in circles from under the spout; before it fills, it
+        // scrolls like the zone's.
+        float poolLift = tankShare <= 0.0 ? 0.0
+                       : tankFill.y > 0.0
+                       ? TravelZoneSpreadLift(tankOffset, tankFill.y, tankLook.y, tankLook.z, tankLook.w)
+                       : TravelZoneGrainLift(tankUV, tankLook.y, tankLook.z, tankLook.w);
         lift       = lerp(zoneLift, poolLift, tankShare);
         brightness = lerp(_TravelSoulZoneBrightness, tankLook.x, tankShare);
     }

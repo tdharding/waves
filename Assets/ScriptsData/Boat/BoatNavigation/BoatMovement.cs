@@ -91,7 +91,7 @@ public class BoatMovement : MonoBehaviour
     void Start()
     {
         rb = GetComponent<Rigidbody>();
-        waterTransform = LevelDataController.Instance?.GetWaveTransform();
+        waterTransform = LevelScene.Current?.GetWaveTransform();
         if (waterTransform != null)
         {
             var rend = waterTransform.GetComponent<Renderer>();

@@ -11,6 +11,7 @@ using UnityEngine.Rendering;
 /// OccluderFade.hlsl turns that amount into an alpha; how far it fades is the shared _OccluderFadedAlpha
 /// global pushed from here.
 ///
+/// The boat itself never fades — its own colliders are passed over, whatever the Target Padding.
 /// The river the boat is floating on never fades — every run and pool carrying its name is left out.
 /// A placed piece carrying an <see cref="OcclusionFade"/> follows that instead, so things standing
 /// on the river can still fade while the boat sails it.
@@ -144,8 +145,8 @@ public class CameraOccluderFader : MonoBehaviour
         if (boatTarget == null && cameras != null)
             boatTarget = cameras.BoatTarget;
 
-        if (boatTarget == null && LevelDataController.Instance != null)
-            boatTarget = LevelDataController.Instance.GetBoatRoot();
+        if (boatTarget == null && LevelScene.Current != null)
+            boatTarget = LevelScene.Current.GetBoatRoot();
 
         return viewSource != null && boatTarget != null;
     }
@@ -173,6 +174,11 @@ public class CameraOccluderFader : MonoBehaviour
         {
             Collider col = _hits[i].collider;
             if (col == null) continue;
+
+            // The boat never blocks its own view. The ray ends at the boat, so with a short Target
+            // Padding it runs into the boat's own colliders — and every renderer under the boat,
+            // the Boat Design parts included, would fade.
+            if (OnBoat(col)) continue;
 
             // A piece with an Occlusion setting follows it — ticked, it fades even on the boat's
             // own river; unticked, it never does.
@@ -241,6 +247,17 @@ public class CameraOccluderFader : MonoBehaviour
 
         _riverCache[col] = river;
         return river;
+    }
+
+    /// <summary>
+    /// Whether a collider is the boat's own — on the object the ray aims at or under it, or on the
+    /// body the boat moves with.
+    /// </summary>
+    private bool OnBoat(Collider col)
+    {
+        if (col.transform.IsChildOf(boatTarget)) return true;
+        Rigidbody body = col.attachedRigidbody;
+        return body != null && boatTarget.IsChildOf(body.transform);
     }
 
     /// <summary>The Occlusion setting of the placed piece a collider belongs to — null for anything without one.</summary>

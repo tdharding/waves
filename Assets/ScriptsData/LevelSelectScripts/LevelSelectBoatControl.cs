@@ -21,65 +21,50 @@ public class LevelSelectBoatControl : MonoBehaviour
     [SerializeField] private Rigidbody _boatBody;
 
     [Header("Visual")]
-    [Tooltip("The hull. Held upright — the rails used to spin it round to travel a river " +
-             "backwards, and nothing turns it about its own axis any more.")]
+    [Tooltip("The Lean object the hull sits under — tipped by the Slope Lean and rolled by the Turn Lean. " +
+             "Built by the Level Designer's Player Boat deploy.")]
     [SerializeField] private Transform _meshTransform;
 
-    [Header("Speed")]
-    public float baseMoveSpeed    = 3f;
-    public float boostedMoveSpeed = 5f;
-    public float acceleration     = 3f;
-    public float deceleration     = 4f;
+    /// <summary>The name of the boat's Lean child — the hull sits under it, and only the Slope
+    /// Lean and Turn Lean turn it. The designer builds it; LevelSelectDataController finds it by this.</summary>
+    public const string LeanName = "Lean";
 
-    [Header("Turning")]
-    public float maxTurnSpeed     = 80f;
-    public float turnAcceleration = 4f;
-    public float turnDeceleration = 6f;
+    [Header("Preset")]
+    [Tooltip("How the boat drives, turns, sits on the water and leans — tuned in Tools > Level " +
+             "Design > Boat Control Tuner. Empty, the boat uses the preset's defaults.")]
+    [SerializeField] private LevelSelectBoatControlPreset preset;
 
-    [Header("Shift Handling")]
-    [Tooltip("How much of its speed the boat keeps while Shift is held.")]
-    public float shiftSpeedMultiplier = 0.5f;
-    [Tooltip("How much harder it turns while Shift is held.")]
-    public float shiftTurnMultiplier  = 3f;
+    /// <summary>The settings the boat runs on: the Boat Control Tuner's working copy while it is
+    /// live for this preset, else the preset, else the defaults.</summary>
+    private LevelSelectBoatControlPreset Tune => LevelSelectBoatControlPreset.Resolve(preset);
 
-    [Header("Anchoring")]
-    [Tooltip("Press to anchor the boat where it is and hand the mouse to the camera; press " +
-             "again to let go and get under way.")]
-    public KeyCode anchorKey = KeyCode.Q;
-
-    [Header("Water")]
-    [Tooltip("How far above the boat the search for the water surface starts.")]
-    public float surfaceProbeUp   = 4f;
-    [Tooltip("How far below that it reaches. Wants to cover the deepest drop between two " +
-             "rivers the boat can cross.")]
-    public float surfaceProbeDown = 12f;
-    [Tooltip("How far the boat rides above the surface it finds.")]
-    public float floatOffset      = 0f;
-
-    [Header("Slope Lean")]
-    [Tooltip("How far ahead of and behind the boat the water is looked at to tell which way " +
-             "it runs. Longer reads a smoother slope; shorter answers a short drop sooner.")]
-    [Min(0.01f)] public float slopeProbeLength = 0.5f;
-    [Tooltip("How far the hull tips with the slope, as a share of it. 1 lies flat along the " +
-             "water; 0 stays level.")]
-    [Range(0f, 1.5f)] public float slopeLean = 1f;
-    [Tooltip("The most the hull is ever tipped, in degrees, whichever way the slope runs.")]
-    [Min(0f)] public float maxSlopeLeanAngle = 30f;
-    [Tooltip("How long the hull takes to settle into a new slope. 0 tips it at once.")]
-    [Min(0f)] public float slopeLeanTime = 0.2f;
+    /// <summary>The preset in this boat control's Preset slot (may be empty).</summary>
+    public LevelSelectBoatControlPreset Preset => preset;
 
     [Header("Debug")]
     [SerializeField] private bool debugMovement = false;
 
+    // TEMP wave-sync debug (2026-11-21) — remove once the boat/wave drift is found.
+    [SerializeField] private bool debugWaveSync = true;
+    private float _sampleTime;          // Time.time when HoldOnSurface last sampled (fixedTime in a step)
+    private float _nextWaveSyncLog;
+
     // ── State ──────────────────────────────────────────────────────
     private float _currentSpeed;
     private float _currentTurnInput;
+    private float _steerKey;            // the arrow held this step: -1 left, 1 right, 0 none
+
+    private Transform _shoulder;        // the boat design's Shoulder, found under the Lean
+    private float     _shoulderYaw;     // how far it is turned ahead of the boat, in degrees
     private float _surfaceY;
     private bool  _hasSurface;
 
     private float _slopeTarget;        // the slope under the boat this step, in degrees
     private float _slopeAngle;         // the same, eased
     private float _slopeVelocity;
+
+    private float _turnLean;           // the hull's roll into the turn, in degrees, eased
+    private float _turnLeanVelocity;
 
     private bool _anchored;
     private bool _keyLocked;
@@ -174,7 +159,7 @@ public class LevelSelectBoatControl : MonoBehaviour
     /// boat reads the same number here without knowing which boat it is following.
     /// </summary>
     public float Speed01 =>
-        boostedMoveSpeed > 0f ? Mathf.InverseLerp(0f, boostedMoveSpeed, _currentSpeed) : 0f;
+        Tune.boostedMoveSpeed > 0f ? Mathf.InverseLerp(0f, Tune.boostedMoveSpeed, _currentSpeed) : 0f;
 
     /// <summary>Where the boat is and which way it faces — what gets written down when the
     /// player leaves the map.</summary>
@@ -233,7 +218,7 @@ public class LevelSelectBoatControl : MonoBehaviour
         // Polled here rather than in the step: a press lasts one frame, and a fixed step
         // either misses it or sees it twice. A paused game still runs this, so the key is
         // only read while the map is actually being played.
-        if (!PauseManager.IsPaused && !_keyLocked && Input.GetKeyDown(anchorKey))
+        if (!PauseManager.IsPaused && !_keyLocked && Input.GetKeyDown(Tune.anchorKey))
             _anchored = !_anchored;
 
         // The intro and the menus take the boat away entirely, so an anchor cannot be left
@@ -241,6 +226,62 @@ public class LevelSelectBoatControl : MonoBehaviour
         if (IntroMode || ControlsFrozen) { _anchored = false; _keyLocked = false; _lookLocked = false; }
 
         EaseSlopeLean();
+        TurnShoulder();
+    }
+
+    // TEMP wave-sync debug. Twice a second while the boat is in a Ripple Area: where the boat is
+    // DRAWN (interpolated body), against the wave worked out at this frame's time (what the shader's
+    // formula gives under the boat) and against the wave as the lake MESH draws it — the triangle
+    // under the boat, lit only at its three corners and straight between them, which is what the
+    // GPU actually shows. Also how old the sample the body is sitting on is, and the mesh's cell.
+    private void LateUpdate()
+    {
+        if (!debugWaveSync || _boatTransform == null || Time.time < _nextWaveSyncLog) return;
+        _nextWaveSyncLog = Time.time + 0.5f;
+
+        Vector3 drawn = _boatTransform.position;
+        Vector2 xz    = new Vector2(drawn.x, drawn.z);
+        float   now   = RippleAreas.Sum(xz, Time.time);
+        string  areas = RippleAreas.DebugDescribe(xz);
+        if (areas == "[no area]") return;
+
+        if (!Physics.Raycast(drawn + Vector3.up * Tune.surfaceProbeUp, Vector3.down, out var hit,
+                             Tune.surfaceProbeUp + Tune.surfaceProbeDown, WaterMask, QueryTriggerInteraction.Collide))
+        {
+            Debug.Log($"[WaveSync] no water collider under the boat. {areas}");
+            return;
+        }
+
+        float baseY   = hit.point.y + Tune.floatOffset;
+        float boatOff = drawn.y - baseY;   // how far the drawn boat sits off the flat water
+
+        // The mesh's own picture of the wave at the boat: the wave at the hit triangle's corners,
+        // blended by where in the triangle the boat is. Only for lake water (UV2.w > 2.5) — river
+        // and pool water stays flat in the shader.
+        string meshInfo = "mesh=n/a";
+        var mc = hit.collider as MeshCollider;
+        if (mc != null && mc.sharedMesh != null && mc.sharedMesh.isReadable && hit.triangleIndex >= 0)
+        {
+            var mesh = mc.sharedMesh;
+            var tris = mesh.triangles;
+            var verts = mesh.vertices;
+            var uv2 = new System.Collections.Generic.List<Vector4>();
+            mesh.GetUVs(2, uv2);
+            int i0 = tris[hit.triangleIndex * 3], i1 = tris[hit.triangleIndex * 3 + 1], i2 = tris[hit.triangleIndex * 3 + 2];
+            Transform mt = mc.transform;
+            Vector3 w0 = mt.TransformPoint(verts[i0]), w1 = mt.TransformPoint(verts[i1]), w2 = mt.TransformPoint(verts[i2]);
+            Vector3 bc = hit.barycentricCoordinate;
+            float meshNow = bc.x * RippleAreas.Sum(new Vector2(w0.x, w0.z), Time.time)
+                          + bc.y * RippleAreas.Sum(new Vector2(w1.x, w1.z), Time.time)
+                          + bc.z * RippleAreas.Sum(new Vector2(w2.x, w2.z), Time.time);
+            float cell = Mathf.Max(Vector3.Distance(w0, w1), Vector3.Distance(w1, w2), Vector3.Distance(w2, w0));
+            bool  lake = uv2.Count > i0 && uv2[i0].w > 2.5f;
+            meshInfo = $"meshDrawn={meshNow:F4} boat-mesh={boatOff - meshNow:F4} cellEdge={cell:F3} lakeWater={lake} " +
+                       $"collider='{mc.name}' scale={mt.lossyScale.x:F3}";
+        }
+
+        Debug.Log($"[WaveSync] t={Time.time:F2} pos=({drawn.x:F2}, {drawn.y:F3}, {drawn.z:F2}) boatOff={boatOff:F4} waveNow={now:F4} boat-wave={boatOff - now:F4} " +
+                  $"sampleAge={Time.time - _sampleTime:F3}s {meshInfo} speed={_currentSpeed:F2} {areas}");
     }
 
     // ── Slope lean ─────────────────────────────────────────────────
@@ -252,7 +293,7 @@ public class LevelSelectBoatControl : MonoBehaviour
     /// </summary>
     private void EaseSlopeLean()
     {
-        if (slopeLeanTime <= 0f)
+        if (Tune.slopeLeanTime <= 0f)
         {
             _slopeAngle    = _slopeTarget;
             _slopeVelocity = 0f;
@@ -260,13 +301,50 @@ public class LevelSelectBoatControl : MonoBehaviour
         else
         {
             _slopeAngle = Mathf.SmoothDamp(_slopeAngle, _slopeTarget, ref _slopeVelocity,
-                                           slopeLeanTime);
+                                           Tune.slopeLeanTime);
+        }
+
+        // Turn Lean: rolls the hull into the turn by how far the wheel is over. Negative about
+        // z dips the right side, so turning right (+1) lowers the right.
+        float rollTarget = -_currentTurnInput * Tune.turnLeanAngle;
+        if (Tune.turnLeanTime <= 0f)
+        {
+            _turnLean         = rollTarget;
+            _turnLeanVelocity = 0f;
+        }
+        else
+        {
+            _turnLean = Mathf.SmoothDamp(_turnLean, rollTarget, ref _turnLeanVelocity, Tune.turnLeanTime);
         }
 
         if (_meshTransform == null) return;
 
-        float lean = Mathf.Clamp(_slopeAngle * slopeLean, -maxSlopeLeanAngle, maxSlopeLeanAngle);
-        _meshTransform.localRotation = Quaternion.Euler(lean, 0f, 0f);
+        float lean = Mathf.Clamp(_slopeAngle * Tune.slopeLean, -Tune.maxSlopeLeanAngle, Tune.maxSlopeLeanAngle);
+        _meshTransform.localRotation = Quaternion.Euler(lean, 0f, _turnLean);
+    }
+
+    // ── Shoulder lead ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Turns the boat design's Shoulder (and the arms and top on it) ahead of the boat while an
+    /// arrow is held: out to the Shoulder Lead Angle at the Shoulder Turn Speed, while the boat
+    /// winds into its turn at its own speeds and catches up. Let go, and it turns back to the front.
+    /// </summary>
+    private void TurnShoulder()
+    {
+        if (_shoulder == null)
+        {
+            if (_meshTransform == null) return;
+            var model = _meshTransform.GetComponentInChildren<BoatDesignModel>();
+            _shoulder = model != null ? model.PartTransform(BoatDesignBuilder.Part.Shoulder) : null;
+            if (_shoulder == null) return;
+        }
+
+        float target = _steerKey * Tune.shoulderLeadAngle;
+        _shoulderYaw = Tune.shoulderTurnSpeed <= 0f
+                     ? target
+                     : Mathf.MoveTowards(_shoulderYaw, target, Tune.shoulderTurnSpeed * Time.deltaTime);
+        _shoulder.localRotation = Quaternion.Euler(0f, _shoulderYaw, 0f);
     }
 
     /// <summary>
@@ -285,15 +363,15 @@ public class LevelSelectBoatControl : MonoBehaviour
 
         Vector3 at = _boatBody != null ? _boatBody.position : _boatTransform.position;
 
-        if (!TrySampleSurface(at + forward * slopeProbeLength, out float ahead) ||
-            !TrySampleSurface(at - forward * slopeProbeLength, out float behind))
+        if (!TrySampleSurface(at + forward * Tune.slopeProbeLength, out float ahead) ||
+            !TrySampleSurface(at - forward * Tune.slopeProbeLength, out float behind))
         {
             _slopeTarget = 0f;
             return;
         }
 
         // Positive is downhill: the water ahead sits lower than the water behind.
-        _slopeTarget = Mathf.Atan2(behind - ahead, slopeProbeLength * 2f) * Mathf.Rad2Deg;
+        _slopeTarget = Mathf.Atan2(behind - ahead, Tune.slopeProbeLength * 2f) * Mathf.Rad2Deg;
     }
 
     private void FixedUpdate()
@@ -334,11 +412,12 @@ public class LevelSelectBoatControl : MonoBehaviour
             if      (Input.GetKey(KeyCode.LeftArrow))  targetInput = -1f;
             else if (Input.GetKey(KeyCode.RightArrow)) targetInput =  1f;
         }
+        _steerKey = targetInput;
 
         // Wind up into a turn and unwind out of it, so the wheel has weight.
         float rate = Mathf.Abs(targetInput) > Mathf.Abs(_currentTurnInput)
-                   ? turnAcceleration
-                   : turnDeceleration;
+                   ? Tune.turnAcceleration
+                   : Tune.turnDeceleration;
 
         _currentTurnInput = Mathf.MoveTowards(_currentTurnInput, targetInput,
                                               rate * Time.fixedDeltaTime);
@@ -349,14 +428,14 @@ public class LevelSelectBoatControl : MonoBehaviour
 
         if (Mathf.Approximately(_currentTurnInput, 0f)) return;
 
-        float turn = _currentTurnInput * maxTurnSpeed * TurnMultiplier() * Time.fixedDeltaTime;
+        float turn = _currentTurnInput * Tune.maxTurnSpeed * TurnMultiplier() * Time.fixedDeltaTime;
 
         // Set outright rather than moved to: MoveRotation is a request the solver can refuse
         // while rotation is constrained, and the wheel is not a request.
         _boatBody.rotation = _boatBody.rotation * Quaternion.Euler(0f, turn, 0f);
     }
 
-    private float TurnMultiplier() => ShiftHeld ? shiftTurnMultiplier : 1f;
+    private float TurnMultiplier() => ShiftHeld ? Tune.shiftTurnMultiplier : 1f;
 
     private bool ShiftHeld =>
         !IntroMode && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
@@ -367,10 +446,10 @@ public class LevelSelectBoatControl : MonoBehaviour
 
     private void HandleDrive()
     {
-        float targetSpeed = BoostHeld ? boostedMoveSpeed : baseMoveSpeed;
-        if (ShiftHeld) targetSpeed *= shiftSpeedMultiplier;
+        float targetSpeed = BoostHeld ? Tune.boostedMoveSpeed : Tune.baseMoveSpeed;
+        if (ShiftHeld) targetSpeed *= Tune.shiftSpeedMultiplier;
 
-        float rate = targetSpeed > _currentSpeed ? acceleration : deceleration;
+        float rate = targetSpeed > _currentSpeed ? Tune.acceleration : Tune.deceleration;
         _currentSpeed = Mathf.MoveTowards(_currentSpeed, targetSpeed, rate * Time.fixedDeltaTime);
 
         ApplyVelocity(_boatTransform.forward * _currentSpeed);
@@ -382,8 +461,9 @@ public class LevelSelectBoatControl : MonoBehaviour
 
     private void Coast()
     {
-        _currentSpeed     = Mathf.MoveTowards(_currentSpeed, 0f, deceleration * Time.fixedDeltaTime);
-        _currentTurnInput = Mathf.MoveTowards(_currentTurnInput, 0f, turnDeceleration * Time.fixedDeltaTime);
+        _steerKey         = 0f;
+        _currentSpeed     = Mathf.MoveTowards(_currentSpeed, 0f, Tune.deceleration * Time.fixedDeltaTime);
+        _currentTurnInput = Mathf.MoveTowards(_currentTurnInput, 0f, Tune.turnDeceleration * Time.fixedDeltaTime);
         ApplyVelocity(_boatTransform != null ? _boatTransform.forward * _currentSpeed : Vector3.zero);
     }
 
@@ -406,6 +486,7 @@ public class LevelSelectBoatControl : MonoBehaviour
         {
             _surfaceY   = y;
             _hasSurface = true;
+            _sampleTime = Time.time;
         }
 
         if (!_hasSurface) return;
@@ -439,14 +520,18 @@ public class LevelSelectBoatControl : MonoBehaviour
         y = 0f;
         if (WaterMask == 0) return false;
 
-        Vector3 from  = at + Vector3.up * surfaceProbeUp;
-        float   reach = surfaceProbeUp + surfaceProbeDown;
+        Vector3 from  = at + Vector3.up * Tune.surfaceProbeUp;
+        float   reach = Tune.surfaceProbeUp + Tune.surfaceProbeDown;
 
         if (!Physics.Raycast(from, Vector3.down, out var hit, reach, WaterMask,
                              QueryTriggerInteraction.Collide))
             return false;
 
-        y = hit.point.y + floatOffset;
+        // The lakes' Ripple Areas: the water's shader lifts the lake's water on the GPU but its
+        // collider stays flat, so the boat is lifted by the same wave worked out on the CPU
+        // (RippleAreas.cs). The Slope
+        // Lean reads its ahead and behind through here too, so the hull rocks with them.
+        y = hit.point.y + Tune.floatOffset + RippleAreas.HeightAt(at);
         return true;
     }
 
@@ -473,10 +558,15 @@ public class LevelSelectBoatControl : MonoBehaviour
 
         _currentSpeed     = 0f;
         _currentTurnInput = 0f;
+        _steerKey         = 0f;
         _hasSurface       = false;
+
+        _shoulderYaw = 0f;
+        if (_shoulder != null) _shoulder.localRotation = Quaternion.identity;
 
         // Put down somewhere new, the hull starts level rather than easing out of the old slope.
         _slopeTarget = _slopeAngle = _slopeVelocity = 0f;
+        _turnLean = _turnLeanVelocity = 0f;
         if (_meshTransform != null) _meshTransform.localRotation = Quaternion.identity;
 
         SnapToSurface();
@@ -505,6 +595,6 @@ public class LevelSelectBoatControl : MonoBehaviour
     private void OnDestroy()
     {
         if (_boatTransform == null) return;
-        GameProgressData.SaveBoatPose(Position, Heading);
+        GameProgressData.SaveBoatPose(Position, Heading, gameObject.scene.name);
     }
 }

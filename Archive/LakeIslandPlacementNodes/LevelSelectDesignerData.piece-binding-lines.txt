@@ -1,0 +1,30 @@
+986:    public class DesignerStructure : IIslandPiece
+995:        public string  islandNodeId;
+997:        public Vector2 islandOffset;
+998:        string  IIslandPiece.IslandNodeId { get => islandNodeId; set => islandNodeId = value; }
+999:        Vector2 IIslandPiece.IslandOffset { get => islandOffset; set => islandOffset = value; }
+1000:        Vector2 IIslandPiece.PositionXZ   { get => positionXZ;   set => positionXZ   = value; }
+1219:    public class DesignerSpike : IIslandPiece
+1228:        public string  islandNodeId;
+1230:        public Vector2 islandOffset;
+1231:        string  IIslandPiece.IslandNodeId { get => islandNodeId; set => islandNodeId = value; }
+1232:        Vector2 IIslandPiece.IslandOffset { get => islandOffset; set => islandOffset = value; }
+1233:        Vector2 IIslandPiece.PositionXZ   { get => positionXZ;   set => positionXZ   = value; }
+1266:    public class DesignerNomKabarTree : IIslandPiece
+1275:        public string  islandNodeId;
+1277:        public Vector2 islandOffset;
+1278:        string  IIslandPiece.IslandNodeId { get => islandNodeId; set => islandNodeId = value; }
+1279:        Vector2 IIslandPiece.IslandOffset { get => islandOffset; set => islandOffset = value; }
+1280:        Vector2 IIslandPiece.PositionXZ   { get => positionXZ;   set => positionXZ   = value; }
+1315:    public class DesignerBlobStructure : IIslandPiece
+1324:        public string  islandNodeId;
+1326:        public Vector2 islandOffset;
+1327:        string  IIslandPiece.IslandNodeId { get => islandNodeId; set => islandNodeId = value; }
+1328:        Vector2 IIslandPiece.IslandOffset { get => islandOffset; set => islandOffset = value; }
+1329:        Vector2 IIslandPiece.PositionXZ   { get => positionXZ;   set => positionXZ   = value; }
+1359:    public class DesignerStructureSphere : IIslandPiece
+1368:        public string  islandNodeId;
+1370:        public Vector2 islandOffset;
+1371:        string  IIslandPiece.IslandNodeId { get => islandNodeId; set => islandNodeId = value; }
+1372:        Vector2 IIslandPiece.IslandOffset { get => islandOffset; set => islandOffset = value; }
+1373:        Vector2 IIslandPiece.PositionXZ   { get => positionXZ;   set => positionXZ   = value; }

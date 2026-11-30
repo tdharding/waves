@@ -37,12 +37,36 @@ public class LandscapeVariantSettings
     [Tooltip("How far the grain pulls either side of the colour. 0 leaves it clean.")]
     [Range(0f, 1f)] public float grainStrength = 0.3f;
 
+    [Tooltip("What this variant turns into in the Level Select Light's baked shadows: each " +
+             "pixel's brightness is looked up along the gradient — dark tones at its left, light " +
+             "at its right — and takes that colour, by as much as the light's Shadow Darkness. " +
+             "Solid black is the plain shadow.")]
+    public Gradient shadowGradient = LevelSelectShadowGradients.Black();
+
+    // Whether the Shadow Gradient has been set on this variant at all. Off on a variant saved
+    // before there were Shadow Gradients, which EnsureVariants then gives the plain black one.
+    [HideInInspector] public bool shadowGradientSet;
+
+    [Tooltip("What this variant turns into out in the Level Select Light, wherever the baked " +
+             "shadows leave it lit: each pixel's brightness is looked up along the gradient — dark " +
+             "tones at its left, light at its right — and takes that colour. Black to white leaves " +
+             "it as it is.")]
+    public Gradient lightGradient = LevelSelectShadowGradients.BlackToWhite();
+
+    // Whether the Light Gradient has been set on this variant at all. Off on a variant saved
+    // before there were Light Gradients, which EnsureVariants then gives black to white.
+    [HideInInspector] public bool lightGradientSet;
+
     public void CopyFrom(LandscapeVariantSettings other)
     {
         if (other == null) return;
-        colour        = other.colour;
-        grainSize     = other.grainSize;
-        grainStrength = other.grainStrength;
+        colour            = other.colour;
+        grainSize         = other.grainSize;
+        grainStrength     = other.grainStrength;
+        shadowGradient    = LevelSelectShadowGradients.Copy(other.shadowGradient);
+        shadowGradientSet = other.shadowGradientSet;
+        lightGradient     = LevelSelectShadowGradients.CopyLight(other.lightGradient);
+        lightGradientSet  = other.lightGradientSet;
     }
 }
 
@@ -115,7 +139,23 @@ public class LandscapeShadingSettings
 
         while (variants.Count < FixedVariants) variants.Add(new LandscapeVariantSettings());
         for (int i = 0; i < variants.Count; i++)
+        {
             if (variants[i] == null) variants[i] = new LandscapeVariantSettings();
+
+            // A variant from before Shadow Gradients: the plain shadow, as it always had.
+            if (!variants[i].shadowGradientSet || variants[i].shadowGradient == null)
+            {
+                variants[i].shadowGradient    = LevelSelectShadowGradients.Black();
+                variants[i].shadowGradientSet = true;
+            }
+
+            // A variant from before Light Gradients: left as it was in the light.
+            if (!variants[i].lightGradientSet || variants[i].lightGradient == null)
+            {
+                variants[i].lightGradient    = LevelSelectShadowGradients.BlackToWhite();
+                variants[i].lightGradientSet = true;
+            }
+        }
     }
 
     /// <summary>
@@ -128,9 +168,9 @@ public class LandscapeShadingSettings
         return v >= 0 && variants != null && v < variants.Count ? v : 0;
     }
 
-    // How soft the painted areas' edges are is not here: it is Soften Edges on the designer's
-    // Texture tab, one per colour, held with the painting (LandscapeMaps.softenRed/Blue/Yellow) and
-    // pushed by LandscapeTool.
+    // How soft the painted areas' edges are is not here: it is painted, with Blend on the
+    // designer's Texture tab (LandscapeMaps.paintRed/Blue/Yellow hold how much of each cell each
+    // colour is), and pushed by LandscapeTool.
 
     // The designations, each wearing one variant: Landscape is the unpainted ground; Red, Blue and
     // Yellow are the ground painted those colours on the Texture tab of the designer's Landscape
@@ -210,6 +250,37 @@ public class LandscapeShadingSettings
              "never painted.")]
     public LandscapeVariant blobStructureVariant = LandscapeVariant.B;
 
+    [Tooltip("Which variant the Landscape Natural lakes wear — rim, shore and floor, and their outer " +
+             "faces. They are never painted.")]
+    public LandscapeVariant lakeVariant = LandscapeVariant.B;
+
+    [Tooltip("Which variant the lakes' basin wears: under the water and up the bank to Basin Reach, as " +
+             "the Natural Runs' Basin does. Above Basin Reach + Basin Fade they wear the Lakes variant. " +
+             "Never the outer faces.")]
+    public LandscapeVariant lakeBasinVariant = LandscapeVariant.B;
+    [Tooltip("How far above the water the lakes' basin climbs the bank, in metres. 0 = the water's edge.")]
+    [Min(0f)] public float lakeBasinReach = 0f;
+    [Tooltip("How far above Basin Reach the lakes' basin fades into the Lakes variant, in metres. " +
+             "0 = a hard line.")]
+    [Min(0f)] public float lakeBasinFade = 0f;
+
+    [Tooltip("Which variant the islands in Landscape Natural lakes wear. They are never painted.")]
+    public LandscapeVariant lakeIslandVariant = LandscapeVariant.B;
+
+    [Tooltip("Which variant the islands' basin wears: under the water and up the bank to Basin Reach, " +
+             "as the Natural Runs' Basin does. Above Basin Reach + Basin Fade they wear the Lake " +
+             "Islands variant.")]
+    public LandscapeVariant lakeIslandBasinVariant = LandscapeVariant.B;
+    [Tooltip("How far above the water the islands' basin climbs the bank, in metres. 0 = the water's edge.")]
+    [Min(0f)] public float lakeIslandBasinReach = 0f;
+    [Tooltip("How far above Basin Reach the islands' basin fades into the Lake Islands variant, in " +
+             "metres. 0 = a hard line.")]
+    [Min(0f)] public float lakeIslandBasinFade = 0f;
+
+    // Set once the lakes' and the islands' basins have been given their own designation's variant,
+    // so a preset made before them looks the same until they are changed.
+    [HideInInspector] public bool lakeBasinsSeeded;
+
     // Set once the trees and the blobs have been given the Landscape variant, which they wore before
     // they had designations of their own — so a preset looks the same until they are changed.
     [HideInInspector] public bool treeBlobDesignationsSeeded;
@@ -219,18 +290,20 @@ public class LandscapeShadingSettings
     /// LandscapeShading.hlsl: a NomKabar tree, a Landscape Natural River Run (its pools and pool
     /// rim walls too), or a Blob Structure. A tile carries no UV2 and reads 0.
     /// </summary>
-    public const float TreeMark = 1f, NaturalRunMark = 2f, BlobStructureMark = 3f;
+    public const float TreeMark = 1f, NaturalRunMark = 2f, BlobStructureMark = 3f,
+                       LakeMark = 4f, LakeIslandMark = 5f;
 
     /// <summary>
-    /// UV2.z on a natural run or pool: 1 says UV2.y holds the vertex's height above that run's
-    /// water, in metres, so the Natural River Basin can find it. A pool rim wall, or a run built
-    /// before the basin, reads 0 and is never basin.
+    /// UV2.z on a natural run, pool, lake or island: 1 says UV2.y holds the vertex's height above
+    /// that water, in metres, so its designation's Basin can find it. A pool rim wall, or a piece
+    /// built before the basin, reads 0 and is never basin.
     /// </summary>
     public const float BasinHeightKnown = 1f;
 
     /// <summary>
-    /// UV2.z on a natural run's or pool's outer face — outer wall, outer flare, the outer half of a
-    /// rounded rim, underside, end: it wears the Natural Runs Outer Faces variant and is never basin.
+    /// UV2.z on a natural run's, pool's or lake's outer face — outer wall, outer flare, the outer
+    /// half of a rounded rim, underside, end: never basin. A run or pool wears the Natural Runs Outer
+    /// Faces variant there; a lake its own Lakes variant.
     /// </summary>
     public const float NaturalOuterFace = 2f;
 
@@ -352,14 +425,22 @@ public class LandscapeShadingSettings
     // Sent at full length every push: a global array is sized by the first push to reach it.
     private static readonly Vector4[] VariantColours = new Vector4[MaxVariants];
     private static readonly Vector4[] VariantGrains  = new Vector4[MaxVariants];
+    private static readonly Gradient[] ShadowGradientRows = new Gradient[MaxVariants];
+    private static readonly Gradient[] LightGradientRows  = new Gradient[MaxVariants];
     private static readonly int SpikeVariantId   = Shader.PropertyToID("_LandscapeSpikeVariant");
     private static readonly int NaturalRunId     = Shader.PropertyToID("_LandscapeNaturalRunVariant");
     private static readonly int TreeVariantId    = Shader.PropertyToID("_LandscapeTreeVariant");
     private static readonly int BlobVariantId    = Shader.PropertyToID("_LandscapeBlobStructureVariant");
+    private static readonly int LakeVariantId    = Shader.PropertyToID("_LandscapeLakeVariant");
+    private static readonly int LakeIslandId     = Shader.PropertyToID("_LandscapeLakeIslandVariant");
     private static readonly int SpikeGrooveId    = Shader.PropertyToID("_LandscapeSpikeGroove");
     private static readonly int BasinVariantId   = Shader.PropertyToID("_LandscapeBasinVariant");
     private static readonly int BasinId          = Shader.PropertyToID("_LandscapeBasin");
     private static readonly int NaturalOuterId   = Shader.PropertyToID("_LandscapeNaturalOuterVariant");
+    private static readonly int LakeBasinVariantId       = Shader.PropertyToID("_LandscapeLakeBasinVariant");
+    private static readonly int LakeBasinId              = Shader.PropertyToID("_LandscapeLakeBasin");
+    private static readonly int LakeIslandBasinVariantId = Shader.PropertyToID("_LandscapeLakeIslandBasinVariant");
+    private static readonly int LakeIslandBasinId        = Shader.PropertyToID("_LandscapeLakeIslandBasin");
 
     /// <summary>The tuner's numbers if it is driving, this world's otherwise, none without a preset.</summary>
     public static void Push(LandscapeShadingSettings settings)
@@ -454,6 +535,18 @@ public class LandscapeShadingSettings
         naturalRunOuterFacesVariant = naturalRunVariant;
     }
 
+    /// <summary>
+    /// Once only: the lakes' and the islands' basins take their own designation's variant, so the
+    /// basin changes nothing until it is tuned. Left for a Save to keep.
+    /// </summary>
+    public void SeedLakeBasins()
+    {
+        if (lakeBasinsSeeded) return;
+        lakeBasinsSeeded = true;
+        lakeBasinVariant       = lakeVariant;
+        lakeIslandBasinVariant = lakeIslandVariant;
+    }
+
     // Whether any designation wearing variant v ticked the group.
     private bool WasTicked(int v, bool landscape, bool red, bool blue, bool yellow, bool spike)
     {
@@ -476,7 +569,9 @@ public class LandscapeShadingSettings
         4 => spikes,
         5 => naturalRunVariant,
         6 => treeVariant,
-        _ => blobStructureVariant,
+        7 => blobStructureVariant,
+        8 => lakeVariant,
+        _ => lakeIslandVariant,
     };
 
     private void Apply()
@@ -487,6 +582,7 @@ public class LandscapeShadingSettings
         SeedTreeBlobDesignations();
         SeedBasinDesignation();
         SeedNaturalRunOuterFaces();
+        SeedLakeBasins();
 
         Shader.SetGlobalColor(BaseColourId, baseColour);
 
@@ -502,6 +598,19 @@ public class LandscapeShadingSettings
         Shader.SetGlobalVectorArray(VariantColoursId, VariantColours);
         Shader.SetGlobalVectorArray(VariantGrainsId,  VariantGrains);
 
+        // Each variant's Shadow Gradient, a row each in list order. A designation still on a
+        // removed variant is pushed as A (VariantIndex), so it takes A's row as it takes A's colour.
+        for (int v = 0; v < MaxVariants; v++)
+            ShadowGradientRows[v] = v < variants.Count && variants[v] != null ? variants[v].shadowGradient : null;
+        LevelSelectShadowGradients.Push(LevelSelectShadowGradients.Sheet.Landscape,
+                                        ShadowGradientRows, LevelSelectShadowGradients.LandscapeRows);
+
+        // And its Light Gradient, the same way.
+        for (int v = 0; v < MaxVariants; v++)
+            LightGradientRows[v] = v < variants.Count && variants[v] != null ? variants[v].lightGradient : null;
+        LevelSelectShadowGradients.Push(LevelSelectShadowGradients.Sheet.LightLandscape,
+                                        LightGradientRows, LevelSelectShadowGradients.LandscapeRows);
+
         // Which variant each designation wears: x Landscape, y Red, z Blue, w Yellow. The painted
         // map itself is the scene's — LandscapeTool pushes it.
         Shader.SetGlobalVector(DesignationsId,
@@ -514,6 +623,8 @@ public class LandscapeShadingSettings
             naturalRunVariant == LandscapeVariant.FollowLandscape ? -1f : VariantIndex(naturalRunVariant));
         Shader.SetGlobalFloat(TreeVariantId, VariantIndex(treeVariant));
         Shader.SetGlobalFloat(BlobVariantId, VariantIndex(blobStructureVariant));
+        Shader.SetGlobalFloat(LakeVariantId, VariantIndex(lakeVariant));
+        Shader.SetGlobalFloat(LakeIslandId,  VariantIndex(lakeIslandVariant));
         // Below zero: the basin follows the ground underneath. x Reach, y Fade, in metres.
         Shader.SetGlobalFloat(BasinVariantId,
             basinVariant == LandscapeVariant.FollowLandscape ? -1f : VariantIndex(basinVariant));
@@ -521,6 +632,11 @@ public class LandscapeShadingSettings
         Shader.SetGlobalFloat(NaturalOuterId,
             naturalRunOuterFacesVariant == LandscapeVariant.FollowLandscape
                 ? -1f : VariantIndex(naturalRunOuterFacesVariant));
+        // The lakes' and the islands' own Basin: the variant, and x Reach, y Fade in metres.
+        Shader.SetGlobalFloat(LakeBasinVariantId, VariantIndex(lakeBasinVariant));
+        Shader.SetGlobalVector(LakeBasinId, new Vector4(lakeBasinReach, lakeBasinFade, 0f, 0f));
+        Shader.SetGlobalFloat(LakeIslandBasinVariantId, VariantIndex(lakeIslandBasinVariant));
+        Shader.SetGlobalVector(LakeIslandBasinId, new Vector4(lakeIslandBasinReach, lakeIslandBasinFade, 0f, 0f));
         // x Softness, y Darkness, z Resolution.
         Shader.SetGlobalVector(SpikeGrooveId,
             new Vector4(spikeGrooveSoftness, spikeGrooveDarkness, spikeGrooveResolution, 0f));
@@ -732,6 +848,15 @@ public class LandscapeShadingSettings
         naturalRunVariant     = other.naturalRunVariant;
         treeVariant           = other.treeVariant;
         blobStructureVariant  = other.blobStructureVariant;
+        lakeVariant           = other.lakeVariant;
+        lakeIslandVariant     = other.lakeIslandVariant;
+        lakeBasinVariant       = other.lakeBasinVariant;
+        lakeBasinReach         = other.lakeBasinReach;
+        lakeBasinFade          = other.lakeBasinFade;
+        lakeIslandBasinVariant = other.lakeIslandBasinVariant;
+        lakeIslandBasinReach   = other.lakeIslandBasinReach;
+        lakeIslandBasinFade    = other.lakeIslandBasinFade;
+        lakeBasinsSeeded       = other.lakeBasinsSeeded;
         treeBlobDesignationsSeeded = other.treeBlobDesignationsSeeded;
         basinVariant           = other.basinVariant;
         basinReach             = other.basinReach;

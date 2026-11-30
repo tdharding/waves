@@ -194,3 +194,5 @@ MonoBehaviour:
   labels:
   - name: Wall
     position: {x: 6.3754463, y: -24, z: 0.13909067}
+  presets: []
+  presetAssets: []

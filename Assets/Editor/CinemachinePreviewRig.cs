@@ -36,15 +36,31 @@ public sealed class CinemachinePreviewRig : IDisposable
     float        focusWas;
     bool         focusOverrideWas;
 
+    // The Depth of Field whose lens a Blur Distance set for the render, and what it was.
+    DepthOfField blurredDof;
+    float        apertureWas, focalWas;
+    bool         apertureOverrideWas, focalOverrideWas;
+    float        lastBlurDistance;
+
+    // The volumes blended for the hidden camera alone - URP's single-camera render never blends any for it.
+    VolumeStack ownStack;
+
+    // The view drawn at the Game view's size, shrunk into the target afterwards.
+    RenderTexture fullSizeTarget;
+
     // Renders the camera's view into the target. False when there is nothing to render with.
     // beforeRender is handed the hidden camera once it is standing where the view is, just before it draws.
     // focusOn, when set, is what the camera's depth of field focuses on (as a Camera Sequence's Focus On
     // View Target does at runtime), in place of its own Focus Tracking. post, when set, is the Volume Settings
     // worn in place of the camera's own - a Camera Influence camera is seen through the follow camera's post.
     // shotProfile, when set, is a Camera Sequence shot's own Volume, worn as the shot wears it: in place of the
-    // settings' profile, Focus Tracking off, focused only by focusOn.
+    // settings' profile, Focus Tracking off, focused only by focusOn. blurDistance over 0 is a Blur Distance: the
+    // depth of field's Aperture and Focal Length worked out from the focus so the view is fully blurred from there back.
+    // gameResolution draws the view at the Game view's size and shrinks it into the target, so its depth of field
+    // blurs as much as the game's does (see FullSizeTargetFor).
     public bool Render(CinemachineVirtualCameraBase cam, RenderTexture target, Action<Camera> beforeRender = null,
-                       Transform focusOn = null, CinemachineVolumeSettings post = null, VolumeProfile shotProfile = null)
+                       Transform focusOn = null, CinemachineVolumeSettings post = null, VolumeProfile shotProfile = null,
+                       float blurDistance = 0f, bool gameResolution = false)
     {
         if (cam == null || target == null) return false;
 
@@ -58,17 +74,23 @@ public sealed class CinemachinePreviewRig : IDisposable
 
         try
         {
-            WearPost(cam, source, focusOn, post, shotProfile);
+            WearPost(cam, source, focusOn, post, shotProfile, blurDistance);
             beforeRender?.Invoke(previewCam);
 
-            previewCam.targetTexture = target;
-            previewCam.aspect        = (float)target.width / target.height;
+            var drawInto = gameResolution ? FullSizeTargetFor(target) : target;
+            previewCam.targetTexture = drawInto;
+            previewCam.aspect        = (float)drawInto.width / drawInto.height;
 
-            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
-            if (RenderPipeline.SupportsRenderRequest(previewCam, request))
-                RenderPipeline.SubmitRenderRequest(previewCam, request);
-            else
-                previewCam.Render();
+            DrawWithOwnVolumes(drawInto);
+
+            if (drawInto != target)
+            {
+                // Mips first, so the shrink averages the big picture instead of skipping most of its pixels.
+                drawInto.GenerateMips();
+                var activeWas = RenderTexture.active;
+                Graphics.Blit(drawInto, target);
+                RenderTexture.active = activeWas;
+            }
         }
         finally
         {
@@ -76,6 +98,58 @@ public sealed class CinemachinePreviewRig : IDisposable
         }
 
         return true;
+    }
+
+    // URP's single-camera render (what SubmitRenderRequest runs) never blends the volumes for the camera it draws:
+    // it draws with whatever stack the last game or Scene view camera left behind, so none of the preview's own post
+    // - its focus, its lens, a shot's Volume, a Blur Distance - ever reached the picture. Blended here into a stack
+    // of the rig's own, the way URP blends one for the game camera, and worn for this render only.
+    void DrawWithOwnVolumes(RenderTexture into)
+    {
+        var manager = VolumeManager.instance;
+        VolumeStack stackWas = null;
+        if (manager.isInitialized)
+        {
+            if (ownStack == null || !ownStack.isValid) ownStack = manager.CreateStack();
+
+            var data    = previewCam.GetUniversalAdditionalCameraData();
+            var trigger = data.volumeTrigger != null ? data.volumeTrigger : previewCam.transform;
+            manager.Update(ownStack, trigger, data.volumeLayerMask);
+
+            stackWas      = manager.stack;
+            manager.stack = ownStack;
+        }
+
+        try
+        {
+            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = into };
+            if (RenderPipeline.SupportsRenderRequest(previewCam, request))
+                RenderPipeline.SubmitRenderRequest(previewCam, request);
+            else
+                previewCam.Render();
+        }
+        finally
+        {
+            if (stackWas != null) manager.stack = stackWas;
+        }
+    }
+
+    // URP's Bokeh depth of field caps its blur at 14 pixels across, whatever the size of the picture - so a view
+    // smaller than the game's draws its background two to four times blurrier, for the frame, than the game does.
+    // Drawn at the Game view's height (what the game itself renders at) and shrunk, the blur comes out as in game.
+    // The target itself when it is already that big.
+    RenderTexture FullSizeTargetFor(RenderTexture target)
+    {
+        int height = Mathf.Min(MaxTargetSize, Mathf.RoundToInt(Handles.GetMainGameViewSize().y));
+        if (height <= target.height) return target;
+        int width = Mathf.Clamp(Mathf.RoundToInt(height * (float)target.width / target.height), 4, MaxTargetSize);
+
+        if (fullSizeTarget != null && fullSizeTarget.width == width && fullSizeTarget.height == height)
+            return fullSizeTarget;
+
+        ReleaseTarget(ref fullSizeTarget);
+        fullSizeTarget = NewTarget(width, height, "Cinemachine Preview Full Size", mips: true);
+        return fullSizeTarget;
     }
 
     // The ray from the last rendered view through a point on it (0-1 across, 0-1 up), and the layers that view
@@ -88,6 +162,16 @@ public sealed class CinemachinePreviewRig : IDisposable
 
         ray = previewCam.ViewportPointToRay(new Vector3(viewport.x, viewport.y, 0f));
         cullingMask = previewCam.cullingMask;
+        return true;
+    }
+
+    // How far in front of the last rendered view a point stands - the depth the depth of field measures blur by
+    // (straight ahead, not along the ray to it). False before anything has rendered.
+    public bool TryViewDepth(Vector3 point, out float depth)
+    {
+        depth = 0f;
+        if (previewCam == null) return false;
+        depth = previewCam.WorldToViewportPoint(point).z;
         return true;
     }
 
@@ -109,18 +193,26 @@ public sealed class CinemachinePreviewRig : IDisposable
         if (target != null && target.width == width && target.height == height) return;
 
         ReleaseTarget(ref target);
+        target = NewTarget(width, height, name, mips: false);
+    }
 
+    static RenderTexture NewTarget(int width, int height, string name, bool mips)
+    {
         var readWrite = QualitySettings.activeColorSpace == ColorSpace.Linear
             ? RenderTextureReadWrite.sRGB
             : RenderTextureReadWrite.Default;
 
-        target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, readWrite)
+        var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, readWrite)
         {
-            name         = name,
-            hideFlags    = HideFlags.HideAndDontSave,
-            antiAliasing = 1
+            name             = name,
+            hideFlags        = HideFlags.HideAndDontSave,
+            antiAliasing     = 1,
+            useMipMap        = mips,
+            autoGenerateMips = false,
+            filterMode       = mips ? FilterMode.Trilinear : FilterMode.Bilinear
         };
         target.Create();
+        return target;
     }
 
     public static void ReleaseTarget(ref RenderTexture target)
@@ -141,6 +233,10 @@ public sealed class CinemachinePreviewRig : IDisposable
             previewCam = null;
         }
         previewVolume = null;
+
+        if (ownStack != null && VolumeManager.instance.isInitialized) VolumeManager.instance.DestroyStack(ownStack);
+        ownStack = null;
+        ReleaseTarget(ref fullSizeTarget);
 
         cachedRendererSource = null;
         cachedRendererIndex  = -1;
@@ -275,8 +371,9 @@ public sealed class CinemachinePreviewRig : IDisposable
     // Weight, with the focus worked out the way CinemachineVolumeSettings does it (distance from the camera
     // to the tracked thing, plus Focus Offset, written only into the Depth of Field's Focus Distance).
     void WearPost(CinemachineVirtualCameraBase cam, Camera source, Transform focusOn, CinemachineVolumeSettings post,
-                  VolumeProfile shotProfile)
+                  VolumeProfile shotProfile, float blurDistance)
     {
+        lastBlurDistance = blurDistance;
         MuteBrainVolumes(source);
 
         var settings = post;
@@ -315,6 +412,23 @@ public sealed class CinemachinePreviewRig : IDisposable
             if (previewCam.usePhysicalProperties) previewCam.focusDistance = distance;
         }
 
+        // Blur Distance: the lens for full blur from there back at whatever focus the render now has - the shared
+        // profile again, set for this render only and put back straight after it.
+        if (blurDistance > 0f && profile.TryGet(out DepthOfField blurDof))
+        {
+            float focus  = blurDof.focusDistance.value;
+            float wanted = BlurDistanceLens.Wanted(blurDistance, focus);
+            if (wanted > 0f)
+            {
+                blurredDof          = blurDof;
+                apertureWas         = blurDof.aperture.value;
+                focalWas            = blurDof.focalLength.value;
+                apertureOverrideWas = blurDof.aperture.overrideState;
+                focalOverrideWas    = blurDof.focalLength.overrideState;
+                BlurDistanceLens.Apply(blurDof, wanted, focus, focalWas);
+            }
+        }
+
         if (previewVolume == null)
         {
             previewVolume = previewCam.gameObject.AddComponent<Volume>();
@@ -346,7 +460,7 @@ public sealed class CinemachinePreviewRig : IDisposable
                 others += $" [{v.name} global={v.isGlobal} prio={v.priority} w={v.weight} profile={(v.sharedProfile != null ? v.sharedProfile.name : "null")}]";
         string line = $"[CmFocusDebug] '{cam.name}' shotProfile={(shotProfile != null ? shotProfile.name : "null")} " +
                       $"worn={profile.name} settingsProfile={(settings.Profile != null ? settings.Profile.name : "null")} " +
-                      $"tracking={tracking} focusOn={(focusOn != null ? focusOn.name : "null")} " +
+                      $"tracking={tracking} focusOn={(focusOn != null ? focusOn.name : "null")} blurDistance={lastBlurDistance:F2} " +
                       $"camPos={previewCam.transform.position} {dofText} post={data.renderPostProcessing} " +
                       $"volLayer={previewVolume.gameObject.layer} prio={previewVolume.priority} w={previewVolume.weight} others:{others}";
         // The distance moves a hair as the camera settles - log only real changes.
@@ -385,6 +499,15 @@ public sealed class CinemachinePreviewRig : IDisposable
             focusedDof.focusDistance.overrideState = focusOverrideWas;
         }
         focusedDof = null;
+
+        if (blurredDof != null)
+        {
+            blurredDof.aperture.value            = apertureWas;
+            blurredDof.aperture.overrideState    = apertureOverrideWas;
+            blurredDof.focalLength.value         = focalWas;
+            blurredDof.focalLength.overrideState = focalOverrideWas;
+        }
+        blurredDof = null;
 
         for (int i = 0; i < mutedVolumes.Count; i++)
             if (mutedVolumes[i] != null) mutedVolumes[i].weight = mutedWeights[i];

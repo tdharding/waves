@@ -25,6 +25,20 @@ public class FogMapWindow : EditorWindow
         w.minSize = new Vector2(720, 560);
     }
 
+    /// <summary>
+    /// Opens the window on <paramref name="map"/> — the preset row's Edit (and New). Asks first
+    /// when the map already open has unsaved changes; Cancel leaves it on that one.
+    /// </summary>
+    public static void Open(FogMap map)
+    {
+        Open();
+        var w = GetWindow<FogMapWindow>("Fog Map");
+        if (map == null || map == w._map || !w.ConfirmDiscard()) return;
+        w._map = map; w._so = null; w._selected = -1;
+        w.TakeSnapshot();
+        w.Repaint();
+    }
+
     FogMap _map;
     SerializedObject _so;
     int _selected = -1;
@@ -47,12 +61,26 @@ public class FogMapWindow : EditorWindow
     bool IsDirty => _map != null && EditorJsonUtility.ToJson(_map) != _savedJson;
     void TakeSnapshot() => _savedJson = _map != null ? EditorJsonUtility.ToJson(_map) : null;
 
-    void SaveMap()
+    // Through the core TunerSave: a copy of the map file as it was goes to TunerHistory, and the
+    // changes since the last save ("old → new", from the snapshot) go in its history.txt.
+    void SaveMap(TunerSave.Route route)
     {
         if (_map == null) return;
-        EditorUtility.SetDirty(_map);
-        AssetDatabase.SaveAssetIfDirty(_map);
+        TunerSave.SaveEdited(_map, nameof(FogMapWindow), route, ChangesSinceSave());
         TakeSnapshot();
+    }
+
+    System.Collections.Generic.List<string> ChangesSinceSave()
+    {
+        if (_map == null || _savedJson == null) return null;
+        var before = CreateInstance<FogMap>();
+        before.hideFlags = HideFlags.HideAndDontSave;
+        try
+        {
+            EditorJsonUtility.FromJsonOverwrite(_savedJson, before);
+            return TunerSaveChanges.Between(before, _map);
+        }
+        finally { DestroyImmediate(before); }
     }
 
     void RevertMap()
@@ -205,7 +233,7 @@ public class FogMapWindow : EditorWindow
         using (new EditorGUI.DisabledScope(_map == null || !IsDirty))
         {
             if (GUILayout.Button(IsDirty ? "Save *" : "Save", EditorStyles.toolbarButton,
-                                 GUILayout.Width(60))) SaveMap();
+                                 GUILayout.Width(60))) SaveMap(TunerSave.Route.SaveButton);
             if (GUILayout.Button("Revert", EditorStyles.toolbarButton, GUILayout.Width(58)))
             {
                 if (EditorUtility.DisplayDialog("Revert map",
@@ -275,7 +303,7 @@ public class FogMapWindow : EditorWindow
     void PreviewInScene()
     {
         if (_map == null) return;
-        if (IsDirty) SaveMap();
+        if (IsDirty) SaveMap(TunerSave.Route.BeforePreview);
 
         var mgr = Object.FindAnyObjectByType<FogFieldManager>();
         if (mgr == null)
@@ -307,7 +335,7 @@ public class FogMapWindow : EditorWindow
         if (!IsDirty) return true;
         int choice = EditorUtility.DisplayDialogComplex("Unsaved fog arena map",
             $"{_map.name} has changes that are not saved to disk.", "Save", "Cancel", "Discard");
-        if (choice == 0) { SaveMap(); return true; }
+        if (choice == 0) { SaveMap(TunerSave.Route.SwitchPrompt); return true; }
         if (choice == 2) { RevertMap(); return true; }
         return false;
     }
@@ -317,7 +345,7 @@ public class FogMapWindow : EditorWindow
         if (!IsDirty) return;
         if (EditorUtility.DisplayDialog("Unsaved fog arena map",
                 $"{_map.name} has unsaved changes. Closing will not save them.", "Save", "Discard"))
-            SaveMap();
+            SaveMap(TunerSave.Route.ClosePrompt);
         else RevertMap();
     }
 
@@ -469,7 +497,7 @@ public class FogMapWindow : EditorWindow
             int zoneCount = FogFieldManager.ZoneBlobCount;
             if (zoneCount > 0)
                 EditorGUILayout.LabelField(" ",
-                    $"zone override: {zoneCount}  (set per zone in the Level Select Designer's Fog Zones)",
+                    $"zone override: {zoneCount}  (set per zone in the Level Designer's Fog Zones)",
                     EditorStyles.miniLabel);
 
             Field("spacing", "Spacing");
@@ -521,6 +549,10 @@ public class FogMapWindow : EditorWindow
         {
             Field("fogOpacity", "Overall Opacity");
             Field("screenCircleOcclusion", "Screen Circle Occlusion");
+            EditorGUI.indentLevel++;
+            Field("screenCircleRadiusMin", "Min Radius");
+            Field("screenCircleRadiusMax", "Max Radius");
+            EditorGUI.indentLevel--;
             Field("maskRadius");
             Field("maskFeather");
 
@@ -748,6 +780,7 @@ public class FogMapWindow : EditorWindow
                 EditorGUILayout.LabelField("Grain (world-space, drifts on the wind)", EditorStyles.miniBoldLabel);
                 Field("grainAmount", "Grain Amount");
                 Field("grainScale", "Grain Scale");
+                Field("grainColour", "Grain Colour");
 
                 EditorGUILayout.LabelField("Edge Shadow (under the lighting)", EditorStyles.miniBoldLabel);
                 Field("edgeShadowWidth", "Edge Shadow Width");
@@ -757,6 +790,17 @@ public class FogMapWindow : EditorWindow
                     "Pushed to the material on Refresh Preview and at level start — not every frame, " +
                     "so the material stays tunable while you look at it.", MessageType.None);
             }
+
+            // Not a material value, so it shows whether or not Override Look is on.
+            if (!_map.shadowGradientSet || !_map.lightGradientSet)
+            {
+                _map.EnsureShadowGradient();
+                _so.Update();
+            }
+            EditorGUILayout.LabelField("Shadow (the Level Select Light's baked shadows)", EditorStyles.miniBoldLabel);
+            Field("shadowGradient", "Shadow Gradient");
+            EditorGUILayout.LabelField("Light (out in the Level Select Light's light)", EditorStyles.miniBoldLabel);
+            Field("lightGradient", "Light Gradient");
         }
 
         EditorGUILayout.Space(8);

@@ -33,9 +33,9 @@ public class SnakeHeadFollow : MonoBehaviour
             return;
         }
 
-        if (LevelDataController.Instance != null)
+        if (LevelScene.Current != null)
         {
-            target = LevelDataController.Instance.GetBoatRoot();
+            target = LevelScene.Current.GetBoatRoot();
         }
     }
 

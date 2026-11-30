@@ -123,7 +123,7 @@ public static partial class RiverMeshBuilder
 
         // The run's edge stands at the rim's own fall there; the flare's points are measured
         // down from the rim top, so each is carried down from the edge by the difference.
-        float edgeFall = SectionCut(profile, profile.OuterWidth * 0.5f);
+        float edgeFall = SectionCut(profile, profile.OuterWidth * 0.5f) + profile.RimLift;   // from the rim top as it stands
 
         var a = SkirtSection(topRun,  outward, flare, edgeFall, floorY);
         var c = SkirtSection(topEdge, outward, flare, edgeFall, floorY);

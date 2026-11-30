@@ -518,7 +518,7 @@ public class CreepyGuyController : MonoBehaviour
         {
             if (_boat == null)
             {
-                var ldc = LevelDataController.Instance;
+                var ldc = LevelScene.Current;
                 if (ldc != null)
                 {
                     _boat         = ldc.GetBoatRoot();

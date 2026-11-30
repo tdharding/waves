@@ -49,7 +49,7 @@ public enum RiverRippleLowResStyle
 /// into the globals and no second copy of the property IDs to fall out of step.
 /// </summary>
 [System.Serializable]
-public class RiverEdgeRippleSettings
+public class RiverEdgeRippleSettings : ISerializationCallbackReceiver
 {
     [Tooltip("Scales every softness on the water at once — the lines' and rings' Softness and the " +
              "Wave Bands' Softness — so the whole look can be softened or sharpened from one place " +
@@ -57,7 +57,7 @@ public class RiverEdgeRippleSettings
              "makes everything hard-edged. The Wave Bands stop softening once they reach 1.")]
     [Range(0f, 5f)] public float overallSoftness = 1f;
 
-    [Header("Lines")]
+    [TunerSection("Lines")]
 
     [Tooltip("How white a line gets at its brightest, on rivers and pools alike — the one thing " +
              "about a line the two waters still share, so they cannot drift apart in brightness. " +
@@ -75,7 +75,7 @@ public class RiverEdgeRippleSettings
              "by the river lines and the pool rings alike.")]
     [Range(0f, 10f)] public float softness = 0.6f;
 
-    [Header("Rivers")]
+    [TunerSection("Rivers")]
 
     [Tooltip("Metres between one river line and the next.")]
     [Min(0.001f)] public float spacing = 0.09f;
@@ -109,7 +109,7 @@ public class RiverEdgeRippleSettings
              "lines and follows a channel round its bends. Off pins it to the world instead.")]
     public bool driftAlongLines = true;
 
-    [Header("Rivers — second distortion")]
+    [TunerSection("Rivers — second distortion")]
 
     [Tooltip("A SECOND wander, laid over everything above: the lines are already spaced, already " +
              "pushed about by the first noise, and this pushes what is left of them again. Its " +
@@ -128,7 +128,7 @@ public class RiverEdgeRippleSettings
              "instead of travelling together.")]
     public float secondDistortionSpeed = 0f;
 
-    [Header("Pools")]
+    [TunerSection("Pools")]
 
     [Tooltip("Metres between one pool ring and the next.")]
     [Min(0.001f)] public float poolSpacing = 0.09f;
@@ -175,7 +175,7 @@ public class RiverEdgeRippleSettings
              "other instead of turning together.")]
     public float poolSecondDistortionSpeed = 0f;
 
-    [Header("Joins")]
+    [TunerSection("Joins")]
 
     [Tooltip("How far, in metres, one water's lines carry on over the next where two meet before " +
              "they have handed over. A pool's rings run this far down each river and fade into the " +
@@ -184,7 +184,7 @@ public class RiverEdgeRippleSettings
              "Rebuild Runs. 0 hands over on the join line itself.")]
     [Min(0f)] public float joinOverlap = 1f;
 
-    [Header("Grain")]
+    [TunerSection("Grain")]
 
     [Tooltip("How far the grain pushes the water's colour lighter and darker. 0 is no grain. Full " +
              "on black water, fading to none on white, so it sits in the darks.")]
@@ -194,13 +194,35 @@ public class RiverEdgeRippleSettings
              "pools and the joins between them, and it does not move.")]
     [Min(0.0001f)] public float grainSize = 0.01f;
 
-    [Tooltip("How far the same grain thins the water's alpha where it runs dark. 0 leaves the " +
-             "alpha alone; 1 takes the darkest of the grain fully clear. Separate from Grain " +
-             "Strength, so the alpha can take the grain with or without the colour. Like the " +
-             "Strength, full on black water and none on white.")]
+    [Tooltip("How far the same grain thins the water's alpha where it runs dark — OUT past the " +
+             "boat's Grain Alpha Radius, below. 0 leaves the alpha alone; 1 takes the " +
+             "darkest of the grain fully clear. Separate from Grain Strength, so the alpha can " +
+             "take the grain with or without the colour. Like the Strength, full on black water " +
+             "and none on white.")]
     [Range(0f, 1f)] public float grainAlpha = 0f;
 
-    [Header("Wave Bands")]
+    [Tooltip("Grain Alpha at the boat. It eases smoothly from this at the boat out to Grain Alpha " +
+             "at Grain Alpha Radius. Set it the same as Grain Alpha for no difference round the boat.")]
+    [Range(0f, 1f)] public float grainAlphaInner = 0f;
+
+    [Tooltip("How far from the boat Grain Alpha Inner reaches, in metres, before the water is back " +
+             "to Grain Alpha. The world is small — the boat is about 0.4 across.")]
+    [Min(0f)] public float grainAlphaRadius = 0.55f;
+
+    // Presets saved before Grain Alpha Inner existed: it starts as their Grain Alpha, so the water
+    // looks exactly as it did until it is moved. Set once, on the first load that finds it missing.
+    [SerializeField, HideInInspector] private bool grainAlphaInnerSet;
+
+    public void OnBeforeSerialize() { grainAlphaInnerSet = true; }
+
+    public void OnAfterDeserialize()
+    {
+        if (grainAlphaInnerSet) return;
+        grainAlphaInner    = grainAlpha;
+        grainAlphaInnerSet = true;
+    }
+
+    [TunerSection("Wave Bands")]
 
     [Tooltip("How white a band gets at its brightest. The bands are the interior water's Wave " +
              "Bands — one family of lines running right across the map — without the rocks. " +
@@ -238,11 +260,120 @@ public class RiverEdgeRippleSettings
     [Tooltip("How fine that drift's noise is, in world space. Small numbers are long slow wanders.")]
     public float waveBandMeanderScale = 0.4f;
 
-    [Tooltip("How hard the water's grain (Grain Size, above) eats into the bands. 0 leaves the " +
-             "bands whole. It can wear a band away to nothing but never darken the water under it.")]
+    [Tooltip("How hard the bands' own grain bites, as the interior water's: it speckles white in " +
+             "the gaps between bands and eats into the bands themselves. 0 = no grain. It can wear " +
+             "a band away to nothing but never darken the water under it.")]
     [Min(0f)] public float waveBandGrainStrength = 0.1f;
 
-    [Header("Low Resolution")]
+    [Tooltip("World size of one speck of the bands' grain. Its own, separate from the water's " +
+             "Grain Size above, so the two grains sit at different sizes. Small = fine, large = coarse.")]
+    [Min(0.0001f)] public float waveBandGrainSize = 0.004f;
+
+    [TunerSection("Wave Bands — Boat Disturbance")]
+
+    [Tooltip("How much the bands wobble at the boat, in band-widths — the interior's Wave Band " +
+             "Disruption. The bands don't part round the boat; they wobble as they pass it and " +
+             "settle again behind. 0 turns it off.")]
+    public float waveBandBoatDistort = 3.87f;
+
+    [Tooltip("How far from the boat the wobble reaches, in metres. The world is small — the boat " +
+             "is about 0.4 across — so keep this small too.")]
+    [Min(0f)] public float waveBandBoatReach = 0.55f;
+
+    [Tooltip("0 = the wobble eases away so you can't see where it stops; 1 = it holds most of the " +
+             "way out, then stops on a visible crease.")]
+    [Range(0f, 1f)] public float waveBandBoatBevel = 1f;
+
+    [Tooltip("How fine the boat's wobble is. Its own, separate from Wave Band Meander Scale.")]
+    public float waveBandBoatScale = 3.29f;
+
+    [TunerSection("Wave Bands — Boat Light Bump")]
+
+    [Tooltip("How raised the bands are for the boat's light, as a ridge height in band spacings. " +
+             "Inside the boat light's pool the side of a band facing the boat comes out lighter and " +
+             "the side away from it darker; flat water between the bands is left as it was. How " +
+             "strong the light and dark are is the boat light's Facing Strength (Lighting window). " +
+             "0 turns it off.")]
+    [Min(0f)] public float waveBandBumpStrength = 0.1f;
+
+    [Tooltip("The bump's height across one band, drawn as a curve — the shape the light and dark " +
+             "are read off. Left of the graph is the band's back edge, right its front (the way it " +
+             "travels with a positive Speed); up is higher. Steep parts of the curve light and " +
+             "shade hard, flat parts not at all. The water between bands stays flat, so a curve " +
+             "that ends above 0 gives a hard step at the band's edge. Height is scaled by Bump " +
+             "Strength. The default rises smoothly to the band's middle and back down.")]
+    public AnimationCurve waveBandBumpShape = DefaultBumpShape();
+
+    // How the lakes' Ripple Areas move is on each area's own RippleAreaPreset, picked in the
+    // Level Designer. How they're lit — below — is here, the same for every area
+    // whatever preset it wears. RippleAreas.Push reads both.
+
+    [TunerSection("Lake Ripple Areas")]
+
+    [Tooltip("How much lighter the water goes on the crest of a Ripple Area's waves (the up " +
+             "waves). Every Ripple Area, whatever its preset. 0 = no lightening.")]
+    [Min(0f)] public float rippleAreaUpBrightness = 0.06f;
+
+    [Tooltip("How much darker the water goes in the trough of a Ripple Area's waves (the down " +
+             "waves). Every Ripple Area, whatever its preset. 0 = no darkening.")]
+    [Min(0f)] public float rippleAreaDownBrightness = 0.06f;
+
+    [Tooltip("How far a Ripple Area's waves tilt the water's normal, lit by the Level Select Light: " +
+             "the side of a wave facing the light comes out lighter, the side away darker, and in " +
+             "the baked shadows it fades as everything does. As a height in wave spacings, so the " +
+             "same number tilts the same however far apart an area's waves are. Separate from each " +
+             "preset's Wave Height. 0 = no normal.")]
+    public float rippleAreaNormalStrength = 0.05f;
+
+    [Tooltip("How blurred that normal is. A strong Normal Strength turns the light over to the dark " +
+             "almost at once on each crest and trough, drawing a hard line there; this blurs the lit " +
+             "normal along the waves so the light and dark fade into each other. 1 blurs across half " +
+             "a wave. 0 = no blur.")]
+    [Range(0f, 1f)] public float rippleAreaNormalSoftness = 0f;
+
+    // ── Shine (PROTOTYPE, RiverWaterShine.hlsl) ──
+    // Sparkles on the Ripple Areas' crests: two masks tiled over the water from above, black =
+    // shine, shown only on a crest and only out in the Level Select Light (none in the baked
+    // shadows). They stand still; the crests move through them.
+
+    [Tooltip("Shine Layer 1: black sparkles on white, tiled over the lakes from above. Shows only " +
+             "on a Ripple Area's crests, and not in the baked shadows. Empty = no Layer 1.")]
+    public Texture2D rippleAreaShineMask1;
+
+    [Tooltip("Metres one tile of Shine Layer 1 spans.")]
+    [Min(0.01f)] public float rippleAreaShineSize1 = 2f;
+
+    [Tooltip("Shine Layer 2, tiled at its own size and offset from Layer 1, so the two sometimes " +
+             "show together and sometimes alone. Empty = no Layer 2.")]
+    public Texture2D rippleAreaShineMask2;
+
+    [Tooltip("Metres one tile of Shine Layer 2 spans.")]
+    [Min(0.01f)] public float rippleAreaShineSize2 = 3f;
+
+    [Tooltip("How white the shine is. 0 = no shine; 1 = pure white at the top of a crest.")]
+    [Range(0f, 1f)] public float rippleAreaShineStrength = 1f;
+
+    [Tooltip("How far down a wave from its top the shine reaches, fading as it goes. Small keeps " +
+             "it to a thin line along each crest; 1 reaches down into the troughs.")]
+    [Range(0f, 1f)] public float rippleAreaShineCrestWidth = 0.3f;
+
+    [TunerSection("Distance From Boat")]
+
+    [Tooltip("How much the grain (the water's Grain, colour and alpha, and the Wave Bands' own " +
+             "grain) and the Wave Bands themselves are lessened out past Soften Radius. 0 leaves " +
+             "them as they are everywhere; 1 takes them away entirely in the distance. The river " +
+             "lines and pool rings are not touched.")]
+    [Range(0f, 1f)] public float distanceSoftenAmount = 0f;
+
+    [Tooltip("How far from the boat, in metres, the grain and Wave Bands stay at full before they " +
+             "start to soften. The world is small — the boat is about 0.4 across.")]
+    [Min(0f)] public float distanceSoftenRadius = 2f;
+
+    [Tooltip("How many metres past Soften Radius the softening takes to come in fully. 0 is a " +
+             "hard edge.")]
+    [Min(0f)] public float distanceSoftenFeather = 1f;
+
+    [TunerSection("Low Resolution")]
 
     [Tooltip("Blocks draws the effect in squares, a mosaic. Scatter has every pixel read the " +
              "effect from a random point nearby instead, so edges dissolve into a sandy grain.")]
@@ -279,7 +410,10 @@ public class RiverEdgeRippleSettings
 
     /// <summary>No ripples and no bands — what a world with no preset assigned gets.</summary>
     private static readonly RiverEdgeRippleSettings None =
-        new RiverEdgeRippleSettings { strength = 0f, waveBandStrength = 0f };
+        new RiverEdgeRippleSettings
+        {
+            strength = 0f, waveBandStrength = 0f,
+        };
 
     private static readonly int SpacingId             = Shader.PropertyToID("_RiverEdgeRippleSpacing");
     private static readonly int StrengthId            = Shader.PropertyToID("_RiverEdgeRippleStrength");
@@ -309,6 +443,8 @@ public class RiverEdgeRippleSettings
     private static readonly int GrainStrengthId       = Shader.PropertyToID("_RiverEdgeRippleGrainStrength");
     private static readonly int GrainSizeId           = Shader.PropertyToID("_RiverEdgeRippleGrainSize");
     private static readonly int GrainAlphaId          = Shader.PropertyToID("_RiverEdgeRippleGrainAlpha");
+    private static readonly int GrainAlphaInnerId     = Shader.PropertyToID("_RiverEdgeRippleGrainAlphaInner");
+    private static readonly int GrainAlphaRadiusId    = Shader.PropertyToID("_RiverEdgeRippleGrainAlphaRadius");
     private static readonly int WaveBandStrengthId    = Shader.PropertyToID("_RiverWaveBandStrength");
     private static readonly int WaveBandAngleId       = Shader.PropertyToID("_RiverWaveBandAngle");
     private static readonly int WaveBandFrequencyId   = Shader.PropertyToID("_RiverWaveBandFrequency");
@@ -320,11 +456,50 @@ public class RiverEdgeRippleSettings
     private static readonly int WaveBandMeanderStrengthId = Shader.PropertyToID("_RiverWaveBandMeanderStrength");
     private static readonly int WaveBandMeanderScaleId    = Shader.PropertyToID("_RiverWaveBandMeanderScale");
     private static readonly int WaveBandGrainStrengthId   = Shader.PropertyToID("_RiverWaveBandGrainStrength");
+    private static readonly int WaveBandGrainSizeId       = Shader.PropertyToID("_RiverWaveBandGrainSize");
+    private static readonly int WaveBandBoatDistortId     = Shader.PropertyToID("_RiverWaveBandBoatDistort");
+    private static readonly int WaveBandBoatReachId       = Shader.PropertyToID("_RiverWaveBandBoatReach");
+    private static readonly int WaveBandBoatBevelId       = Shader.PropertyToID("_RiverWaveBandBoatBevel");
+    private static readonly int WaveBandBoatScaleId       = Shader.PropertyToID("_RiverWaveBandBoatScale");
+    private static readonly int WaveBandBumpStrengthId    = Shader.PropertyToID("_RiverWaveBandBumpStrength");
+    private static readonly int WaveBandBumpShapeId       = Shader.PropertyToID("_RiverWaveBandBumpShape");
+
+    /// <summary>
+    /// How many points of the Bump Shape curve go to the shader, evenly across one band. Must match
+    /// RIVER_WAVE_BAND_BUMP_SHAPE_SAMPLES in RiverEdgeRipples.hlsl — a global array's length is
+    /// fixed by its first push, so it is always sent at exactly this length.
+    /// </summary>
+    public const int BumpShapeSamples = 128;
+
+    // Refilled on every push rather than allocated, since the push runs every frame.
+    private static readonly float[] BumpShapeBuffer = new float[BumpShapeSamples];
+
+    /// <summary>
+    /// A smooth rise to the band's middle and back down. Flat tangents on all three keys make
+    /// each half exactly a smoothstep, which is the shape Bump Softness 1 drew before the curve.
+    /// </summary>
+    public static AnimationCurve DefaultBumpShape() => new AnimationCurve(
+        new Keyframe(0f,   0f, 0f, 0f),
+        new Keyframe(0.5f, 1f, 0f, 0f),
+        new Keyframe(1f,   0f, 0f, 0f));
+
+    private static AnimationCurve CopyCurve(AnimationCurve curve) =>
+        curve == null ? null : new AnimationCurve(curve.keys)
+        {
+            preWrapMode  = curve.preWrapMode,
+            postWrapMode = curve.postWrapMode,
+        };
+    private static readonly int DistanceSoftenAmountId  = Shader.PropertyToID("_RiverDistanceSoftenAmount");
+    private static readonly int DistanceSoftenRadiusId  = Shader.PropertyToID("_RiverDistanceSoftenRadius");
+    private static readonly int DistanceSoftenFeatherId = Shader.PropertyToID("_RiverDistanceSoftenFeather");
     private static readonly int BlockSizeId           = Shader.PropertyToID("_RiverEdgeRippleBlockSize");
     private static readonly int BlockScreenId         = Shader.PropertyToID("_RiverEdgeRippleBlockScreen");
     private static readonly int LowResStyleId         = Shader.PropertyToID("_RiverEdgeRippleLowResStyle");
     private static readonly int ScatterGrainId        = Shader.PropertyToID("_RiverEdgeRippleScatterGrain");
     private static readonly int DebugId             = Shader.PropertyToID("_RiverEdgeRippleDebug");
+    private static readonly int ShineMask1Id        = Shader.PropertyToID("_RiverShineMask1");
+    private static readonly int ShineMask2Id        = Shader.PropertyToID("_RiverShineMask2");
+    private static readonly int ShineParamsId       = Shader.PropertyToID("_RiverShineParams");
 
     /// <summary>
     /// Publishes one set of ripple numbers to the shaders — the tuner's if it is driving, this
@@ -335,8 +510,13 @@ public class RiverEdgeRippleSettings
     /// </summary>
     public static void Push(RiverEdgeRippleSettings settings)
     {
-        (Live ?? settings ?? None).Apply();
+        Showing(settings).Apply();
     }
+
+    /// <summary>The numbers showing now for <paramref name="settings"/>: the tuner's while it is
+    /// driving, else these, else none. What <see cref="Push"/> writes, and what the lakes' Ripple
+    /// Areas take their lighting from (RippleAreas.Push).</summary>
+    public static RiverEdgeRippleSettings Showing(RiverEdgeRippleSettings settings) => Live ?? settings ?? None;
 
     /// <summary>
     /// The debug view, which belongs to whoever is LOOKING rather than to a preset — it is a way
@@ -392,6 +572,8 @@ public class RiverEdgeRippleSettings
         Shader.SetGlobalFloat(GrainStrengthId,       grainStrength);
         Shader.SetGlobalFloat(GrainSizeId,           grainSize);
         Shader.SetGlobalFloat(GrainAlphaId,          grainAlpha);
+        Shader.SetGlobalFloat(GrainAlphaInnerId,     grainAlphaInner);
+        Shader.SetGlobalFloat(GrainAlphaRadiusId,    grainAlphaRadius);
 
         Shader.SetGlobalFloat(WaveBandStrengthId,        waveBandStrength);
         Shader.SetGlobalFloat(WaveBandAngleId,           waveBandAngle);
@@ -404,12 +586,47 @@ public class RiverEdgeRippleSettings
         Shader.SetGlobalFloat(WaveBandMeanderStrengthId, waveBandMeanderStrength);
         Shader.SetGlobalFloat(WaveBandMeanderScaleId,    waveBandMeanderScale);
         Shader.SetGlobalFloat(WaveBandGrainStrengthId,   waveBandGrainStrength);
+        Shader.SetGlobalFloat(WaveBandGrainSizeId,       waveBandGrainSize);
+        Shader.SetGlobalFloat(WaveBandBoatDistortId,     waveBandBoatDistort);
+        Shader.SetGlobalFloat(WaveBandBoatReachId,       waveBandBoatReach);
+        Shader.SetGlobalFloat(WaveBandBoatBevelId,       waveBandBoatBevel);
+        Shader.SetGlobalFloat(WaveBandBoatScaleId,       waveBandBoatScale);
+        Shader.SetGlobalFloat(WaveBandBumpStrengthId,    waveBandBumpStrength);
+        // The curve as evenly spaced heights across one band, first point on the back edge, last on
+        // the front. No curve reads as flat — no bump — rather than a stand-in shape.
+        for (int i = 0; i < BumpShapeSamples; i++)
+            BumpShapeBuffer[i] = waveBandBumpShape != null
+                ? waveBandBumpShape.Evaluate(i / (float)(BumpShapeSamples - 1))
+                : 0f;
+        Shader.SetGlobalFloatArray(WaveBandBumpShapeId, BumpShapeBuffer);
+
+        Shader.SetGlobalFloat(DistanceSoftenAmountId,  distanceSoftenAmount);
+        Shader.SetGlobalFloat(DistanceSoftenRadiusId,  distanceSoftenRadius);
+        Shader.SetGlobalFloat(DistanceSoftenFeatherId, distanceSoftenFeather);
 
         Shader.SetGlobalFloat(BlockSizeId,           blockSize);
         Shader.SetGlobalFloat(BlockScreenId,         blocksOnScreen ? 1f : 0f);
         Shader.SetGlobalFloat(LowResStyleId,         (float)lowResStyle);
         Shader.SetGlobalFloat(ScatterGrainId,        scatterGrain);
+
+        // An empty mask goes in as white, which the shader reads as no shine.
+        Shader.SetGlobalTexture(ShineMask1Id, rippleAreaShineMask1 != null ? rippleAreaShineMask1 : Texture2D.whiteTexture);
+        Shader.SetGlobalTexture(ShineMask2Id, rippleAreaShineMask2 != null ? rippleAreaShineMask2 : Texture2D.whiteTexture);
+        Shader.SetGlobalVector(ShineParamsId, new Vector4(rippleAreaShineStrength, rippleAreaShineSize1,
+                                                          rippleAreaShineSize2, rippleAreaShineCrestWidth));
+
+        // TEMP [ShineDebug] 2026-11-22: what reaches the shader, logged only when it changes.
+        var t1 = Shader.GetGlobalTexture(ShineMask1Id);
+        var t2 = Shader.GetGlobalTexture(ShineMask2Id);
+        string dbg = $"[ShineDebug] from={(this == Live ? "TUNER (Apply Live)" : this == None ? "NONE (no preset)" : "world preset")} " +
+                     $"mask1={(t1 != null ? t1.name : "null")} mask2={(t2 != null ? t2.name : "null")} " +
+                     $"strength={rippleAreaShineStrength:F2} size1={rippleAreaShineSize1:F2} size2={rippleAreaShineSize2:F2} " +
+                     $"crestWidth={rippleAreaShineCrestWidth:F2} rippleAreaCount={Shader.GetGlobalFloat("_RiverRippleAreaCount")} " +
+                     $"upBrightness={rippleAreaUpBrightness:F2} play={Application.isPlaying}";
+        if (dbg != s_shineDbgLast) { s_shineDbgLast = dbg; Debug.Log(dbg); }
     }
+
+    private static string s_shineDbgLast;   // TEMP [ShineDebug]
 
     /// <summary>Field-by-field copy, so the tuner can load a preset without holding on to it.</summary>
     public void CopyFrom(RiverEdgeRippleSettings other)
@@ -451,6 +668,8 @@ public class RiverEdgeRippleSettings
         grainStrength = other.grainStrength;
         grainSize     = other.grainSize;
         grainAlpha    = other.grainAlpha;
+        grainAlphaInner = other.grainAlphaInner;
+        grainAlphaRadius = other.grainAlphaRadius;
 
         waveBandStrength        = other.waveBandStrength;
         waveBandAngle           = other.waveBandAngle;
@@ -463,6 +682,29 @@ public class RiverEdgeRippleSettings
         waveBandMeanderStrength = other.waveBandMeanderStrength;
         waveBandMeanderScale    = other.waveBandMeanderScale;
         waveBandGrainStrength   = other.waveBandGrainStrength;
+        waveBandGrainSize       = other.waveBandGrainSize;
+        waveBandBoatDistort     = other.waveBandBoatDistort;
+        waveBandBoatReach       = other.waveBandBoatReach;
+        waveBandBoatBevel       = other.waveBandBoatBevel;
+        waveBandBoatScale       = other.waveBandBoatScale;
+        waveBandBumpStrength    = other.waveBandBumpStrength;
+        // A copy, not the same curve: shared, editing the tuner's would edit the preset's on disk.
+        waveBandBumpShape       = CopyCurve(other.waveBandBumpShape);
+
+        rippleAreaUpBrightness   = other.rippleAreaUpBrightness;
+        rippleAreaDownBrightness = other.rippleAreaDownBrightness;
+        rippleAreaNormalStrength = other.rippleAreaNormalStrength;
+        rippleAreaNormalSoftness = other.rippleAreaNormalSoftness;
+        rippleAreaShineMask1      = other.rippleAreaShineMask1;
+        rippleAreaShineSize1      = other.rippleAreaShineSize1;
+        rippleAreaShineMask2      = other.rippleAreaShineMask2;
+        rippleAreaShineSize2      = other.rippleAreaShineSize2;
+        rippleAreaShineStrength   = other.rippleAreaShineStrength;
+        rippleAreaShineCrestWidth = other.rippleAreaShineCrestWidth;
+
+        distanceSoftenAmount  = other.distanceSoftenAmount;
+        distanceSoftenRadius  = other.distanceSoftenRadius;
+        distanceSoftenFeather = other.distanceSoftenFeather;
 
         blockSize      = other.blockSize;
         blocksOnScreen = other.blocksOnScreen;

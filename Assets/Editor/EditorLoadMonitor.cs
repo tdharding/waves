@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -33,30 +34,71 @@ public class EditorLoadMonitor : EditorWindow
 
     void OnFocus() => Repaint();
 
-    static List<EditorWindow> ShaderGraphWindows() =>
-        Resources.FindObjectsOfTypeAll<EditorWindow>()
-                 .Where(w => w != null && w.GetType().Name == ShaderGraphWindowType)
-                 .ToList();
+    // ─────────────────────────────────────────────────────────────
+    // The tuners it lists
+    // ─────────────────────────────────────────────────────────────
 
-    static T[] OpenWindows<T>() where T : EditorWindow => Resources.FindObjectsOfTypeAll<T>();
+    /// <summary>One kind of tuner window: its name and its Apply Live switch.</summary>
+    sealed class TunerKind
+    {
+        public string                               Name;
+        public Func<EditorWindow[], EditorWindow[]> Open;      // picks this kind out of all open windows
+        public Func<EditorWindow, bool>             GetLive;
+        public Action<EditorWindow, bool>           SetLive;
+        public Func<EditorWindow, string>           Note;      // shown after the name, or null
+    }
+
+    static TunerKind Kind<T>(string name, Func<T, bool> get, Action<T, bool> set,
+                             Func<T, string> note = null) where T : EditorWindow => new TunerKind
+    {
+        Name    = name,
+        Open    = all => all.Where(w => w is T).ToArray(),
+        GetLive = w => get((T)w),
+        SetLive = (w, on) => set((T)w, on),
+        Note    = note == null ? (Func<EditorWindow, string>)(_ => null) : w => note((T)w),
+    };
+
+    // Listed in the order of the Tools menu: Tuners, then Level Design, Rendering, Characters.
+    static readonly TunerKind[] Tuners =
+    {
+        Kind<LevelSelectRiverTuner>("Level Select River Tuner",        t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<NomKabarStructureMaterialTuner>("NomKabar Structure Material", t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<LevelSelectLandscapeTuner>("Level Select Landscape",      t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<LandscapeMapsTuner>("Landscape Maps Tuner",               t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<WaveEffectsLiveTuner>("Wave Effects Tuner",               t => t.ApplyLive, (t, on) => t.ApplyLive = on,
+                                   t => t.TunerActive ? null : "inactive until Load"),
+        Kind<SkyboxGeneratorWindow>("Skybox Generator",                t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<GatePuzzleTuner>("Gate Puzzle Tuner",                     t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<DoorwayTuner>("Doorway Tuner",                            t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<MapTuner>("Map Tuner",                                    t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<LevelSelectBoatControlTuner>("Boat Control Tuner",        t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<RendererTuner>("Renderer Tuner",                          t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<AngelBehaviourTuner>("Angel Behaviour Tuner",             t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+        Kind<AngelCameraTuner>("Angel Camera Tuner",                   t => t.ApplyLive, (t, on) => t.ApplyLive = on),
+    };
+
+    // One search of the open windows per poll, shared by the graph count and every tuner kind.
+    static EditorWindow[] AllWindows() =>
+        Resources.FindObjectsOfTypeAll<EditorWindow>().Where(w => w != null).ToArray();
+
+    static List<EditorWindow> ShaderGraphWindows(EditorWindow[] all) =>
+        all.Where(w => w.GetType().Name == ShaderGraphWindowType).ToList();
 
     static string DescribeState()
     {
-        var graphs = ShaderGraphWindows();
+        var all = AllWindows();
         return string.Join("|",
-            graphs.Select(w => w.titleContent.text + w.hasUnsavedChanges)
-            .Concat(OpenWindows<LevelSelectRiverTuner>().Select(t => "river" + t.ApplyLive))
-            .Concat(OpenWindows<LevelSelectRunShadingTuner>().Select(t => "shading" + t.ApplyLive))
-            .Concat(OpenWindows<LevelSelectLandscapeTuner>().Select(t => "landscape" + t.ApplyLive))
-            .Concat(OpenWindows<WaveEffectsLiveTuner>().Select(t => "wave" + t.ApplyLive + t.TunerActive)));
+            ShaderGraphWindows(all).Select(w => w.titleContent.text + w.hasUnsavedChanges)
+            .Concat(Tuners.SelectMany(k => k.Open(all).Select(w => k.Name + k.GetLive(w) + k.Note(w)))));
     }
 
     void OnGUI()
     {
+        var all = AllWindows();
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
-        DrawShaderGraphs();
+        DrawShaderGraphs(all);
         EditorGUILayout.Space(12);
-        DrawTuners();
+        DrawTuners(all);
         EditorGUILayout.EndScrollView();
     }
 
@@ -64,9 +106,9 @@ public class EditorLoadMonitor : EditorWindow
     // Shader Graph windows
     // ─────────────────────────────────────────────────────────────
 
-    void DrawShaderGraphs()
+    void DrawShaderGraphs(EditorWindow[] all)
     {
-        var graphs = ShaderGraphWindows();
+        var graphs = ShaderGraphWindows(all);
 
         EditorGUILayout.LabelField($"Shader Graph windows open: {graphs.Count}", EditorStyles.boldLabel);
 
@@ -113,30 +155,28 @@ public class EditorLoadMonitor : EditorWindow
     // Tuners
     // ─────────────────────────────────────────────────────────────
 
-    void DrawTuners()
+    void DrawTuners(EditorWindow[] all)
     {
-        var river   = OpenWindows<LevelSelectRiverTuner>();
-        var shading   = OpenWindows<LevelSelectRunShadingTuner>();
-        var landscape = OpenWindows<LevelSelectLandscapeTuner>();
-        var wave      = OpenWindows<WaveEffectsLiveTuner>();
+        var open = Tuners.Select(k => (kind: k, windows: k.Open(all))).Where(o => o.windows.Length > 0).ToList();
 
-        int open = river.Length + shading.Length + landscape.Length + wave.Length;
-        int live = river.Count(t => t.ApplyLive) + shading.Count(t => t.ApplyLive)
-                 + landscape.Count(t => t.ApplyLive) + wave.Count(t => t.ApplyLive);
+        int count = open.Sum(o => o.windows.Length);
+        int live  = open.Sum(o => o.windows.Count(o.kind.GetLive));
 
-        EditorGUILayout.LabelField($"Tuners open: {open}   Applying live: {live}", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField($"Tuners open: {count}   Applying live: {live}", EditorStyles.boldLabel);
 
-        if (open == 0)
+        if (count == 0)
         {
             EditorGUILayout.HelpBox("No tuners open.", MessageType.None);
             return;
         }
 
-        foreach (var t in river)   t.ApplyLive = TunerRow("Level Select River Tuner", t.ApplyLive, null);
-        foreach (var t in shading) t.ApplyLive = TunerRow("Level Select Run Shading", t.ApplyLive, null);
-        foreach (var t in landscape) t.ApplyLive = TunerRow("Level Select Landscape", t.ApplyLive, null);
-        foreach (var t in wave)    t.ApplyLive = TunerRow("Wave Effects Tuner", t.ApplyLive,
-                                                          t.TunerActive ? null : "inactive until Load");
+        foreach (var (kind, windows) in open)
+            foreach (var w in windows)
+            {
+                bool was = kind.GetLive(w);
+                bool on  = TunerRow(kind.Name, was, kind.Note(w));
+                if (on != was) kind.SetLive(w, on);
+            }
 
         EditorGUILayout.Space(4);
         using (new EditorGUILayout.HorizontalScope())
@@ -157,9 +197,9 @@ public class EditorLoadMonitor : EditorWindow
 
     static void SetAll(bool on)
     {
-        foreach (var t in OpenWindows<LevelSelectRiverTuner>())      t.ApplyLive = on;
-        foreach (var t in OpenWindows<LevelSelectRunShadingTuner>()) t.ApplyLive = on;
-        foreach (var t in OpenWindows<LevelSelectLandscapeTuner>())  t.ApplyLive = on;
-        foreach (var t in OpenWindows<WaveEffectsLiveTuner>())       t.ApplyLive = on;
+        var all = AllWindows();
+        foreach (var kind in Tuners)
+            foreach (var w in kind.Open(all))
+                if (kind.GetLive(w) != on) kind.SetLive(w, on);
     }
 }

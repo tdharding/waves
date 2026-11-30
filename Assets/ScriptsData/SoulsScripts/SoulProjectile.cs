@@ -125,9 +125,9 @@ public class SoulProjectile : MonoBehaviour
 
     private bool CacheWaterData()
     {
-        if (LevelDataController.Instance == null) return false;
+        if (LevelScene.Current == null) return false;
 
-        waterTransform = LevelDataController.Instance.GetWaveTransform();
+        waterTransform = LevelScene.Current.GetWaveTransform();
         if (waterTransform == null) return false;
 
         MeshRenderer mr = waterTransform.GetComponent<MeshRenderer>();

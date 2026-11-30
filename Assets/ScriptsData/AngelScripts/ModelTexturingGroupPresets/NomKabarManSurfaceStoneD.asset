@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efb6e3b9fc2a78645a03c6b4d2907512, type: 3}
+  m_Name: NomKabarManSurfaceStoneD
+  m_EditorClassIdentifier: Assembly-CSharp::ModelTexturingGroupPreset
+  look:
+    name: Look
+    triangles: 
+    colour: {r: 0.11320752, g: 0.11320752, b: 0.10145956, a: 1}
+    opacityOff: 1
+    noiseStrength: 0.139
+    noiseScale: 80
+    noiseOff: 0
+    mapShare: 1
+    locked: 0
+    hidden: 0
+    gradients: []
+    gradientOuterLines: 0
+    outerLinesGradient:
+      name: Outer Lines
+      lines: []
+      lineCorners: 
+      colour: {r: 0.1, g: 0.1, b: 0.12, a: 1}
+      length: 0.5
+    decals: []
+    stoneOn: 1
+    stoneType: 3
+    stoneSource: {fileID: 11400000, guid: 4b84725422771dc429cc34f4a98d090d, type: 2}
+    stoneScaling: 0.01
+    tiledOn: 0
+    tiledTexture: {fileID: 0}
+    tileScale: 4
+    tileRotation: 0
+    tileOpacity: 1
+    preset: {fileID: 0}
+    presetVersion: 0
+    startEdges: []
+    strength: 1
+    length: 1
+  version: 2

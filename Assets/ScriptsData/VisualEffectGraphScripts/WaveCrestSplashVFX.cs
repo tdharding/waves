@@ -17,10 +17,10 @@ private float previousDelta;
 
     void Start()
     {
-        if (LevelDataController.Instance == null)
+        if (LevelScene.Current == null)
             return;
 
-        waterTransform = LevelDataController.Instance.GetWaveTransform();
+        waterTransform = LevelScene.Current.GetWaveTransform();
 
         if (!waterTransform)
             return;

@@ -38,6 +38,7 @@ void FogCompose_float(
     float  Opacity,
     float  EdgeShadowWidth,      // how far in from the edge the shadow reaches, as a fraction of Fill
     float  EdgeShadowStrength,   // 0 = no shadow, 1 = black at the very edge, >1 = black reaches further in
+    float3 GrainColour,          // what the grain's specks lean toward; black = plain lighten/darken
     out float3 Colour,
     out float  Alpha)
 {
@@ -54,20 +55,25 @@ void FogCompose_float(
     float edge  = 1.0 - smoothstep(0.0, max(EdgeShadowWidth, 1e-3), saturate(Fill));
     float shade = 1.0 - saturate(max(EdgeShadowStrength, 0.0) * edge);
 
-    Colour = lerp(FogColour * shade, LitColour, lit) * Grain;
+    // GRAIN COLOUR: Grain is 1 where the noise is flat, falling to 0 in the specks and rising past
+    // 1 between them, so lerping from the Grain Colour reaches that colour in the specks and leans
+    // away from it in between. With black this is exactly the old "fog * Grain". Floored at 0
+    // because leaning away from a light grain colour can run below black.
+    float3 fog = lerp(FogColour * shade, LitColour, lit);
+    Colour = max(lerp(GrainColour, fog, Grain), 0.0);
     Alpha  = saturate(Body * Thin * Opacity);
 }
 
 void FogCompose_half(
     half Body, half Lip, half Fill, half Light, half Proximity, half Grain, half Thin, half Slope,
     half3 FogColour, half3 LitColour, half LipLight, half Ambient, half Opacity,
-    half EdgeShadowWidth, half EdgeShadowStrength,
+    half EdgeShadowWidth, half EdgeShadowStrength, half3 GrainColour,
     out half3 Colour, out half Alpha)
 {
     float3 c; float a;
     FogCompose_float(Body, Lip, Fill, Light, Proximity, Grain, Thin, Slope,
                      FogColour, LitColour, LipLight, Ambient, Opacity,
-                     EdgeShadowWidth, EdgeShadowStrength, c, a);
+                     EdgeShadowWidth, EdgeShadowStrength, GrainColour, c, a);
     Colour = (half3)c; Alpha = (half)a;
 }
 

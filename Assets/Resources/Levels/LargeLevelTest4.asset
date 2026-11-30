@@ -178,8 +178,12 @@ MonoBehaviour:
     tubePath: []
     tubeSubdivisions: 3
   arenaWaterModifiers: []
-  orbCellIndices: 6d0200006c0200006b0200006e020000i
-  orbPositions: []
+  orbCellIndices: 
+  orbPositions:
+  - {x: -0.078125, y: -0.109375}
+  - {x: -0.109375, y: -0.109375}
+  - {x: -0.140625, y: -0.109375}
+  - {x: -0.046875, y: -0.109375}
   waterLevelModifierCellIndices: 
   waveModifierCellIndices: 
   waterLevelModifierPositions: []

@@ -13,7 +13,7 @@ using UnityEngine;
 /// sky moves with the field. Nothing reaches the preset asset until Save. Turning the toggle off,
 /// loading, or closing the window gives the material back to the preset's saved settings.
 /// </summary>
-public class SkyboxGeneratorWindow : EditorWindow
+public class SkyboxGeneratorWindow : EditorWindow, ITunerFollowsLevel
 {
     public const string Folder = "Assets/ScriptsData/DataScripts/SkyboxPresets";
 
@@ -23,7 +23,7 @@ public class SkyboxGeneratorWindow : EditorWindow
     public static void Open(SkyboxPreset preset)
     {
         var w = GetWindow<SkyboxGeneratorWindow>("Skybox Generator");
-        if (preset != null && preset != w.activePreset) w.SetActivePreset(preset);
+        if (preset != null && preset != w.activePreset && PresetEditing.ConfirmLeave(w)) w.SetActivePreset(preset);
         w.Show();
     }
 
@@ -90,7 +90,8 @@ public class SkyboxGeneratorWindow : EditorWindow
         SceneView.RepaintAll();
     }
 
-    private bool ApplyLive
+    /// <summary>The Apply Live switch — also flipped by the Editor Load Monitor.</summary>
+    public bool ApplyLive
     {
         get => applyLive;
         set
@@ -176,7 +177,7 @@ public class SkyboxGeneratorWindow : EditorWindow
             var picked = LevelSelectRiverPresetLibrary.DrawPicker(
                 new GUIContent("Active Preset",
                                "The sky presets kept in " + Folder + ". A world wears whichever " +
-                               "the Level Select Designer holds."),
+                               "the Level Designer holds."),
                 activePreset, Folder);
 
             var chosen = (SkyboxPreset)EditorGUILayout.ObjectField(
@@ -200,7 +201,7 @@ public class SkyboxGeneratorWindow : EditorWindow
             EditorGUILayout.HelpBox(
                 "Assign a preset to enable Load and Save, or tune first and Save as New. Apply " +
                 "Live drives the active preset's skybox, so there is nothing to see until one " +
-                "is assigned and worn by the scene (Level Select Designer > Aesthetics > Sky " +
+                "is assigned and worn by the scene (Level Designer > Aesthetics > Sky " +
                 "Preset).",
                 MessageType.Info);
         }
@@ -229,6 +230,24 @@ public class SkyboxGeneratorWindow : EditorWindow
         EditorPrefs.SetString(
             PrefPreset,
             AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(activePreset)));
+    }
+
+    // Unity just opened: throw away the values the window carried over and load them fresh — the
+    // designer's sky preset when it names one, otherwise the one in the Active Preset row.
+    // The level picked in the Level Designer: its sky preset. The window keeps no separate "loaded"
+    // mark — its working copy is always the Active Preset's.
+    public Object PresetFor(LevelSelectDesignerData level) => level != null ? level.skyboxPreset : null;
+    public Object LoadedPreset => activePreset;
+
+    public void FreshLoad(LevelSelectDesignerData designer)
+    {
+        var fromDesigner = designer != null ? designer.skyboxPreset : null;
+        activePreset = TunerFreshLoad.Pick(fromDesigner, activePreset);
+        TunerFreshLoad.Logged(nameof(SkyboxGeneratorWindow), activePreset, fromDesigner != null);
+        if (activePreset == null) return;
+
+        RememberPreset();
+        LoadFromPreset();
     }
 
     private void LoadFromPreset()

@@ -1,0 +1,156 @@
+    // Handles 1..N junctions on a single path in one pass.
+    private void GenerateJunctionSplit(
+        LevelSelectDesignerData.DesignerPath path,
+        List<LevelSelectDesignerData.DesignerJunction> junctions,
+        GameObject parent, bool build = true)
+    {
+        // ── 1. Build full spline ──────────────────────────────────
+        var go = NewSegmentObject(path.segmentId ?? "JunctionSegment", parent, build);
+
+        var      fullSpline = SplineFromPath(go.transform, path);
+        float4x4 fl2w       = go.transform.localToWorldMatrix;
+
+        // ── 2. Resolve each junction: where it lands, and the branch mouth ─
+        // Mouths cut into this river's run where its branches meet it.
+        var mouths = new List<RiverRunMesh.Mouth>();
+
+        foreach (var junc in junctions)
+        {
+            Vector3 jWorld3 = WorldPosOfNode(junc.nodeId);
+            float3  jLocal  = go.transform.InverseTransformPoint(jWorld3);
+            SplineUtility.GetNearestPoint(fullSpline, jLocal, out _, out float nearestT);
+
+            Vector3 actualJuncWorld = go.transform.TransformPoint(fullSpline.EvaluatePosition(nearestT));
+            _correctedNodePositions[junc.nodeId] = actualJuncWorld;
+
+            float3  jTanL   = math.normalize(fullSpline.EvaluateTangent(nearestT));
+            float3  jTanW   = math.normalize(math.mul(fl2w, new float4(jTanL, 0f)).xyz);
+            Vector3 tanWorld = new Vector3(jTanW.x, jTanW.y, jTanW.z);
+
+            // The branch, and on a crossroads the mirror branch leaving straight across from it.
+            var     branchPaths = JunctionBranchesFor(junc, SourcePathId(path));
+            Vector3 firstDir    = Vector3.zero;
+
+            for (int bi = 0; bi < branchPaths.Count; bi++)
+            {
+                var  branchPath = branchPaths[bi];
+                bool isMirror   = bi > 0;
+
+                // Both openings share every ring across the junction only when the two sections
+                // have the very same lines — otherwise the second would tear the first.
+                if (isMirror)
+                {
+                    string mismatch = MirrorWidthMismatch(branchPaths[0], branchPath);
+                    if (mismatch != null)
+                    {
+                        Debug.LogWarning($"[LevelSelectDesigner] Crossroads at {junc.nodeId}: {mismatch}. " +
+                                         "Its opening is left out until then.");
+                        continue;
+                    }
+                }
+
+                // ── The direction the branch actually leaves in drives everything ──
+                Vector3 branchDir = Vector3.zero;
+                if (isMirror)
+                {
+                    // Exactly opposite the branch, whatever the mirror's own curve does after.
+                    branchDir = -firstDir;
+                }
+                else if (branchPath != null)
+                {
+                    int    bIdx   = branchPath.nodeIds.IndexOf(junc.nodeId);
+                    string nextId = bIdx >= 0 && bIdx < branchPath.nodeIds.Count - 1
+                        ? branchPath.nodeIds[bIdx + 1] : null;
+                    if (nextId != null)
+                    {
+                        branchDir   = WorldPosOfNode(nextId) - actualJuncWorld;
+                        branchDir.y = 0f;
+                    }
+                }
+                // No branch node to read — fall back to leaving at 90° right of travel.
+                if (branchDir.sqrMagnitude < 0.0001f)
+                    branchDir = new Vector3(tanWorld.z, 0f, -tanWorld.x);
+                branchDir.Normalize();
+                if (!isMirror) firstDir = branchDir;
+
+                // Top = LEFT of travel, Bottom = RIGHT — the T / B the canvas labels a branch with.
+                if (branchPath != null && !branchPath.isLeftPath && !branchPath.isRightPath)
+                {
+                    float cross = SplineSplitUtility.CrossXZ(tanWorld, branchDir);
+                    Undo.RecordObject(_data, "Auto-detect branch side");
+                    branchPath.isLeftPath  = cross < 0f;
+                    branchPath.isRightPath = cross > 0f;
+                    EditorUtility.SetDirty(_data);
+                }
+
+                // Then re-read every time off the branch's neighbouring node, as the split for the
+                // boat's segments used to — so a branch keeps the side it has always been given.
+                if (branchPath != null)
+                {
+                    int    bIdx   = branchPath.nodeIds.IndexOf(junc.nodeId);
+                    string sideId = bIdx < branchPath.nodeIds.Count - 1
+                        ? branchPath.nodeIds[bIdx + 1]
+                        : bIdx > 0 ? branchPath.nodeIds[bIdx - 1] : null;
+                    if (sideId != null)
+                    {
+                        float cross = SplineSplitUtility.CrossXZ(tanWorld,
+                            (WorldPosOfNode(sideId) - actualJuncWorld).normalized);
+                        branchPath.isRightPath = cross > 0f;
+                        branchPath.isLeftPath  = cross < 0f;
+                    }
+                }
+
+                // The branch gets no piece of its own — it is a mouth cut down through this
+                // river's rim, at its own width and depth, wherever it happens to meet.
+                Quaternion juncRot     = Quaternion.LookRotation(tanWorld, Vector3.up);
+                Vector3    branchLocal = Quaternion.Inverse(juncRot) * branchDir;
+                float      branchAngle = Mathf.Atan2(branchLocal.x, branchLocal.z);
+
+                var mainProfile   = _data.ProfileFor(path.riverName);
+                var branchProfile = branchPath != null ? _data.ProfileFor(branchPath.riverName) : mainProfile;
+
+                // The branch's own run stops a collar clear of this river, so the whole of its
+                // last ring is outside — that ring is where the mouth patch picks the section up.
+                // Both sides work off this one number, so the two always meet.
+                float collar = RiverMeshBuilder.RunCollar(mainProfile, branchProfile, branchAngle,
+                                                          MeshEdge);
+
+                mouths.Add(new RiverRunMesh.Mouth
+                {
+                    riverName = branchPath != null ? branchPath.riverName : path.riverName,
+                    centre    = go.transform.InverseTransformPoint(actualJuncWorld),
+                    direction = go.transform.InverseTransformDirection(branchDir).normalized,
+                    collar    = collar,
+                });
+
+                // Filed per branch, so a crossroads' two each keep their own.
+                string key = BranchKey(junc.nodeId, branchPath?.pathId);
+                _junctionPerpDirections[key] = branchDir;
+                _junctionBranchStart[key]    = collar;
+
+                // Its water's lead reaches back to this river's centreline, and is cut where it
+                // crosses the edge of this river's water, so the two surfaces butt.
+                _junctionWaterLeadIn[key] = collar;
+
+                // This river's centreline across the junction, facing out toward the branch, so the
+                // branch's water can be told how far each of its corners lies from this river's banks.
+                Vector3 acrossWorld = Vector3.Cross(Vector3.up, new Vector3(tanWorld.x, 0f, tanWorld.z));
+                if (Vector3.Dot(acrossWorld, branchDir) < 0f) acrossWorld = -acrossWorld;
+                if (acrossWorld.sqrMagnitude > 1e-8f)
+                    _junctionJoin[key] = (actualJuncWorld, acrossWorld.normalized, path.riverName);
+            }
+
+            if (branchPaths.Count > 1 && mouths.Count > 0)
+                Debug.Log($"[LevelSelectDesigner] Crossroads on '{path.segmentId}': " +
+                          $"'{branchPaths[0]?.segmentId}' and '{branchPaths[1]?.segmentId}' leave " +
+                          "opposite each other.");
+        }
+
+        // Not built this time: the junctions are resolved and filed for the branches, and that's all.
+        if (!build) { DestroyImmediate(go); return; }
+
+        // ── 3. One unbroken run for the whole river, mouths and all ─
+        BuildRunMesh(go, fullSpline, path,
+            $"RiverRun_{SanitiseAssetName(path.segmentId ?? "Segment")}", mouths);
+    }
+

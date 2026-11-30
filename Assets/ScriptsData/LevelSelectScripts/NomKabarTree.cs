@@ -246,10 +246,11 @@ public class NomKabarTree
     // MESH
     // ─────────────────────────────────────────────
 
-    const int Sides     = 18;
-    const int ArmSides  = 14;
-    const int BellRings = 11;
-    const int HubRings  = 11;
+    // Procedural Generation > Complexity (GeneratedMeshComplexity) — were fixed at 18, 14, 11, 11.
+    static int Sides     => GeneratedMeshComplexity.Current.TreeSides;
+    static int ArmSides  => GeneratedMeshComplexity.Current.TreeArmSides;
+    static int BellRings => GeneratedMeshComplexity.Current.TreeBellRings;
+    static int HubRings  => GeneratedMeshComplexity.Current.TreeHubRings;
 
     /// <summary>
     /// The whole tree as one mesh, base on y = 0. The bell and stem are one revolved outline; the
@@ -326,7 +327,7 @@ public class NomKabarTree
         var startDir = new Vector2(Mathf.Cos(phi), Mathf.Sin(phi));
 
         var plane = new List<Vector2>();
-        const int Steps = 42;
+        int Steps = GeneratedMeshComplexity.Current.TreeArmSteps;
 
         // Where the two legs meet: start + a·startDir = end − b·endDir.
         float det = startDir.x * endDir.y - startDir.y * endDir.x;
@@ -378,7 +379,8 @@ public class NomKabarTree
         var line = new List<Vector3>(plane.Count);
         foreach (var pt in plane)
             line.Add(outward * pt.x + Vector3.up * (hubY + pt.y));
-        return Resample(line, Mathf.Max(0.003f, r * 0.8f));
+        // Complexity > Arm Ring Spacing — was fixed at 0.8 × the arm's radius.
+        return Resample(line, Mathf.Max(0.003f, r * GeneratedMeshComplexity.Current.TreeArmRingSpacing));
     }
 
     // Even spacing down a polyline, so the tube's rings come out evenly whatever the bend.
@@ -447,7 +449,7 @@ public class NomKabarTree
     }
 
     // Rows down a join's flare, from the tube's ring to the ball.
-    const int JoinRows = 6;
+    static int JoinRows => GeneratedMeshComplexity.Current.TreeJoinRows;
 
     // One arm: a round tube along its centreline, its rings carried down it without twisting
     // (parallel transport). Where it leaves the hub and where it meets its end node it stops a join's
@@ -458,7 +460,7 @@ public class NomKabarTree
     {
         int n = line.Count;
         if (n < 2) return;
-        const int sides = ArmSides;
+        int sides = ArmSides;
 
         var tangents  = new Vector3[n];
         var normals   = new Vector3[n];

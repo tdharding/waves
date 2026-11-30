@@ -64,7 +64,7 @@ public class RiverSoulZoneSettings
     [Tooltip("World units per second the grain flows down the route.")]
     public float scrollSpeed = 0.3f;
 
-    [Header("Soul Juice Tank Release")]
+    [TunerSection("Soul Juice Tank Release")]
     [Tooltip("World units per second the water in a soul juice tank's bowl drains down once E is " +
              "pressed. When it is gone the pool round the tower fills.")]
     [Min(0.001f)] public float drainSpeed = 0.05f;
@@ -73,7 +73,7 @@ public class RiverSoulZoneSettings
              "Pool Fill Radius (on its Soul Juice Tank preset). Then the souls set off along their routes.")]
     [Min(0.01f)] public float fillSpeed = 1f;
 
-    [Header("Soul Path Glow")]
+    [TunerSection("Soul Path Glow")]
     [Tooltip("How brightly a soul route's band lights the walls, rims, banks, hills and fog " +
              "around it, once the band has drawn out past them. 0 leaves the glow out. Live — no " +
              "need to bake again. Soul juice tank pools have their own Pool Glow Strength in the " +
@@ -88,7 +88,7 @@ public class RiverSoulZoneSettings
              "along its route. 0 comes up at once. Live.")]
     [Min(0f)] public float glowRevealSoftness = 2f;
 
-    [Header("Fish Glow")]
+    [TunerSection("Fish Glow")]
     [Tooltip("How far the soft white glow on the water reaches round each fish swimming on the " +
              "river, in metres from the fish's middle. Fish in a tank's bowl have none. Live.")]
     [Min(0f)] public float fishGlowRadius = 1f;

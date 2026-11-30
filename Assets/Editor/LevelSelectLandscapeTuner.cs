@@ -6,16 +6,35 @@ using UnityEngine;
 /// designation wears each — and saves what you land on to a
 /// <see cref="LevelSelectLandscapePreset"/> for the designer to hold.
 ///
-/// The same arrangement as the Level Select Run Shading Tuner: the numbers are bare $Globals, so
+/// The same arrangement as the NomKabar Structure Material Tuner: the numbers are bare $Globals, so
 /// sliders push straight into the shader, and while Apply Live is on this window hands its numbers
 /// to <see cref="LandscapeShadingSettings.Live"/>, which the push prefers over any preset. Turning
 /// the toggle off, or closing the window, gives the world back to its own preset.
 /// </summary>
-public class LevelSelectLandscapeTuner : EditorWindow
+public class LevelSelectLandscapeTuner : EditorWindow, ITunerFollowsLevel
 {
     [MenuItem("Tools/Tuners/Level Select Landscape Tuner", false, 221)]
     public static void Open() =>
         GetWindow<LevelSelectLandscapeTuner>("Level Select Landscape");
+
+    /// <summary>
+    /// Opens the tuner on <paramref name="preset"/> and loads it — a preset row's Edit / New. Asks
+    /// first when the tuner holds unsaved changes to another preset.
+    /// </summary>
+    public static void Open(LevelSelectLandscapePreset preset)
+    {
+        var w = GetWindow<LevelSelectLandscapeTuner>("Level Select Landscape");
+        bool other = preset != w.activePreset;
+        if (preset != null && (other || !TunerLoadedPreset.IsLoaded(w.activePreset, w.loadedPreset))
+            && (!other || PresetEditing.ConfirmLeave(w)))
+        {
+            w.activePreset = preset;
+            w.RememberPreset();
+            w.LoadFromPreset();
+        }
+        w.Show();
+        w.Focus();
+    }
 
     private const string PrefPreset = "LevelSelectLandscapeTuner_PresetGUID";
 
@@ -38,6 +57,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
     private void OnEnable()
     {
         _window = new SerializedObject(this);
+        CloseAllFoldOuts();
 
         if (activePreset == null && EditorPrefs.HasKey(PrefPreset))
         {
@@ -50,6 +70,26 @@ public class LevelSelectLandscapeTuner : EditorWindow
         EditorApplication.update += Drive;
         EditorApplication.update += RemindToSave;
         TakeOver();
+    }
+
+    /// <summary>
+    /// Shuts the Variant, decal group and normal map group fold outs, so the tuner opens with
+    /// them all closed.
+    /// </summary>
+    private void CloseAllFoldOuts()
+    {
+        var shading = _window.FindProperty(nameof(landscapeShading));
+        foreach (string listName in new[]
+                 {
+                     nameof(LandscapeShadingSettings.variants),
+                     nameof(LandscapeShadingSettings.decalGroups),
+                     nameof(LandscapeShadingSettings.normalDecalGroups),
+                 })
+        {
+            var list = shading.FindPropertyRelative(listName);
+            for (int i = 0; i < list.arraySize; i++)
+                list.GetArrayElementAtIndex(i).isExpanded = false;
+        }
     }
 
     private void OnDisable()
@@ -115,6 +155,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
         landscapeShading.SeedTreeBlobDesignations();
         landscapeShading.SeedBasinDesignation();
         landscapeShading.SeedNaturalRunOuterFaces();
+        landscapeShading.SeedLakeBasins();
 
         if (_window == null) _window = new SerializedObject(this);
         _window.Update();
@@ -148,14 +189,15 @@ public class LevelSelectLandscapeTuner : EditorWindow
             "one. The Designation dropdown picks " +
             "whose settings are shown: Landscape is unpainted ground; Red, Blue " +
             "and Yellow are the ground painted those colours on the " +
-            "Texture tab of the designer's Landscape Maps, blended into each other by that tab's " +
+            "Texture tab of the Landscape Maps Tuner, blended into each other by that tab's " +
             "Soften Edges; Spikes are the procedural spikes; Natural Runs are the Landscape Natural " +
             "River Runs, their pools and pool rim walls — Landscape there follows the ground " +
             "underneath (they need one Rebuild Runs to be told apart from the trees); NomKabar Trees " +
             "and Blob Structures are never painted (Blob Structures need one Rebuild Blob Structures " +
             "to be told apart from the trees). Natural Runs also holds the Outer Faces and the Basin " +
             "— under the water and up the bank to Basin Reach, fading over Basin Fade (both need " +
-            "one GENERATE ALL in the designer). " +
+            "one GENERATE ALL in the designer). Lakes and Lake Islands each hold a Basin of their " +
+            "own the same way (their lakes and islands need regenerating once). " +
             "All live — nothing to rebuild. The light is in the Level Select Lighting window, " +
             "shared with the river runs.",
             EditorStyles.wordWrappedMiniLabel);
@@ -166,6 +208,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
         var end     = shading.GetEndProperty();
         var field   = shading.Copy();
         int section = -1;   // -1 = the settings every designation shares
+        bool open   = true; // whether the fold out this setting sits in is open
         field.NextVisible(true);
         while (!SerializedProperty.EqualContents(field, end))
         {
@@ -174,20 +217,34 @@ public class LevelSelectLandscapeTuner : EditorWindow
             int starts = System.Array.FindIndex(Designations, d => d.firstField == field.name);
             if (starts >= 0)
             {
-                if (section < 0) DrawDesignationPicker();
+                if (section < 0)
+                {
+                    EditorGUILayout.Space();
+                    open = SectionFoldOut("Designation");
+                    if (open) DrawDesignationPicker();
+                }
                 section = starts;
             }
 
             if (section >= 0)
             {
-                if (section == designation)
+                if (open && section == designation)
                     EditorGUILayout.PropertyField(field, new GUIContent(PartLabel(field.name), field.tooltip), true);
             }
             else
             {
-                EditorGUILayout.PropertyField(field, true);
+                // Each [Header] among the shared settings starts a fold out of its own.
+                var header = SectionHeader(field);
+                if (header != null)
+                {
+                    EditorGUILayout.Space();
+                    open = SectionFoldOut(header.header);
+                    if (open) DrawWithoutHeader(field);
+                }
+                else if (open) EditorGUILayout.PropertyField(field, true);
 
-                // The variants sit under the Base Colour they are laid over.
+                // The variants sit under the Base Colour they are laid over — a fold out of their
+                // own, shown whether or not Base is open.
                 if (field.name == nameof(LandscapeShadingSettings.baseColour))
                     DrawVariants(shading.FindPropertyRelative(nameof(LandscapeShadingSettings.variants)));
             }
@@ -209,18 +266,144 @@ public class LevelSelectLandscapeTuner : EditorWindow
     }
 
     // ─────────────────────────────────────────────────────────────
+    // FOLD OUTS — as the NomKabar Structure Material Tuner's
+    // ─────────────────────────────────────────────────────────────
+
+    // Which of the tuner's sections are open. Not saved, so the tuner opens with them all closed.
+    private readonly System.Collections.Generic.Dictionary<string, bool> _sectionOpen =
+        new System.Collections.Generic.Dictionary<string, bool>();
+
+    /// <summary>
+    /// One of the tuner's sections, as a fold out headed with its name. True while it is open.
+    /// Opening or closing one is not an edit, so it never marks the preset changed.
+    /// </summary>
+    private bool SectionFoldOut(string label)
+    {
+        bool changed = GUI.changed;
+        _sectionOpen.TryGetValue(label, out bool open);
+        open = EditorGUILayout.Foldout(open, label, true, EditorStyles.foldoutHeader);
+        _sectionOpen[label] = open;
+        GUI.changed = changed;
+        return open;
+    }
+
+    /// <summary>
+    /// One fold out of a list: opening it closes every other fold out in the same list, so only
+    /// one is ever open at a time.
+    /// </summary>
+    private static void FoldOutOneAtATime(SerializedProperty list, int index, string label,
+                                          System.Collections.Generic.List<string> usedBy = null)
+    {
+        var  item = list.GetArrayElementAtIndex(index);
+        bool was  = item.isExpanded;
+
+        if (usedBy == null)
+            item.isExpanded = EditorGUILayout.Foldout(was, label, true, EditorStyles.foldoutHeader);
+        else
+        {
+            // The name keeps one width on every row, so each row's Used By starts in line.
+            var nameRect = GUILayoutUtility.GetRect(new GUIContent(label), EditorStyles.foldoutHeader,
+                                                    GUILayout.Width(UsedByNameWidth));
+            item.isExpanded = EditorGUI.Foldout(nameRect, was, label, true, EditorStyles.foldoutHeader);
+            UsedByBesideName(usedBy);
+        }
+
+        if (item.isExpanded && !was)
+            for (int j = 0; j < list.arraySize; j++)
+                if (j != index) list.GetArrayElementAtIndex(j).isExpanded = false;
+    }
+
+    private const float UsedByNameWidth = 100f;
+    private static GUIStyle _usedByBesideName;
+
+    /// <summary>
+    /// A variant's Used By on its name row: the list on one line, cut off where the row ends, the
+    /// whole list in its tooltip.
+    /// </summary>
+    private static void UsedByBesideName(System.Collections.Generic.List<string> users)
+    {
+        if (_usedByBesideName == null)
+            _usedByBesideName = new GUIStyle(EditorStyles.miniLabel)
+                { clipping = TextClipping.Clip, alignment = TextAnchor.MiddleLeft, wordWrap = false };
+
+        var content = users.Count == 0
+            ? new GUIContent("Used by nothing")
+            : new GUIContent("Used by " + string.Join(", ", users), string.Join("\n", users));
+        var rect = GUILayoutUtility.GetRect(content, _usedByBesideName,
+                                            GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+        GUI.Label(rect, content, _usedByBesideName);
+    }
+
+    /// <summary>The [Header] a setting starts its section with, or null.</summary>
+    private static HeaderAttribute SectionHeader(SerializedProperty field)
+    {
+        var info = typeof(LandscapeShadingSettings).GetField(field.name);
+        return info != null
+            ? (HeaderAttribute)System.Attribute.GetCustomAttribute(info, typeof(HeaderAttribute))
+            : null;
+    }
+
+    /// <summary>
+    /// The first setting of a section, drawn without its [Header] — the section's fold out
+    /// already carries that name above it.
+    /// </summary>
+    private static void DrawWithoutHeader(SerializedProperty field)
+    {
+        var kind = field.propertyType;
+        if (kind != SerializedPropertyType.Color && kind != SerializedPropertyType.Boolean &&
+            kind != SerializedPropertyType.Float)
+        {
+            EditorGUILayout.PropertyField(field, true);
+            return;
+        }
+
+        var info  = typeof(LandscapeShadingSettings).GetField(field.name);
+        var rect  = EditorGUILayout.GetControlRect();
+        var label = EditorGUI.BeginProperty(rect, new GUIContent(field.displayName, field.tooltip), field);
+
+        EditorGUI.BeginChangeCheck();
+        switch (kind)
+        {
+            case SerializedPropertyType.Color:
+            {
+                var v = EditorGUI.ColorField(rect, label, field.colorValue);
+                if (EditorGUI.EndChangeCheck()) field.colorValue = v;
+                break;
+            }
+            case SerializedPropertyType.Boolean:
+            {
+                bool v = EditorGUI.Toggle(rect, label, field.boolValue);
+                if (EditorGUI.EndChangeCheck()) field.boolValue = v;
+                break;
+            }
+            case SerializedPropertyType.Float:
+            {
+                var range = info != null ? (RangeAttribute)System.Attribute.GetCustomAttribute(info, typeof(RangeAttribute)) : null;
+                var least = info != null ? (MinAttribute)System.Attribute.GetCustomAttribute(info, typeof(MinAttribute)) : null;
+                float v = range != null
+                    ? EditorGUI.Slider(rect, label, field.floatValue, range.min, range.max)
+                    : EditorGUI.FloatField(rect, label, field.floatValue);
+                if (least != null) v = Mathf.Max(least.min, v);
+                if (EditorGUI.EndChangeCheck()) field.floatValue = v;
+                break;
+            }
+        }
+        EditorGUI.EndProperty();
+    }
+
+    // ─────────────────────────────────────────────────────────────
     // VARIANTS
     // ─────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The variants, each a foldout like the Run Shading Tuner's stone types: its colour, its
+    /// The variants, each a foldout like the NomKabar Structure Material Tuner's stone types: its colour, its
     /// grain and the groups it ticks. A–D are always there; one added after can be removed, last
     /// first, so no designation's letter ever moves onto another variant.
     /// </summary>
     private void DrawVariants(SerializedProperty list)
     {
         EditorGUILayout.Space();
-        EditorGUILayout.LabelField("Variants", EditorStyles.boldLabel);
+        if (!SectionFoldOut("Variants")) return;
 
         bool removeLast = false;
 
@@ -232,9 +415,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    variant.isExpanded = EditorGUILayout.Foldout(
-                        variant.isExpanded, "Variant " + LandscapeShadingSettings.VariantLetter(i), true,
-                        EditorStyles.foldoutHeader);
+                    FoldOutOneAtATime(list, i, "Variant " + LandscapeShadingSettings.VariantLetter(i), Wearers(i));
 
                     if (i == list.arraySize - 1 && i >= LandscapeShadingSettings.FixedVariants &&
                         GUILayout.Button("Remove", GUILayout.Width(70f)))
@@ -248,6 +429,8 @@ public class LevelSelectLandscapeTuner : EditorWindow
                 EditorGUILayout.PropertyField(variant.FindPropertyRelative(nameof(LandscapeVariantSettings.colour)));
                 EditorGUILayout.PropertyField(variant.FindPropertyRelative(nameof(LandscapeVariantSettings.grainSize)));
                 EditorGUILayout.PropertyField(variant.FindPropertyRelative(nameof(LandscapeVariantSettings.grainStrength)));
+                EditorGUILayout.PropertyField(variant.FindPropertyRelative(nameof(LandscapeVariantSettings.shadowGradient)));
+                EditorGUILayout.PropertyField(variant.FindPropertyRelative(nameof(LandscapeVariantSettings.lightGradient)));
                 DrawVariantTicks(i);
                 EditorGUI.indentLevel--;
             }
@@ -269,7 +452,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
         new System.Collections.Generic.HashSet<int>();
 
     /// <summary>
-    /// The designations wearing a variant — the Run Shading Tuner's stone Used By. A designation
+    /// The designations wearing a variant — the NomKabar Structure Material Tuner's stone Used By. A designation
     /// set to a variant since removed wears A, so it is listed there.
     /// </summary>
     private void DrawVariantUsage(int variant)
@@ -342,6 +525,8 @@ public class LevelSelectLandscapeTuner : EditorWindow
         ("Natural Runs", nameof(LandscapeShadingSettings.naturalRunVariant), "naturalRun"),
         ("NomKabar Trees",  nameof(LandscapeShadingSettings.treeVariant),          "tree"),
         ("Blob Structures", nameof(LandscapeShadingSettings.blobStructureVariant), "blobStructure"),
+        ("Lakes",           nameof(LandscapeShadingSettings.lakeVariant),          "lake"),
+        ("Lake Islands",    nameof(LandscapeShadingSettings.lakeIslandVariant),    "lakeIsland"),
     };
 
     /// <summary>
@@ -355,7 +540,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
 
     /// <summary>
     /// Everything wearing a variant, by name: the designations, then the Natural Runs' own Outer
-    /// Faces and Basin.
+    /// Faces and Basin, and the Lakes' and Lake Islands' Basins.
     /// </summary>
     private System.Collections.Generic.List<string> Wearers(int variant)
     {
@@ -364,22 +549,25 @@ public class LevelSelectLandscapeTuner : EditorWindow
             if (WornVariant(d) == variant) wearers.Add(Designations[d].label);
         if (Worn(landscapeShading.naturalRunOuterFacesVariant) == variant) wearers.Add("Natural Runs Outer Faces");
         if (Worn(landscapeShading.basinVariant) == variant)                wearers.Add("Natural Runs Basin");
+        if (Worn(landscapeShading.lakeBasinVariant) == variant)            wearers.Add("Lakes Basin");
+        if (Worn(landscapeShading.lakeIslandBasinVariant) == variant)      wearers.Add("Lake Islands Basin");
         return wearers;
     }
 
     /// <summary>
     /// A row name without its designation's word: "spikeGrooveDarkness" shows as "Groove Darkness",
-    /// and each designation's variant field as just "Variant".
+    /// and each designation's variant field as just "Variant". The longest word wins, so a Lake
+    /// Islands row loses "lakeIsland" rather than just "lake".
     /// </summary>
     private static string PartLabel(string fieldName)
     {
+        string prefix = "";
         foreach (var d in Designations)
         {
             if (d.firstField == fieldName) return "Variant";
-            if (d.prefix.Length > 0 && fieldName.StartsWith(d.prefix))
-                return ObjectNames.NicifyVariableName(fieldName.Substring(d.prefix.Length));
+            if (d.prefix.Length > prefix.Length && fieldName.StartsWith(d.prefix)) prefix = d.prefix;
         }
-        return ObjectNames.NicifyVariableName(fieldName);
+        return ObjectNames.NicifyVariableName(fieldName.Substring(prefix.Length));
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -388,7 +576,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
 
     /// <summary>
     /// A variant's ticks: one per decal group and one per normal map group, in the groups' order —
-    /// the Run Shading Tuner's stone ticks. The tick itself is kept on the group.
+    /// the NomKabar Structure Material Tuner's stone ticks. The tick itself is kept on the group.
     /// </summary>
     private void DrawVariantTicks(int variant)
     {
@@ -462,21 +650,18 @@ public class LevelSelectLandscapeTuner : EditorWindow
         EditorGUI.indentLevel--;
     }
 
-    private static GUIStyle _designationCaption, _designationPopup;
+    private static GUIStyle _designationPopup;
 
-    // The Run Shading Tuner's dropdown, as it looks there.
+    // The NomKabar Structure Material Tuner's dropdown, as it looks there — under the Designation
+    // fold out, which carries the name.
     private void DrawDesignationPicker()
     {
         if (_designationPopup == null)
         {
-            _designationCaption = new GUIStyle(EditorStyles.boldLabel)
-                { alignment = TextAnchor.MiddleCenter, fontSize = 13 };
             _designationPopup = new GUIStyle(EditorStyles.popup)
                 { alignment = TextAnchor.MiddleCenter, fontSize = 16, fontStyle = FontStyle.Bold, fixedHeight = 30f };
         }
 
-        EditorGUILayout.Space();
-        EditorGUILayout.LabelField("Designation", _designationCaption);
         var labels = System.Array.ConvertAll(Designations, d => d.label);
         designation = EditorGUILayout.Popup(Mathf.Clamp(designation, 0, labels.Length - 1), labels,
                                             _designationPopup, GUILayout.Height(30f));
@@ -489,12 +674,12 @@ public class LevelSelectLandscapeTuner : EditorWindow
 
     /// <summary>
     /// The decal folder, the sheet built from it, and the decal groups — a simpler copy of the
-    /// Run Shading Tuner's. The sheet is never rebuilt on its own: a window that writes assets
+    /// NomKabar Structure Material Tuner's. The sheet is never rebuilt on its own: a window that writes assets
     /// while it draws writes them every repaint, so it is said and left to a button.
     /// </summary>
     private void DrawDecals()
     {
-        EditorGUILayout.LabelField("Decals", EditorStyles.boldLabel);
+        if (!SectionFoldOut("Decals")) return;
 
         var decals = LandscapeDecalLibrary.All();
 
@@ -519,7 +704,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
             }
         }
 
-        if (decals.Count > 0) LevelSelectRunShadingTuner.DrawDecalStrip(decals);
+        if (decals.Count > 0) NomKabarStructureMaterialTuner.DrawDecalStrip(decals);
 
         using (new EditorGUI.DisabledScope(true))
         {
@@ -571,8 +756,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    group.isExpanded = EditorGUILayout.Foldout(
-                        group.isExpanded, name.stringValue, true, EditorStyles.foldoutHeader);
+                    FoldOutOneAtATime(list, i, name.stringValue);
 
                     if (GUILayout.Button("Remove", GUILayout.Width(70f))) _decalGroupRemove = i;
                 }
@@ -637,7 +821,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
                 }
                 else
                 {
-                    LevelSelectRunShadingTuner.DrawDrawingTicks(drawings, decals);
+                    NomKabarStructureMaterialTuner.DrawDrawingTicks(drawings, decals);
                     if (drawings.arraySize == 0)
                         EditorGUILayout.LabelField("Nothing ticked, so this group draws nothing.",
                                                    EditorStyles.wordWrappedMiniLabel);
@@ -708,12 +892,12 @@ public class LevelSelectLandscapeTuner : EditorWindow
 
     /// <summary>
     /// The normal map decal groups: real normal maps from their own folder, on a sheet of their
-    /// own, tiled over the ground — the Run Shading Tuner's, for the landscape. They paint nothing:
+    /// own, tiled over the ground — the NomKabar Structure Material Tuner's, for the landscape. They paint nothing:
     /// they bend the light, the boat's light and the River Glow, so all of it is live.
     /// </summary>
     private void DrawNormalDecals()
     {
-        EditorGUILayout.LabelField("Normal Map Decal Groups", EditorStyles.boldLabel);
+        if (!SectionFoldOut("Normal Map Decal Groups")) return;
         EditorGUILayout.LabelField(
             "Normal maps tiled over the ground. They paint no colour: they bend which way the " +
             "ground faces, so the light, the boat's light and the River Glow fall across the " +
@@ -743,7 +927,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
             }
         }
 
-        if (maps.Count > 0) LevelSelectRunShadingTuner.DrawDecalStrip(maps);
+        if (maps.Count > 0) NomKabarStructureMaterialTuner.DrawDecalStrip(maps);
 
         using (new EditorGUI.DisabledScope(true))
         {
@@ -784,8 +968,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    group.isExpanded = EditorGUILayout.Foldout(
-                        group.isExpanded, name.stringValue, true, EditorStyles.foldoutHeader);
+                    FoldOutOneAtATime(list, i, name.stringValue);
 
                     if (GUILayout.Button("Remove", GUILayout.Width(70f))) _normalGroupRemove = i;
                 }
@@ -824,7 +1007,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
                 }
                 else
                 {
-                    LevelSelectRunShadingTuner.DrawDrawingTicks(drawings, maps);
+                    NomKabarStructureMaterialTuner.DrawDrawingTicks(drawings, maps);
                     if (drawings.arraySize == 0)
                         EditorGUILayout.LabelField("Nothing ticked, so this group bends nothing.",
                                                    EditorStyles.wordWrappedMiniLabel);
@@ -911,7 +1094,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
             var picked = LevelSelectRiverPresetLibrary.DrawPicker(
                 new GUIContent("Active Preset",
                                "The landscape presets kept in " + LevelSelectRiverPresetLibrary.Folder +
-                               ". The world wears whichever the Level Select Designer holds."),
+                               ". The world wears whichever the Level Designer holds."),
                 activePreset);
 
             var chosen = (LevelSelectLandscapePreset)EditorGUILayout.ObjectField(
@@ -943,7 +1126,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
         {
             EditorGUILayout.HelpBox(
                 "Assign a preset to enable Load and Save, or tune first and Save as New. The " +
-                "world reads whichever landscape preset the Level Select Designer holds, not " +
+                "world reads whichever landscape preset the Level Designer holds, not " +
                 "this one.",
                 MessageType.Info);
         }
@@ -962,6 +1145,23 @@ public class LevelSelectLandscapeTuner : EditorWindow
             AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(activePreset)));
     }
 
+    // Unity just opened: throw away the values the window carried over and load them fresh — the
+    // designer's landscape preset when it names one, otherwise the one in the Active Preset row.
+    // The level picked in the Level Designer: its landscape preset.
+    public Object PresetFor(LevelSelectDesignerData level) => level != null ? level.landscapePreset : null;
+    public Object LoadedPreset => loadedPreset;
+
+    public void FreshLoad(LevelSelectDesignerData designer)
+    {
+        var fromDesigner = designer != null ? designer.landscapePreset : null;
+        activePreset = TunerFreshLoad.Pick(fromDesigner, activePreset);
+        TunerFreshLoad.Logged(nameof(LevelSelectLandscapeTuner), activePreset, fromDesigner != null);
+        if (activePreset == null) return;
+
+        RememberPreset();
+        LoadFromPreset();
+    }
+
     private void LoadFromPreset()
     {
         if (activePreset == null) return;
@@ -977,21 +1177,13 @@ public class LevelSelectLandscapeTuner : EditorWindow
     {
         if (!TunerLoadedPreset.IsLoaded(activePreset, loadedPreset)) return;
 
-        if (ask && !EditorUtility.DisplayDialog(
-                "Save Landscape Shading",
-                reminder +
-                $"Overwrite the landscape shading on '{activePreset.name}' with the current " +
-                "tuner values?\n\n" +
-                TunerSaveChanges.Describe(activePreset, p => p.landscapeShading.CopyFrom(landscapeShading)),
-                "Save", "Cancel"))
-            return;
-
-        Undo.RecordObject(activePreset, "Save Level Select Landscape Shading");
-        activePreset.landscapeShading.CopyFrom(landscapeShading);
-        EditorUtility.SetDirty(activePreset);
-        AssetDatabase.SaveAssetIfDirty(activePreset);
-
-        Debug.Log($"[LevelSelectLandscapeTuner] Saved to {activePreset.name}");
+        TunerSave.Save(nameof(LevelSelectLandscapeTuner), "Save Landscape Shading",
+            $"Overwrite the landscape shading on '{activePreset.name}' with the current " +
+            "tuner values?",
+            activePreset, p => p.landscapeShading.CopyFrom(landscapeShading),
+            reminder != null ? TunerSave.Route.Reminder
+                : ask ? TunerSave.Route.SaveButton : TunerSave.Route.ClosePrompt,
+            reminder, ask);
     }
 
     // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
@@ -1013,7 +1205,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
     {
         string path = EditorUtility.SaveFilePanelInProject(
             "Save Level Select Landscape Preset", "NewLevelSelectLandscapePreset", "asset",
-            "Choose save location", LevelSelectRiverPresetLibrary.EnsureFolder());
+            "Choose save location", LevelSelectRiverPresetLibrary.EnsureFolder(LevelSelectRiverPresetLibrary.LandscapeFolder));
         if (string.IsNullOrEmpty(path)) return;
 
         var preset = CreateInstance<LevelSelectLandscapePreset>();
@@ -1026,6 +1218,7 @@ public class LevelSelectLandscapeTuner : EditorWindow
         loadedPreset = preset;
         RememberPreset();
 
+        TunerSave.RecordNew(preset, nameof(LevelSelectLandscapeTuner));
         Debug.Log($"[LevelSelectLandscapeTuner] Saved new preset at {path}");
     }
 }

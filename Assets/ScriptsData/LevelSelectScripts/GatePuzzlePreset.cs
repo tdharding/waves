@@ -6,7 +6,7 @@ using UnityEngine;
 ///
 /// The puzzle is built by Generate, like every other river run stone piece: a slab across the
 /// screen with the two pathways cut into it as grooves and the four nodes as cups, and the sphere
-/// on its rod standing out of the grooves. Its stone comes from the Run Shading Tuner's Gate
+/// on its rod standing out of the grooves. Its stone comes from the NomKabar Structure Material Tuner's Gate
 /// Puzzles Designation. The shape is baked, so a change to it shows after the next Generate; the
 /// play, sound and cinematic settings are read while it is played.
 ///
@@ -75,7 +75,7 @@ public class GatePuzzlePreset : ScriptableObject
 
     [Header("Material")]
     [Tooltip("Use Scale below on the backdrop, grooves and cups in place of the Gate Puzzles " +
-             "Designation's Scale in the Run Shading Tuner — grain, decals, normal maps and seams alike.")]
+             "Designation's Scale in the NomKabar Structure Material Tuner — grain, decals, normal maps and seams alike.")]
     public bool overrideScale;
 
     [Tooltip("The Scale the backdrop, grooves and cups take while Override Scale is on.")]

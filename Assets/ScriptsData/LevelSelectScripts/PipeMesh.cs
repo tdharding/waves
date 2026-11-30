@@ -24,11 +24,12 @@ public class PipeMesh : MonoBehaviour
     [Tooltip("Name of the generated mesh asset this pipe writes to.")]
     public string meshAssetName;
 
-    const int PipeSides = 16;
-    const int StemSides = 12;
+    // Procedural Generation > Complexity (GeneratedMeshComplexity) — were fixed at 16 and 12.
+    static int PipeSides => GeneratedMeshComplexity.Current.PipeSides;
+    static int StemSides => GeneratedMeshComplexity.Current.PipeStemSides;
 
-    /// <summary>How many pieces each rounded bend is cut into.</summary>
-    public const int BendSteps = 4;
+    /// <summary>How many pieces each rounded bend is cut into (was fixed at 4).</summary>
+    public static int BendSteps => GeneratedMeshComplexity.Current.PipeBendSteps;
 
     /// <summary>One support: which leg of the pipe it is on (node i to node i + 1), and how far along it.</summary>
     public struct Support
@@ -37,8 +38,8 @@ public class PipeMesh : MonoBehaviour
         public float along;
     }
 
-    /// <summary>Round the hub's ring, and round a soul juice tank's hubs, tap and intake.</summary>
-    public const int HubSides = 12;
+    /// <summary>Round the hub's ring, and round a soul juice tank's hubs, tap and intake (was fixed at 12).</summary>
+    public static int HubSides => GeneratedMeshComplexity.Current.PipeHubSides;
 
     /// <summary>
     /// A hub on the pipe, in the pipe's frame: a sleeve round the pipe at <see cref="centre"/>, and
@@ -103,8 +104,8 @@ public class PipeMesh : MonoBehaviour
     public static List<Vector3> CentreLine(IList<Vector3> nodes, float bendRadius)
         => CentreLine(nodes, bendRadius, null, null);
 
-    /// <summary>How many pieces a straight leg is cut into when its two ends are different thicknesses.</summary>
-    public const int TaperSteps = 8;
+    /// <summary>How many pieces a straight leg is cut into when its two ends are different thicknesses (was fixed at 8).</summary>
+    public static int TaperSteps => GeneratedMeshComplexity.Current.PipeTaperSteps;
 
     /// <summary>
     /// The same centre line for a pipe that can be a different thickness at every node:
@@ -274,8 +275,9 @@ public class PipeMesh : MonoBehaviour
 
     /// <summary>
     /// Builds a pipe in its own frame, where y = 0 is the rim top the rivers are built from.
-    /// <paramref name="nodes"/> are the pipe's centre-line points; <paramref name="bottomY"/> is
-    /// how far down the support stems go. Thicknesses are across: the pipe's outside, its wall,
+    /// <paramref name="nodes"/> are the pipe's centre-line points; <paramref name="stemsBottomY"/> is
+    /// how far down the support stems go — or, with <paramref name="supportBottoms"/>, each
+    /// support's own foot (the ground under it). Thicknesses are across: the pipe's outside, its wall,
     /// and the stem. The bend radius follows the pipe's thickness.
     ///
     /// Comes out carrying the river run stone shading — see <see cref="RiverMeshBuilder.ShadeAsStone"/>.
@@ -291,20 +293,23 @@ public class PipeMesh : MonoBehaviour
     /// </summary>
     public static Mesh Build(IList<Vector3> nodes, IList<Support> supports,
                              float pipeThickness, float wallThickness,
-                             float supportThickness, float ringOverhang, float bottomY,
+                             float supportThickness, float ringOverhang, float stemsBottomY,
                              RiverRunShadingSettings shading = null,
                              IList<Vector3> lineNodes = null, IList<Hub> hubs = null,
-                             IList<float> lineThicknesses = null)
+                             IList<float> lineThicknesses = null, bool soulJuicePipe = false,
+                             IList<float> supportBottoms = null)
     {
         var verts = new List<Vector3>();
         var norms = new List<Vector3>();
         var tris  = new List<int>();
         var parts = new List<int>();
 
-        // The stone each part takes, as the Run Shading Tuner's Pipes section says.
+        // The stone each part takes, as the NomKabar Structure Material Tuner's Pipes section says —
+        // or its Soul Juice Pipes section, for a Soul Juice Pipe.
         var kinds = new List<float>();
-        StoneFaceKind Choice(System.Func<RiverRunShadingSettings, StoneFaceKind> pick) =>
-            shading != null ? pick(shading) : StoneFaceKind.Auto;
+        StoneFaceKind Choice(System.Func<RiverRunShadingSettings, StoneFaceKind> pipe,
+                             System.Func<RiverRunShadingSettings, StoneFaceKind> soulJuice) =>
+            shading == null ? StoneFaceKind.Auto : soulJuicePipe ? soulJuice(shading) : pipe(shading);
 
         float wall  = Mathf.Max(0f, wallThickness);
         float stemR = Mathf.Max(0.0025f, supportThickness * 0.5f);
@@ -333,7 +338,8 @@ public class PipeMesh : MonoBehaviour
         if (line.Count >= 2)
         {
             AppendTube(verts, norms, tris, line, outers, inners,
-                       kinds, Choice(s => s.pipeOutside), Choice(s => s.pipeInside));
+                       kinds, Choice(s => s.pipeOutside, s => s.soulJuicePipeOutside),
+                       Choice(s => s.pipeInside, s => s.soulJuicePipeInside));
             StoneFaces.Part(parts, tris, 0);
             PartLabels.Mark("Pipe", verts, tris);
 
@@ -345,7 +351,7 @@ public class PipeMesh : MonoBehaviour
                     float   sr   = Mathf.Max(0.001f, hub.sleeveRadius);
 
                     AppendRing(verts, norms, tris, hub.centre, axis, OuterAt(hub.centre), sr, Mathf.Max(0.0005f, hub.sleeveThickness * 0.5f));
-                    StoneFaces.Tag(kinds, tris, Choice(s => s.pipeHubSleeve));
+                    StoneFaces.Tag(kinds, tris, Choice(s => s.pipeHubSleeve, s => s.soulJuicePipeHubSleeve));
                     StoneFaces.Part(parts, tris, 3);
                     PartLabels.Mark("Hub Sleeve", verts, tris);
 
@@ -355,7 +361,8 @@ public class PipeMesh : MonoBehaviour
                     float foot = Mathf.Sqrt(Mathf.Max(0f, sr * sr - rr * rr)) * 0.95f;
                     var   ring = new List<Vector3> { hub.centre + hub.ringDir * foot, hub.RingFace };
                     AppendTube(verts, norms, tris, ring, rr, 0f,
-                               kinds, Choice(s => s.pipeHubRing), Choice(s => s.pipeHubRing), HubSides);
+                               kinds, Choice(s => s.pipeHubRing, s => s.soulJuicePipeHubRing),
+                               Choice(s => s.pipeHubRing, s => s.soulJuicePipeHubRing), HubSides);
                     StoneFaces.Part(parts, tris, 4);
                     PartLabels.Mark("Hub Ring", verts, tris);
                 }
@@ -363,15 +370,17 @@ public class PipeMesh : MonoBehaviour
 
             if (supports != null)
             {
-                foreach (var support in supports)
+                for (int k = 0; k < supports.Count; k++)
                 {
+                    var   support = supports[k];
+                    float bottomY = SupportBottom(supportBottoms, k, stemsBottomY);
                     SupportOnLine(nodes, line, support, out Vector3 at, out Vector3 along);
                     float outer = OuterAt(at);
 
                     if (ringOverhang > 0.0001f)
                     {
                         AppendRing(verts, norms, tris, at, along, outer, outer + ringOverhang, stemR);
-                        StoneFaces.Tag(kinds, tris, Choice(s => s.pipeRings));
+                        StoneFaces.Tag(kinds, tris, Choice(s => s.pipeRings, s => s.soulJuicePipeRings));
                         StoneFaces.Part(parts, tris, 1);
                         PartLabels.Mark("Ring", verts, tris);
                     }
@@ -383,7 +392,7 @@ public class PipeMesh : MonoBehaviour
                     if (top > bottomY)
                     {
                         AppendStem(verts, norms, tris, new Vector3(at.x, bottomY, at.z), top - bottomY, stemR);
-                        StoneFaces.Tag(kinds, tris, Choice(s => s.pipeStems));
+                        StoneFaces.Tag(kinds, tris, Choice(s => s.pipeStems, s => s.soulJuicePipeStems));
                         StoneFaces.Part(parts, tris, 2);
                         PartLabels.Mark("Support", verts, tris);
                     }
@@ -400,7 +409,8 @@ public class PipeMesh : MonoBehaviour
 
         // River run stone shading, the waterline placed off the rim top at y = 0.
         return RiverMeshBuilder.ShadeAsStone(mesh, 0f, 0f, kinds, parts,
-                                             designation: StoneDesignation.Pipes);
+                                             designation: soulJuicePipe ? StoneDesignation.SoulJuicePipes
+                                                           : StoneDesignation.Pipes);
     }
 
     /// <summary>
@@ -413,6 +423,10 @@ public class PipeMesh : MonoBehaviour
         public Vector3 to;
         public float   radius;
     }
+
+    // Support k's foot: its own when given, else the one for every stem.
+    static float SupportBottom(IList<float> supportBottoms, int k, float all)
+        => supportBottoms != null && k < supportBottoms.Count ? supportBottoms[k] : all;
 
     /// <summary>
     /// The pipe as a handful of capsules rather than its mesh: one down each leg, one down
@@ -429,7 +443,8 @@ public class PipeMesh : MonoBehaviour
     /// </summary>
     public static List<Rod> CollisionRods(IList<Vector3> nodes, IList<Support> supports,
                                           float pipeThickness, float supportThickness,
-                                          float bottomY, IList<float> nodeThicknesses = null)
+                                          float stemsBottomY, IList<float> nodeThicknesses = null,
+                                          IList<float> supportBottoms = null)
     {
         var rods = new List<Rod>();
         if (nodes == null || nodes.Count < 2) return rods;
@@ -452,8 +467,10 @@ public class PipeMesh : MonoBehaviour
         var line = tapered ? CentreLine(nodes, nodeThicknesses, out lineThick) : CentreLine(nodes, outerAll * 2f);
         if (line.Count < 2) return rods;
 
-        foreach (var support in supports)
+        for (int k = 0; k < supports.Count; k++)
         {
+            var   support = supports[k];
+            float bottomY = SupportBottom(supportBottoms, k, stemsBottomY);
             SupportOnLine(nodes, line, support, out Vector3 at, out Vector3 along);
             float outer = tapered ? OuterOf(ThicknessNear(line, lineThick, at)) : outerAll;
 
@@ -477,7 +494,7 @@ public class PipeMesh : MonoBehaviour
     internal static void AppendTube(List<Vector3> verts, List<Vector3> norms, List<int> tris,
                            List<Vector3> line, float outer, float inner,
                            List<float> kinds, StoneFaceKind outsideKind, StoneFaceKind insideKind,
-                           int sides = PipeSides)
+                           int sides = 0)   // 0 = PipeSides
     {
         var outers = new float[line.Count];
         var inners = new float[line.Count];
@@ -489,8 +506,9 @@ public class PipeMesh : MonoBehaviour
     internal static void AppendTube(List<Vector3> verts, List<Vector3> norms, List<int> tris,
                            List<Vector3> line, IList<float> outers, IList<float> inners,
                            List<float> kinds, StoneFaceKind outsideKind, StoneFaceKind insideKind,
-                           int sides = PipeSides)
+                           int sides = 0)   // 0 = PipeSides
     {
+        if (sides <= 0) sides = PipeSides;
         int count = line.Count;
 
         // The way the pipe runs at each point: along the leg at the two ends, halfway between
@@ -629,8 +647,9 @@ public class PipeMesh : MonoBehaviour
     // The direction out from the centre to corner k of the pipe's cross-section. The corners
     // start at straight up, so no flat of a level pipe faces straight up — a dead-flat face
     // would read to the stone shading as a rim and draw a seam down the pipe.
-    static Vector3 Around(Vector3 tangent, Vector3 up, int k, int sides = PipeSides)
+    static Vector3 Around(Vector3 tangent, Vector3 up, int k, int sides = 0)   // 0 = PipeSides
     {
+        if (sides <= 0) sides = PipeSides;
         float   a    = k * Mathf.PI * 2f / sides;
         Vector3 side = Vector3.Cross(tangent, up);
         return up * Mathf.Cos(a) + side * Mathf.Sin(a);

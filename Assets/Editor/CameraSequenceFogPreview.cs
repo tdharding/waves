@@ -7,8 +7,8 @@ using UnityEngine;
 // game never see them.
 public static class CameraSequenceFogPreview
 {
-    static readonly int CentreId         = Shader.PropertyToID("_WhiteFadeCentre");
-    static readonly int RadiusId         = Shader.PropertyToID("_WhiteFadeRadius");
+    static readonly int CentreId         = Shader.PropertyToID("_DistantFadeCentre");
+    static readonly int RadiusId         = Shader.PropertyToID("_DistantFadeRadius2");
     static readonly int BoatCentreId     = Shader.PropertyToID("_BoatWorldCenter");
 
     // The world's fog as it stood before a preview render, to put back after it.
@@ -66,16 +66,31 @@ public static class CameraSequenceFogPreview
     }
 
     // What the shot's depth of field focuses on, as it will at runtime: its View Target with Focus On View
-    // Target on, else nothing (the camera's own focus).
+    // Target on, the boat (where it stands in the scene) with Focus Track Boat on, else nothing (the camera's own focus).
     public static Transform FocusFor(CameraSequence.Shot shot)
-        => shot != null && shot.focusViewTarget && shot.viewTarget != null ? shot.viewTarget : null;
+    {
+        // Looked up at most once a second while missing — the previews repaint every editor tick.
+        if (shot != null && shot.focusTrackBoat && !shot.focusViewTarget && _boat == null
+            && EditorApplication.timeSinceStartup - _boatLookedUpAt >= 1.0)
+        {
+            _boatLookedUpAt = EditorApplication.timeSinceStartup;
+            _boat = Object.FindAnyObjectByType<LevelSelectBoatControl>();
+        }
+        return CameraSequence.FocusOn(shot, _boat);
+    }
+
+    static double _boatLookedUpAt = -1;
 
     // The toolbar's summary of what the view wears.
     public static string Describe(CameraSequence.Shot shot)
     {
         string distance = shot.overrideFogDistance ? $"distance {shot.fogDistance:0.#}" : "world distance";
-        string focus    = FocusFor(shot) != null ? $", focus on {shot.viewTarget.name}" : string.Empty;
-        return $"{shot.fogCentre}, {distance}{focus}";
+        var    on       = FocusFor(shot);
+        string focus    = on == null ? (shot.focusTrackBoat && !shot.focusViewTarget ? ", no boat to focus on" : string.Empty)
+                        : on == shot.viewTarget ? $", focus on {on.name}"
+                        : ", focus on the boat";
+        string blur     = shot.blurDistance > 0f ? $", blurred from {shot.blurDistance:0.#}" : string.Empty;
+        return $"{shot.fogCentre}, {distance}{focus}{blur}";
     }
 
     // Puts the shot's fog on for a render from previewCam. Hand the result to Restore after it.

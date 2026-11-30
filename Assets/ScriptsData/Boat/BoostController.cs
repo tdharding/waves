@@ -85,7 +85,7 @@ public class BoostController : MonoBehaviour
     void Start()
     {
         boostCharge = maxBoostDuration;
-        waterTransform = LevelDataController.Instance?.GetWaveTransform();
+        waterTransform = LevelScene.Current?.GetWaveTransform();
         if (waterTransform != null)
         {
             var rend = waterTransform.GetComponent<Renderer>();

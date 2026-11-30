@@ -2,9 +2,9 @@ using UnityEngine;
 using System.Collections.Generic;
 
 /// <summary>
-/// Root controller for a level arena in the level select scene.
-/// Set GridData once here — it is pushed to all portal triggers and
-/// LevelSelectWavePlane automatically. Wire component references on the prefab.
+/// Root controller for a level arena in the level select scene. Built by the Level
+/// Designer's Generate together with the arena's doors (no prefab): GridData is set here and
+/// pushed to every door's <see cref="LevelSelectEnter"/> in Awake.
 /// </summary>
 public class LevelSelectArenaController : MonoBehaviour
 {
@@ -29,16 +29,11 @@ public class LevelSelectArenaController : MonoBehaviour
         public Vector3 boatExitPosition;
 
         [Tooltip("Which way the boat faces when it comes out — straight out from the arena, away " +
-                 "from the door. Written by the Level Select Designer; zero means not written yet.")]
+                 "from the door. Written by the Level Designer; zero means not written yet.")]
         public Vector3 boatExitForward;
 
         public bool HasBoatExit => boatExitForward.sqrMagnitude > 1e-6f;
     }
-
-    [Header("Soul Fish Display")]
-    [Tooltip("The single shared soul-fish display in the scene. " +
-             "Assign the same reference on every arena — only one arena activates it at a time.")]
-    public LevelSelectSoulFishDisplay soulFishDisplay;
 
     [Header("Portal Links")]
     [Tooltip("One entry per river path that leads into this arena. " +
@@ -61,6 +56,107 @@ public class LevelSelectArenaController : MonoBehaviour
 
         if (wavePlane != null)
             wavePlane.SetGridData(gridData);
+    }
+
+    // ─────────────────────────────────────────────
+    // LOCKED DOORS
+    // ─────────────────────────────────────────────
+
+    // This arena's doors registered as locked (their lock ids), handed back when it goes.
+    private readonly List<string> _lockedDoors = new List<string>();
+
+    // After every Awake, so each door has been given its GridData and entrance index.
+    private void Start() => SetUpDoorLocks();
+
+    private void OnDestroy()
+    {
+        foreach (string lockId in _lockedDoors)
+            LevelSelectDoorLocks.Unregister(lockId);
+        _lockedDoors.Clear();
+    }
+
+    /// <summary>
+    /// Every door of this arena ticked Locked in the Level Select Designer (the arena's Entrances
+    /// box): registered so it lets nothing in, with an E point stood at the door to unlock it —
+    /// offered once the lock's Needs Event has been triggered, or straight away without one. Read
+    /// from the world's designer data on the scene's <see cref="LevelSelectDataController"/>, so
+    /// nothing here needs wiring or rebuilding.
+    /// </summary>
+    private void SetUpDoorLocks()
+    {
+        var scene = FindAnyObjectByType<LevelSelectDataController>();
+        var data  = scene != null ? scene.DesignerData : null;
+        if (data == null || data.arenas == null) return;
+
+        // This arena in the designer data: by the node it was built from, else by its level.
+        var    tag    = GetComponentInParent<LevelSelectDesignerArenaTag>();
+        string nodeId = tag != null ? tag.nodeId : null;
+        var arena = !string.IsNullOrEmpty(nodeId)
+            ? data.arenas.Find(a => a != null && a.nodeId == nodeId)
+            : gridData != null ? data.arenas.Find(a => a != null && a.gridData != null && a.gridData.levelID == gridData.levelID) : null;
+        if (arena == null || arena.doorLocks == null) return;
+
+        foreach (var doorLock in arena.doorLocks)
+        {
+            if (doorLock == null || !doorLock.locked) continue;
+
+            var link = portalLinks.Find(l => l != null && l.trigger != null && l.entranceIndex == doorLock.entranceIndex);
+            if (link == null)
+            {
+                Debug.LogWarning($"[DoorLock] Door {doorLock.entranceIndex} of arena '{name}' is locked, but there " +
+                                 "is no door for it — nowhere to unlock it from. Generate in the Level Designer.", this);
+                continue;
+            }
+
+            string lockId = link.trigger.LockId;
+            LevelSelectDoorLocks.Register(lockId);
+            _lockedDoors.Add(lockId);
+            StandUpUnlockPoint(doorLock, link.trigger, this);
+        }
+    }
+
+    /// <summary>
+    /// The E point that unlocks a locked door, stood at the door's trigger sphere: its prompt and
+    /// reach the lock's, offered once its Needs Event has been triggered. Shared with the doors
+    /// standing in walls (<see cref="LevelSelectWallEntrance"/>).
+    /// </summary>
+    public static void StandUpUnlockPoint(LevelSelectDesignerData.DesignerDoorLock doorLock,
+                                          LevelSelectEnter door, Object context)
+    {
+        string lockId = door.LockId;
+
+        // Built switched off so the point never wakes without its action beside it.
+        var go = new GameObject($"DoorLock {door.entranceIndex}");
+        go.SetActive(false);
+        go.transform.SetParent(door.transform, false);
+        var reach = DoorTrigger(door);
+        if (reach != null) go.transform.position = reach.bounds.center;
+
+        var point = go.AddComponent<LevelSelectInteractPoint>();
+        point.prompt        = doorLock.prompt;
+        point.radius        = doorLock.radius;
+        point.triggersEvent = doorLock.triggersEvent ?? "";
+
+        var action = go.AddComponent<LevelSelectDoorUnlockInteract>();
+        action.lockId        = lockId;
+        action.needsEvent    = doorLock.needsEvent ?? "";
+        action.cinematic     = doorLock.unlockCinematic ? doorLock.unlockCinematicPreset : null;
+
+        go.SetActive(true);
+
+        Debug.Log($"[DoorLock] Door '{lockId}' locked — E unlocks it " +
+                  (string.IsNullOrEmpty(action.needsEvent)
+                      ? "straight away."
+                      : $"once Event '{action.needsEvent}' is triggered (now: " +
+                        $"{(EventProgress.IsTriggered(action.needsEvent) ? "triggered" : "not yet")})."), context);
+    }
+
+    // The door's trigger sphere — where the boat stands to be at the door.
+    private static Collider DoorTrigger(LevelSelectEnter door)
+    {
+        foreach (var c in door.GetComponentsInChildren<Collider>(true))
+            if (c.isTrigger) return c;
+        return null;
     }
 
     // ─────────────────────────────────────────────
@@ -104,31 +200,9 @@ public class LevelSelectArenaController : MonoBehaviour
             if (arena.gridData == null || arena.gridData.levelID != levelID) continue;
             if (arena.TryGetBoatExit(entranceIndex, out position, out rotation)) return true;
         }
-        return false;
-    }
 
-    // ─────────────────────────────────────────────
-    // SOUL FISH DISPLAY
-    // ─────────────────────────────────────────────
-
-    /// <summary>
-    /// Tell the shared soul-fish display to show the fish count for this level.
-    /// Called automatically by <see cref="LevelSelectArenaProximity"/> when the boat
-    /// enters the arena's proximity zone; can also be called manually.
-    /// </summary>
-    public void ShowSoulFishDisplay(Renderer fadeTarget = null, Renderer fadeInTarget = null)
-    {
-        if (soulFishDisplay != null)
-            soulFishDisplay.Show(gridData, fadeTarget, fadeInTarget);
-    }
-
-    /// <summary>
-    /// Tell the shared soul-fish display to hide.
-    /// </summary>
-    public void HideSoulFishDisplay()
-    {
-        if (soulFishDisplay != null)
-            soulFishDisplay.Hide();
+        // A door standing in a wall rather than an arena.
+        return LevelSelectWallEntrance.TryFindBoatExit(levelID, entranceIndex, out position, out rotation);
     }
 
 #if UNITY_EDITOR

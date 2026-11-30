@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2b36669c5c2c074e98951dc757d05dd, type: 3}
+  m_Name: NewLollipopTowerPresetf
+  m_EditorClassIdentifier: Assembly-CSharp::LollipopTowerPreset
+  tower:
+    stemRadius: 0.4
+    stemHeight: 7
+    orbRadius: 1
+    baseRadius: 0.62
+    baseHeight: 0.3
+    lowerRampHeight: 0.68
+    lowerRampRadius: 1
+    rampHeight: 0.56
+    base2Radius: 0.4
+    base2Height: 0.17
+    orbSeatHeight: 0.7
+    orbSeatRadius: 0.6
+    orbShape: 0
+    doughnutThickness: 0.04
+    doughnutHoleScale: 1
+    doughnutHoleAngle: 0
+    topLollipop: 0
+    topLollipopPreset: {fileID: 0}
+    topLollipopScale: 0.3
+    capHeight: 0
+    capRadius: 0.05
+    capTopRadius: 0.03
+    destruction: 0
+    holes:
+    - around: 0
+      upDown: 20
+      size: 35
+      edgeComplexity: 5
+      edgeDepth: 0.35
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    holesInList: 1
+    holeAround: 0
+    holeUpDown: 20
+    holeSize: 35
+    holeEdgeComplexity: 5
+    holeEdgeDepth: 0.35
+    holeEdgeUnevenness: 0.6
+    holeEdgeRoundness: 0.5
+    holeEdgeThickness: 0.015
+    innerLollipop: 0
+    innerLollipopPreset: {fileID: 0}
+    innerLollipopSize: 0.6
+    pipeConnectors:
+    - height: 1.83
+      around: -37
+      sleeveRadius: 0.7
+      sleeveLength: 1
+      socketRadius: 0.3
+      socketLength: 0.6
+      socketWall: 0.080000006

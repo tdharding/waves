@@ -361,8 +361,8 @@ private BoatMovement ResolveBoatMovement()
 {
     if (_boatMovement != null) return _boatMovement;
 
-    if (LevelDataController.Instance != null)
-        _boatMovement = LevelDataController.Instance.GetBoatMovement();
+    if (LevelScene.Current != null)
+        _boatMovement = LevelScene.Current.GetBoatMovement();
 
     if (_boatMovement == null && boatTarget != null)
         _boatMovement = boatTarget.GetComponentInParent<BoatMovement>();
@@ -537,6 +537,9 @@ private void LateUpdate()
         ClampCameraHeight();
 
         ApplyZoomDepthOfField();
+
+        // The fog's Screen Circle grows as the camera comes in: Max Radius at Manual Min Distance.
+        FogFieldManager.SetCameraDistance(_currentDistance, manualMinDistance, manualMaxDistance);
 
         Quaternion rotation = Quaternion.Euler(_manualPitch, _manualYaw, 0f);
         boatFollowCam.transform.position = BoatFollowPoint + rotation * (Vector3.back * _currentDistance);

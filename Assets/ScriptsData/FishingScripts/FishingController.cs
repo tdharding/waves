@@ -128,7 +128,7 @@ public class FishingController : MonoBehaviour
         if (captureGlowPoint != null)
             BrightnessGlowController.TriggerCaptureGlow(captureGlowPoint);
 
-        bool videoEnabled = LevelDataController.Instance == null || LevelDataController.Instance.EnableVideoPlayback;
+        bool videoEnabled = LevelScene.Current == null || LevelScene.Current.EnableVideoPlayback;
         if (videoEnabled)
         {
             if (VideoPlayerController.Instance != null)

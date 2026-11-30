@@ -48,6 +48,11 @@ public class LevelSelectInteractPoint : MonoBehaviour
              "it is the point's own position.")]
     public Transform lookAt;
 
+    [Tooltip("The Event (EventLibrary id) this triggers once its interaction has finished — a " +
+             "poster looked at, a puzzle solved, a conversation had. Empty = none. Written by the " +
+             "designer's Triggers Event.")]
+    public string triggersEvent = "";
+
     // ─────────────────────────────────────────────
     // LIFECYCLE
     // ─────────────────────────────────────────────

@@ -282,14 +282,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AngelCompanion
   animator: {fileID: 2439355952751977568}
   boatOverride: {fileID: 0}
+  behaviourPreset: {fileID: 11400000, guid: d61786575e4a8ae409cf335c86546798, type: 2}
   flyingState: AngelFlying1
   landingState: AngelLanding
   perchedState: AngelPerched
   talkingState: AngelTalking
   crossFadeTime: 0.35
-  flyHeight: 4
+  flightMode: 0
+  flyHeight: 51.9
   followSmoothTime: 1.2
   followMaxSpeed: 0
+  leftLoopSizeMin: 19.53
+  leftLoopSizeMax: 25.73
+  rightLoopSizeMin: 17.3
+  rightLoopSizeMax: 26.8
+  loopSpeed: 0.26
   turnSpeed: 180
   facingYawOffset: 0
   minTurnSpeed: 0.15
@@ -325,6 +332,8 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   perchFootOffset: 0
+  priorityLandingDelay: 0.5
+  priorityEntryHeight: 12
   takeOffDuration: 5
   talkKey: 101
   talkCamera: {fileID: 1626215417565419886}

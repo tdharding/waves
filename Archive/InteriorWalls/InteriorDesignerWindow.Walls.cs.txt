@@ -1,0 +1,333 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+#if UNITY_EDITOR
+
+/// <summary>
+/// Walls: Level Select's walls round the water — one slab along its nodes, each stretch curved,
+/// straight or a gap, with an archway, porthole, column or lollipop tower on any node.
+///
+/// Add ▸ Walls draws them: click empty water to start one and keep clicking to lay its nodes;
+/// Enter, Esc or a double-click finishes it, and clicking its first node closes it. Drag a node to
+/// move it, right-click one to delete it. The wall ticked Outer Wall is the one the water is sized to.
+/// </summary>
+public partial class InteriorDesignerWindow
+{
+    private bool   _isDrawingWall;
+    private string _drawingWallId;
+
+    // ─────────────────────────────────────────────
+    // SHAPE
+    // ─────────────────────────────────────────────
+
+    /// <summary>
+    /// A wall's nodes as Level Select's wall builder takes them: world X and Z, Y the top up from
+    /// the water. Archway and porthole heights are kept up from the water; the builder takes them
+    /// up from the wall's base, so the depth below the water is added here.
+    /// </summary>
+    private List<WallMesh.Node> WallBuilderNodes(InteriorWall wall)
+    {
+        float depth = _data.depthBelowWater;
+        var   list  = new List<WallMesh.Node>(wall.nodes.Count);
+        for (int i = 0; i < wall.nodes.Count; i++)
+        {
+            var n = wall.nodes[i];
+            list.Add(new WallMesh.Node
+            {
+                top            = new Vector3(n.positionXZ.x, wall.HeightAt(i), n.positionXZ.y),
+                curvedToNext   = n.curvedToNext,
+                gapToNext      = n.gapToNext,
+                archway        = n.hasArchway,
+                archWidth      = n.archWidth,
+                archHeight     = depth + n.archHeight,
+                porthole       = n.hasPorthole,
+                portholeRadius = n.portholeRadius,
+                portholeHeight = depth + n.portholeHeight,
+                column         = n.hasColumn,
+                columnRadius   = n.columnRadius,
+                columnHeight   = n.columnHeight,
+                lipHeight      = wall.LipHeight,
+            });
+        }
+        return list;
+    }
+
+    /// <summary>The wall's centre line as it is built — curved stretches curved, gaps left out.</summary>
+    private List<(List<Vector3> points, bool loop)> WallLines(InteriorWall wall)
+        => wall.nodes.Count < 2 ? new List<(List<Vector3>, bool)>()
+                                : WallMesh.CentreLines(WallBuilderNodes(wall), wall.closed);
+
+    /// <summary>
+    /// The water as the outer wall sets it: centred in the wall, masked just outside it, and a
+    /// square wave plane as wide as that circle — the tightest square that leaves no gap at the wall.
+    /// </summary>
+    private bool WaterFromOuterWall(out Vector2 centre, out float width, out float radius)
+    {
+        centre = Vector2.zero; width = 0f; radius = 0f;
+        var wall = _data?.OuterWall;
+        if (wall == null) return false;
+
+        var lines = WallLines(wall);
+        bool any = false;
+        Vector2 min = default, max = default;
+        foreach (var line in lines)
+            foreach (var p in line.points)
+            {
+                var q = new Vector2(p.x, p.z);
+                if (!any) { min = max = q; any = true; }
+                else { min = Vector2.Min(min, q); max = Vector2.Max(max, q); }
+            }
+        if (!any) return false;
+
+        centre = (min + max) * 0.5f;
+        foreach (var line in lines)
+            foreach (var p in line.points)
+                radius = Mathf.Max(radius, Vector2.Distance(centre, new Vector2(p.x, p.z)));
+        radius += wall.thickness * 0.5f;
+        width   = radius * 2f;
+        return true;
+    }
+
+    // ─────────────────────────────────────────────
+    // DRAWING ON THE MAP
+    // ─────────────────────────────────────────────
+
+    private void HandleWallTool(Event e)
+    {
+        if (e.type != EventType.MouseDown) return;
+
+        // Right-click a node: delete it.
+        if (e.button == 1)
+        {
+            if (PickAt(e.mousePosition, out var p, out var id, out var node) && p == Piece.Wall && node >= 0)
+            {
+                DeleteWallNode(WallById(id), node);
+                e.Use();
+            }
+            return;
+        }
+        if (e.button != 0) return;
+
+        if (_isDrawingWall)
+        {
+            var drawing = WallById(_drawingWallId);
+            if (drawing == null) { _isDrawingWall = false; return; }
+
+            if (e.clickCount >= 2) { FinishDrawingWall(); e.Use(); return; }
+
+            // Clicking the first node closes the wall.
+            if (drawing.nodes.Count >= 3 &&
+                Vector2.Distance(e.mousePosition, MapToCanvas(drawing.nodes[0].positionXZ)) < PickPixels)
+            {
+                RecordData("Close Wall");
+                drawing.closed = true;
+                FinishDrawingWall();
+                e.Use();
+                return;
+            }
+
+            RecordData("Add Wall Node");
+            drawing.nodes.Add(new InteriorWallNode { positionXZ = CanvasToWorld2D(e.mousePosition) });
+            Select(Piece.Wall, drawing.wallId, drawing.nodes.Count - 1);
+            _so.Update();
+            e.Use();
+            return;
+        }
+
+        if (PickAt(e.mousePosition, out var piece, out var wallId, out var at) && piece == Piece.Wall)
+        {
+            Select(Piece.Wall, wallId, at);
+            if (at >= 0) StartDrag(e.mousePosition);
+            e.Use();
+            return;
+        }
+
+        // Empty water: start a wall.
+        RecordData("Add Wall");
+        var wall = new InteriorWall { wallId = _data.NewId("Wall") };
+        wall.nodes.Add(new InteriorWallNode { positionXZ = CanvasToWorld2D(e.mousePosition) });
+        if (_data.OuterWall == null && !_data.walls.Exists(w => w != null && w.outerWall)) wall.outerWall = true;
+        _data.walls.Add(wall);
+        _isDrawingWall = true;
+        _drawingWallId = wall.wallId;
+        Select(Piece.Wall, wall.wallId, 0);
+        _so.Update();
+        e.Use();
+    }
+
+    /// <summary>Ends the wall being drawn; one left with a single node is taken away again.</summary>
+    private void FinishDrawingWall()
+    {
+        _isDrawingWall = false;
+        var wall = WallById(_drawingWallId);
+        _drawingWallId = null;
+        if (wall != null && wall.nodes.Count < 2)
+        {
+            RecordData("Remove Wall");
+            _data.walls.Remove(wall);
+            _so?.Update();
+            ClearSelection();
+        }
+        Repaint();
+    }
+
+    private void DeleteWallNode(InteriorWall wall, int index)
+    {
+        if (wall == null || index < 0 || index >= wall.nodes.Count) return;
+        RecordData("Delete Wall Node");
+        wall.nodes.RemoveAt(index);
+
+        if (wall.nodes.Count < 2 && !(_isDrawingWall && _drawingWallId == wall.wallId))
+        {
+            _data.walls.Remove(wall);
+            ClearSelection();
+        }
+        else Select(Piece.Wall, wall.wallId, Mathf.Min(index, wall.nodes.Count - 1));
+        _so.Update();
+    }
+
+    private void DrawWall(InteriorWall wall)
+    {
+        bool picked = (_selPiece == Piece.Wall && _selId == wall.wallId) || IsPicked(Piece.Wall, wall.wallId);
+        float px    = Mathf.Max(2f, wall.thickness * _zoom);
+
+        foreach (var line in WallLines(wall))
+        {
+            int count = line.points.Count + (line.loop ? 1 : 0);
+            var pts   = new Vector3[count];
+            for (int i = 0; i < count; i++)
+            {
+                var p = line.points[i % line.points.Count];
+                pts[i] = MapToCanvas(new Vector2(p.x, p.z));
+            }
+            Handles.color = StoneFill;
+            Handles.DrawAAPolyLine(px, pts);
+            if (picked)
+            {
+                Handles.color = new Color(Picked.r, Picked.g, Picked.b, 0.6f);
+                Handles.DrawAAPolyLine(2f, pts);
+            }
+        }
+
+        // A one-node wall being drawn shows its node alone.
+        for (int i = 0; i < wall.nodes.Count; i++)
+        {
+            var n  = wall.nodes[i];
+            if (n.hasColumn)   Ring(n.positionXZ, n.columnRadius, 2f, NodeDot);
+            if (n.hasArchway)  Ring(n.positionXZ, n.archWidth * 0.5f, 1.5f, new Color(0.55f, 0.75f, 0.95f, 0.9f));
+            if (n.hasPorthole) Ring(n.positionXZ, n.portholeRadius, 1.5f, new Color(0.55f, 0.75f, 0.95f, 0.9f));
+            bool on = IsPicked(Piece.Wall, wall.wallId, i) || (picked && i == _selNode);
+            Dot(n.positionXZ, on ? 5f : 3.5f, on ? Picked : NodeDot);
+            if (n.hasTower) Dot(n.positionXZ, 2f, MapBackground);
+        }
+    }
+
+    // ─────────────────────────────────────────────
+    // PANEL
+    // ─────────────────────────────────────────────
+
+    private void DrawWallPanel()
+    {
+        int index = _data.walls.FindIndex(w => w != null && w.wallId == _selId);
+        if (index < 0) { ClearSelection(); return; }
+        var wall = _data.walls[index];
+        var item = _so.FindProperty("walls").GetArrayElementAtIndex(index);
+
+        EditorGUILayout.LabelField($"Wall  {wall.wallId}", EditorStyles.boldLabel);
+
+        bool wasOuter = wall.outerWall;
+        Field(item, "outerWall");
+        Field(item, "closed");
+        Field(item, "height");
+        Field(item, "thickness");
+        Field(item, "hasLip");
+        if (wall.hasLip) Field(item, "lip");
+
+        // Only one wall is the outer wall.
+        if (!wasOuter && item.FindPropertyRelative("outerWall").boolValue)
+        {
+            var walls = _so.FindProperty("walls");
+            for (int i = 0; i < walls.arraySize; i++)
+                if (i != index) walls.GetArrayElementAtIndex(i).FindPropertyRelative("outerWall").boolValue = false;
+        }
+
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("Curve All"))     SetAllStretchesCurved(wall, true);
+        if (GUILayout.Button("Straighten All")) SetAllStretchesCurved(wall, false);
+        EditorGUILayout.EndHorizontal();
+
+        // Anything that adds or takes away waits until this pass is drawn, so the panel doesn't change under it.
+        if (GUILayout.Button("Delete Wall"))
+            EditorApplication.delayCall += () => { _selNode = -1; DeleteSelection(); Repaint(); };
+
+        if (_selNode < 0 || _selNode >= wall.nodes.Count)
+        {
+            EditorGUILayout.HelpBox("Click a node on the map to set its archway, porthole, column or tower.", MessageType.None);
+            return;
+        }
+
+        EditorGUILayout.Space(6f);
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button("◀", GUILayout.Width(26f))) Select(Piece.Wall, wall.wallId, (_selNode - 1 + wall.nodes.Count) % wall.nodes.Count);
+        EditorGUILayout.LabelField($"Node {_selNode + 1} of {wall.nodes.Count}", EditorStyles.boldLabel);
+        if (GUILayout.Button("▶", GUILayout.Width(26f))) Select(Piece.Wall, wall.wallId, (_selNode + 1) % wall.nodes.Count);
+        EditorGUILayout.EndHorizontal();
+
+        var node = wall.nodes[_selNode];
+        var np   = item.FindPropertyRelative("nodes").GetArrayElementAtIndex(_selNode);
+
+        Field(np, "positionXZ");
+        Field(np, "curvedToNext");
+        Field(np, "gapToNext");
+        Field(np, "overrideHeight");
+        if (node.overrideHeight) Field(np, "height");
+
+        Field(np, "hasArchway");
+        if (node.hasArchway) { Field(np, "archWidth"); Field(np, "archHeight"); }
+
+        Field(np, "hasPorthole");
+        if (node.hasPorthole) { Field(np, "portholeRadius"); Field(np, "portholeHeight"); }
+
+        Field(np, "hasColumn");
+        if (node.hasColumn) { Field(np, "columnRadius"); Field(np, "columnHeight"); }
+
+        Field(np, "hasTower");
+        if (node.hasTower) { Field(np, "towerPreset"); Field(np, "towerScale"); }
+
+        EditorGUILayout.BeginHorizontal();
+        int at = _selNode;
+        if (GUILayout.Button("Insert Node After")) EditorApplication.delayCall += () => { InsertWallNodeAfter(wall, at); Repaint(); };
+        if (GUILayout.Button("Delete Node"))       EditorApplication.delayCall += () => { DeleteWallNode(wall, at); Repaint(); };
+        EditorGUILayout.EndHorizontal();
+    }
+
+    private void SetAllStretchesCurved(InteriorWall wall, bool curved)
+    {
+        RecordData(curved ? "Curve All" : "Straighten All");
+        foreach (var n in wall.nodes) n.curvedToNext = curved;
+        _so.Update();
+    }
+
+    /// <summary>A new node halfway to the next one — or on past the last, along the last stretch.</summary>
+    private void InsertWallNodeAfter(InteriorWall wall, int index)
+    {
+        RecordData("Insert Wall Node");
+        var a = wall.nodes[index];
+        Vector2 at;
+        if (index + 1 < wall.nodes.Count)  at = (a.positionXZ + wall.nodes[index + 1].positionXZ) * 0.5f;
+        else if (wall.closed)              at = (a.positionXZ + wall.nodes[0].positionXZ) * 0.5f;
+        else if (index > 0)                at = a.positionXZ + (a.positionXZ - wall.nodes[index - 1].positionXZ) * 0.5f;
+        else                               at = a.positionXZ + Vector2.right;
+
+        wall.nodes.Insert(index + 1, new InteriorWallNode
+        {
+            positionXZ   = at,
+            curvedToNext = a.curvedToNext,
+        });
+        _so.Update();
+        Select(Piece.Wall, wall.wallId, index + 1);
+    }
+}
+
+#endif

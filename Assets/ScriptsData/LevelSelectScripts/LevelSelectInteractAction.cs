@@ -53,6 +53,13 @@ public abstract class LevelSelectInteractAction : MonoBehaviour
     /// </summary>
     public abstract bool Step(bool advancePressed);
 
+    /// <summary>
+    /// Whether this run counts as done, asked as it closes: yes triggers the point's Triggers
+    /// Event. Getting as far as being shown is enough for most things, so the default is yes; a
+    /// puzzle says yes only once it has been solved.
+    /// </summary>
+    public virtual bool Completed => true;
+
     /// <summary>Closes it and puts back anything it borrowed.</summary>
     public abstract void End();
 }

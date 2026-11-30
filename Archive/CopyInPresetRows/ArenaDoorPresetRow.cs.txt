@@ -1,0 +1,67 @@
+// From Assets/Editor/ExternalEnvironmentDesigner.cs as it was on 2026-11-12, before Arena Door presets were linked.
+
+    /// <summary>
+    /// Pick a door preset, save over it, or save a new one — the same row the outposts and the
+    /// lollipop towers have. The shape is copied into the profile that is already there rather
+    /// than swapped for the preset's own, so editing it afterwards never touches the asset.
+    /// </summary>
+    private void DrawDoorPresetRow(ref ArenaDoorPreset preset, ArenaDoorProfile profile)
+    {
+        if (profile == null) return;
+
+        var picked = LevelSelectRiverPresetLibrary.DrawPicker(
+            new GUIContent("Preset", "The door presets kept in " + DoorPresetFolder +
+                                     ". Picking one puts its shape on this door."),
+            preset, DoorPresetFolder);
+
+        if (picked != preset)
+        {
+            Undo.RecordObject(_data, "Load Door Preset");
+            preset = picked;
+            if (picked != null) profile.CopyFrom(picked.ToProfile());
+            MarkDirty();
+            RebuildArchwayMeshes();
+            GUI.FocusControl(null);
+        }
+
+        using (var row = BeginPanelRow())
+        {
+            using (new EditorGUI.DisabledScope(preset == null))
+            {
+                if (row.Button(new GUIContent("Save", "Overwrite the preset with this door's " +
+                                                            "shape, and rebuild the doors so you " +
+                                                            "can see it.")) &&
+                    EditorUtility.DisplayDialog("Save Door Preset",
+                        $"Overwrite '{preset.name}' with this door's shape?", "Save", "Cancel"))
+                {
+                    Undo.RecordObject(preset, "Save Door Preset");
+                    preset.CopyFrom(profile);
+                    EditorUtility.SetDirty(preset);
+                    AssetDatabase.SaveAssetIfDirty(preset);
+                    RebuildDoorsFromShapes();
+                }
+            }
+
+            if (row.Button(new GUIContent("Save as New", "Make a new preset from this door's " +
+                                                                "shape, and rebuild the doors so " +
+                                                                "you can see it.")))
+            {
+                string assetPath = EditorUtility.SaveFilePanelInProject(
+                    "Save Door Preset", "NewArenaDoorPreset", "asset", "Choose save location",
+                    LevelSelectRiverPresetLibrary.EnsureFolder(DoorPresetFolder));
+                if (!string.IsNullOrEmpty(assetPath))
+                {
+                    var made = CreateInstance<ArenaDoorPreset>();
+                    made.CopyFrom(profile);
+                    AssetDatabase.CreateAsset(made, assetPath);
+                    AssetDatabase.SaveAssets();
+
+                    Undo.RecordObject(_data, "Save Door Preset");
+                    preset = made;
+                    MarkDirty();
+                    RebuildDoorsFromShapes();
+                }
+                GUIUtility.ExitGUI();
+            }
+        }
+    }

@@ -26,8 +26,8 @@ public class CameraSequencePreset : ScriptableObject
         public string orbitPointLink;
         [Tooltip("Link ID of the shot's Animate 2 Shot end camera in the scene. Empty when it has none.")]
         public string endCameraLink;
-        [Tooltip("Link ID of the shot's View Target in the scene. Empty when it has none. Linked only — never stored or " +
-                 "rebuilt; it belongs to the scene, like the characters.")]
+        [Tooltip("Link ID of the shot's View Target in the scene. Empty when it has none. A View Target point is stored " +
+                 "and rebuilt like an orbit point; a character (or a target set before points) is linked only.")]
         public string viewTargetLink;
         [Tooltip("Link IDs of the characters in the shot's Character Animations, in the same order. Characters are " +
                  "only linked — never stored or rebuilt; they belong to the scene, not the sequence.")]

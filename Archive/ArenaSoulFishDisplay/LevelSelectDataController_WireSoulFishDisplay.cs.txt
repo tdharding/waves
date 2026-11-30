@@ -1,0 +1,16 @@
+// From LevelSelectDataController.cs (removed 2026-11-21). Was called in Awake after ResetCollisionMaterial().
+    void WireSoulFishDisplay()
+    {
+        var display = FindObjectOfType<LevelSelectSoulFishDisplay>();
+        if (display == null)
+        {
+            Debug.Log("[LevelSelectDataController] No LevelSelectSoulFishDisplay found in scene — skipping wire.");
+            return;
+        }
+
+        var arenas = FindObjectsOfType<LevelSelectArenaController>();
+        foreach (var arena in arenas)
+            arena.soulFishDisplay = display;
+
+        Debug.Log($"[LevelSelectDataController] Wired LevelSelectSoulFishDisplay to {arenas.Length} arena(s).");
+    }

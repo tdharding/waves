@@ -357,6 +357,51 @@ public static class SoulJourneyData
     }
 
     // ─────────────────────────────────────────────
+    // LOCKED DOORS
+    // Shared player progress: the locked level select arena doors the player has unlocked.
+    // ─────────────────────────────────────────────
+
+    private static string DoorKey(string levelID, int entranceIndex) => $"{levelID}#{entranceIndex}";
+
+    /// <summary>Whether the door with this lock id (LevelSelectEnter.LockId) has been unlocked.</summary>
+    public static bool IsDoorUnlocked(string lockId)
+        => !string.IsNullOrEmpty(lockId) && SaveManager.Load().unlockedDoors.Contains(lockId);
+
+    /// <summary>Records the door with this lock id (LevelSelectEnter.LockId) as unlocked, for good.</summary>
+    public static void UnlockDoor(string lockId)
+    {
+        if (string.IsNullOrEmpty(lockId)) return;
+
+        var data = SaveManager.Load();
+        if (data.unlockedDoors.Contains(lockId)) return;
+
+        data.unlockedDoors.Add(lockId);
+        SaveManager.Write();
+        Debug.Log($"[SoulJourney] Door '{lockId}' unlocked.");
+    }
+
+    /// <summary>Whether door <paramref name="entranceIndex"/> of level <paramref name="levelID"/> has been unlocked.</summary>
+    public static bool IsDoorUnlocked(string levelID, int entranceIndex)
+    {
+        if (string.IsNullOrEmpty(levelID)) return false;
+        return SaveManager.Load().unlockedDoors.Contains(DoorKey(levelID, entranceIndex));
+    }
+
+    /// <summary>Records door <paramref name="entranceIndex"/> of level <paramref name="levelID"/> as unlocked, for good.</summary>
+    public static void UnlockDoor(string levelID, int entranceIndex)
+    {
+        if (string.IsNullOrEmpty(levelID)) return;
+
+        var    data = SaveManager.Load();
+        string key  = DoorKey(levelID, entranceIndex);
+        if (data.unlockedDoors.Contains(key)) return;
+
+        data.unlockedDoors.Add(key);
+        SaveManager.Write();
+        Debug.Log($"[SoulJourney] Door {entranceIndex} of '{levelID}' unlocked.");
+    }
+
+    // ─────────────────────────────────────────────
     // MAINTENANCE
     // ─────────────────────────────────────────────
 

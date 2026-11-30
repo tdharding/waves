@@ -1,0 +1,34 @@
+=== 2026-11-25 22:37:52  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/NewLevel1a_LanscapeMapsPreset1.asset
+Previous file kept as: 2026-11-25 22-37-52.asset
+6 changes (old → new):
+  • Maps › Height › Density: 32 → 83
+  • Maps › Height › Cells X: 0 → 83
+  • Maps › Height › Cells Z: 0 → 83
+  • Maps › Height › Cells: 0 → 6889 entries
+  • Maps › Height › Area: (x:0.00, y:0.00, width:0.00, height:0.00) → (x:-257.30, y:-353.20, width:770.00, height:770.00)
+  • Maps › High: 20 → 94.7
+
+=== 2026-11-25 23:07:31  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/NewLevel1a_LanscapeMapsPreset1.asset
+Previous file kept as: 2026-11-25 23-07-31.asset
+1 change (old → new):
+  • Maps › Height › Cells: edited
+
+=== 2026-11-25 23:18:26  ·  LandscapeMapsTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/NewLevel1a_LanscapeMapsPreset1.asset
+Previous file kept as: 2026-11-25 23-18-26.asset
+12 changes (old → new):
+  • Maps › Paint Red › Cells X: 0 → 32
+  • Maps › Paint Red › Cells Z: 0 → 32
+  • Maps › Paint Red › Cells: 0 → 1024 entries
+  • Maps › Paint Red › Area: (x:0.00, y:0.00, width:0.00, height:0.00) → (x:-257.30, y:-353.20, width:770.00, height:770.00)
+  • Maps › Paint Blue › Cells X: 0 → 32
+  • Maps › Paint Blue › Cells Z: 0 → 32
+  • Maps › Paint Blue › Cells: 0 → 1024 entries
+  • Maps › Paint Blue › Area: (x:0.00, y:0.00, width:0.00, height:0.00) → (x:-257.30, y:-353.20, width:770.00, height:770.00)
+  • Maps › Paint Yellow › Cells X: 0 → 32
+  • Maps › Paint Yellow › Cells Z: 0 → 32
+  • Maps › Paint Yellow › Cells: 0 → 1024 entries
+  • Maps › Paint Yellow › Area: (x:0.00, y:0.00, width:0.00, height:0.00) → (x:-257.30, y:-353.20, width:770.00, height:770.00)
+

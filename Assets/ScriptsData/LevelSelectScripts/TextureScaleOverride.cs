@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// One placed piece's Texture Scale Override — the Level Select Designer's field under a lollipop
 /// tower's Tower Preset. On, the stone on this piece's faces built as <see cref="designation"/>
-/// takes <see cref="scale"/> in place of that Designation's Scale in the Run Shading Tuner: the
+/// takes <see cref="scale"/> in place of that Designation's Scale in the NomKabar Structure Material Tuner: the
 /// grain, decals, normal maps and seam extent alike, so a preset tower placed big or small can
 /// carry stone that suits its size. Live: written to its renderers through a property block, so
 /// changing it never rebuilds the piece.

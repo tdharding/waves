@@ -65,6 +65,20 @@
                 },
                 "m_SlotId": 1
             }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "tf000000000000000000000000000006"
+                },
+                "m_SlotId": 3
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "tf00000000000000000000000000000b"
+                },
+                "m_SlotId": 2
+            }
         }
     ],
     "m_VertexContext": {
@@ -195,6 +209,9 @@
         },
         {
             "m_Id": "tf000000000000000000000000000009"
+        },
+        {
+            "m_Id": "tf00000000000000000000000000000e"
         }
     ],
     "synonyms": [
@@ -309,6 +326,9 @@
         },
         {
             "m_Id": "tf00000000000000000000000000000d"
+        },
+        {
+            "m_Id": "tf00000000000000000000000000000f"
         }
     ],
     "synonyms": [],
@@ -366,3 +386,40 @@
     "m_Labels": [],
     "m_LiteralMode": false
 }
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "tf00000000000000000000000000000e",
+    "m_Id": 3,
+    "m_DisplayName": "Glow",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_HideConnector": false,
+    "m_ShaderOutputName": "Glow",
+    "m_StageCapability": 3,
+    "m_CustomBinding": "",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": [],
+    "m_LiteralMode": false
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "tf00000000000000000000000000000f",
+    "m_Id": 2,
+    "m_DisplayName": "Glow",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_HideConnector": false,
+    "m_ShaderOutputName": "Glow",
+    "m_StageCapability": 3,
+    "m_CustomBinding": "",
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": [],
+    "m_LiteralMode": false
+}
+

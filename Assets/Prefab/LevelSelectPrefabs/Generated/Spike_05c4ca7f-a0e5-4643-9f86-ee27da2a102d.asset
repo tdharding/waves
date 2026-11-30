@@ -179,3 +179,20 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!114 &4896255290350068668
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83931b66b1514b7428d9e37ba9a4cf4a, type: 3}
+  m_Name: Spike_05c4ca7f-a0e5-4643-9f86-ee27da2a102d Labels
+  m_EditorClassIdentifier: Assembly-CSharp::GeneratedPartLabelSet
+  labels: []
+  presets:
+  - BallTop127092026
+  presetAssets:
+  - {fileID: 11400000, guid: edb1c2e55cd4cfa41afcfc4818420b4d, type: 2}

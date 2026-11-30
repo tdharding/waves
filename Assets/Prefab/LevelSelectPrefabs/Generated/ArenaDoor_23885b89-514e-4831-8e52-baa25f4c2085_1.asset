@@ -21,6 +21,8 @@ MonoBehaviour:
     position: {x: -0.020445487, y: 0.3956457, z: 0.2}
   - name: Flap Rim
     position: {x: -0.18333334, y: -0.27999997, z: 0.3}
+  presets: []
+  presetAssets: []
 --- !u!43 &4300000
 Mesh:
   m_ObjectHideFlags: 0

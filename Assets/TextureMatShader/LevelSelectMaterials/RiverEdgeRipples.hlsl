@@ -47,6 +47,12 @@
 // The boat's pool of light brightens the bands and ripples inside it (Water Lines Boost).
 #include "LevelSelectBoatLight.hlsl"
 
+// The Ripple Areas' normal is lit by the Level Select Light and darkened in its baked shadows.
+// Both files are guarded, and the water graph's own Level Select Lighting and Level Select Shadow
+// nodes include them too — whichever comes first declares the globals once.
+#include "LevelSelectLighting.hlsl"
+#include "LevelSelectShadow.hlsl"
+
 // ── Globals ──────────────────────────────────────────────────────────────────
 // Bare $Globals, not blackboard properties, exactly as the interior water's effects are. Nothing
 // on disk remembers them: there is no entry in any material's property block, so a shader reimport
@@ -115,10 +121,12 @@ float4 _RiverMouthD[RIVER_MOUTH_MAX];
 // The grain: one still gradient noise field over every water, river and pool alike.
 float _RiverEdgeRippleGrainStrength;       // how far the grain pushes the colour either way; 0 = none
 float _RiverEdgeRippleGrainSize;           // metres across one grain
-float _RiverEdgeRippleGrainAlpha;          // how far the same grain thins the alpha; 0 = none, 1 = clear at its darkest
+float _RiverEdgeRippleGrainAlpha;          // how far the same grain thins the alpha; 0 = none, 1 = clear at its darkest — out past the radius
+float _RiverEdgeRippleGrainAlphaInner;     // the same at the boat, easing out to the above by the radius
+float _RiverEdgeRippleGrainAlphaRadius;    // metres from the boat where the water is back to Grain Alpha
 
 // Wave Bands: the interior water's family of lines running right across the map in one direction
-// (WaveBands.hlsl), brought over without the rock or boat disturbance. World-space, so one field
+// (WaveBands.hlsl), brought over with the boat's disturbance but not the rocks'. World-space, so one field
 // runs straight across every river, pool and join. Drawn UNDER the edge lines and pool rings —
 // see RiverEdgeRipples_float. Same units as the interior's, so its presets' numbers carry over.
 float _RiverWaveBandAngle;           // degrees — which way the family of lines runs across the map
@@ -131,7 +139,31 @@ float _RiverWaveBandWaviness;        // how far a band swings side to side, in b
 float _RiverWaveBandWavinessScale;   // how often that swing repeats along a band's length
 float _RiverWaveBandMeanderStrength; // irregular drift on top of the swing, in band-widths
 float _RiverWaveBandMeanderScale;    // world-space frequency of that drift
-float _RiverWaveBandGrainStrength;   // how hard the water's grain eats into the bands; 0 = not at all
+float _RiverWaveBandGrainStrength;   // how hard the bands' grain bites — gaps speckled, bands worn; 0 = none
+float _RiverWaveBandGrainSize;       // world size of one speck of it; its own, not the water's Grain Size
+
+// Distance From Boat: past Radius (+ Feather to come in fully) the grain — the water's and the bands'
+// — and the Wave Bands themselves are lessened by Amount. Not the river lines or pool rings.
+float _RiverDistanceSoftenAmount;    // 0 = no change; 1 = gone in the distance
+float _RiverDistanceSoftenRadius;    // metres from the boat kept at full
+float _RiverDistanceSoftenFeather;   // metres past the radius the softening takes to come in
+
+// The boat disturbs the bands as it does inside a level (WaveBands.hlsl's boat term): added into
+// the same band coordinate, so the lines wobble as they pass it rather than parting round it. The
+// boat's position is _LevelSelectBoatPosition, from LevelSelectBoatLight.hlsl above.
+float _RiverWaveBandBoatDistort;     // how much the bands wobble at the boat, in band-widths; 0 = off
+float _RiverWaveBandBoatReach;       // how far that reaches, in metres
+float _RiverWaveBandBoatBevel;       // 0 = the wobble eases away; 1 = it holds, then stops on a crease
+float _RiverWaveBandBoatScale;       // how fine the boat's disturbance is — its own, not the meander's
+
+// The bands as raised ridges for the boat's light: the near side of each band lighter, the far side
+// darker, inside the boat light's pool only. See RiverWaveBandBoatBump.
+float _RiverWaveBandBumpStrength;    // ridge height in band spacings; 0 = off
+
+// The ridge's shape across one band — the tuner's Bump Shape curve, as evenly spaced heights from the
+// band's back edge (first) to its front (last). Must match RiverEdgeRippleSettings.BumpShapeSamples.
+#define RIVER_WAVE_BAND_BUMP_SHAPE_SAMPLES 128
+float _RiverWaveBandBumpShape[RIVER_WAVE_BAND_BUMP_SHAPE_SAMPLES];
 
 // Low resolution: the whole effect drawn in square blocks. See RiverEdgeBlocks below.
 float _RiverEdgeRippleBlockSize;           // metres (or screen pixels) across one block; 0 = full resolution
@@ -262,7 +294,10 @@ void RiverEdgeBlocks(inout float4 EdgeData, inout float4 FlowData, inout float3 
 //   .x  ALONG   river: metres down the channel
 //   .y  ACROSS  river: metres off the centreline
 //   .z  unused, 1 (was the lap ramp — no water laps over another's now)
-//   .w  KIND    0 none, 1 river, 2 pool
+//   .w  KIND    0 none, 1 river, 2 pool, 3 lake
+//
+// A lake's UV1 is its own: .x metres to the shore (negative under the bank), .y the deepest
+// point's distance from the shore, .zw that deepest point, mesh-local x, z.
 //
 // MouthData is UV3: which of the mouth records above this water reads — the same on every
 // corner of a mesh, so it never changes across a face:
@@ -465,7 +500,13 @@ float RiverJunctionShore(float2 p, float4 EdgeData, float4 MouthData, out float 
 
     float overlap = max(_RiverEdgeRippleJoinOverlap, 0.0001);
     float corners = 1e6;    // nearest of every mouth's corners and branch waterlines
-    float far     = e;      // the bank left standing once a gap has taken the near one
+
+    // Each bank kept on its own: opened wherever any mouth's gap falls across it, and read
+    // unsigned anywhere near a mouth on it. One "bank left standing" shared by every mouth let the
+    // last mouth looked at put back a bank an earlier one had opened — the two mouths of a
+    // crossroads, facing each other across the river, shut one another.
+    bool openX = false, openY = false;   // a gap falls across this bank here
+    bool nearX = false, nearY = false;   // near a mouth on this bank
 
     [loop]
     for (int i = 0; i < count; i++)
@@ -510,17 +551,20 @@ float RiverJunctionShore(float2 p, float4 EdgeData, float4 MouthData, out float 
         corners = min(corners, min(ra, rb));
 
         // Square across from the gap between the corners there is no near bank: the branch has
-        // taken it, and only the far bank is left. Either side of the gap the near bank is there,
-        // but measured UNSIGNED: a leaning branch's water runs out past the river's waterline
-        // beyond its sharp corner, where the signed distance has already gone negative.
-        bool   nearIsY  = _RiverMouthC[k].w > 0.5;
-        float  nearBank = nearIsY ? EdgeData.y : EdgeData.x;
-        float  farBank  = nearIsY ? EdgeData.x : EdgeData.y;
-        float2 along    = float2(-n.y, n.x);
-        far = dot(pa, along) * dot(pb, along) <= 0.0 ? farBank : min(farBank, abs(nearBank));
+        // taken it. Either side of the gap the near bank is there, but measured UNSIGNED: a
+        // leaning branch's water runs out past the river's waterline beyond its sharp corner,
+        // where the signed distance has already gone negative.
+        bool   nearIsY = _RiverMouthC[k].w > 0.5;
+        float2 along   = float2(-n.y, n.x);
+        bool   gap     = dot(pa, along) * dot(pb, along) <= 0.0;
+        if (nearIsY) { nearY = true; openY = openY || gap; }
+        else         { nearX = true; openX = openX || gap; }
     }
 
-    return min(far, corners);
+    // A bank a gap has opened is reached round that gap's corners instead, already in corners.
+    float bankX = openX ? 1e6 : (nearX ? abs(EdgeData.x) : EdgeData.x);
+    float bankY = openY ? 1e6 : (nearY ? abs(EdgeData.y) : EdgeData.y);
+    return min(min(bankX, bankY), corners);
 }
 
 // A river line's wander at one pixel, in the frame given: along and across the channel in flow
@@ -568,7 +612,39 @@ void RiverEdgeLines(
 
     float kind   = FlowData.w;
     bool  framed = kind > 0.5;
-    bool  isPool = kind > 1.5;
+    bool  isPool = kind > 1.5 && kind < 2.5;
+    bool  isLake = kind > 2.5;
+
+    // ── A lake ─────────────────────────────────────────────────────────
+    // No circle: the shore distance is baked on every corner (UV1.x, negative under the bank),
+    // with the deepest point's distance (UV1.y) and that point itself, mesh-local (UV1.zw). The
+    // rings are drawn off that, so they follow the outline, rivers' banks and islands.
+    if (isLake)
+    {
+        float  shore  = EdgeData.x;
+        float  deep   = EdgeData.y;
+        float2 centre = mul(UNITY_MATRIX_M, float4(EdgeData.z, 0.0, EdgeData.w, 1.0)).xz;
+        Edge = max(shore, 0.0);
+
+        PoolRingsAt(WorldPos.xz, centre, deep - shore, shore, Ripples, Mask);
+
+        if (_RiverEdgeRippleDebug > 0.5)
+        {
+            float2 offset = WorldPos.xz - centre;
+            float  b = frac((deep - shore) / max(_RiverEdgeRipplePoolSpacing, 0.0001));
+            float  a = frac(atan2(offset.x, offset.y) / RIVER_RIPPLE_TWO_PI);
+
+            float mode = _RiverEdgeRippleDebug;
+            if      (mode < 1.5) Debug = float3(b, b * 0.25, 0.0);
+            else if (mode < 2.5) Debug = float3(0.0, a, a * 0.35);
+            else if (mode < 3.5) Debug = float3(Fade, Fade * 0.6, 1.0 - Fade);
+            else                 Debug = float3(b, a, 0.35);
+
+            DebugMix = 1.0;
+        }
+
+        return;
+    }
 
     // ── The gate ───────────────────────────────────────────────────────
     // A pool's water leaves here and never comes back. Its rings are measured from the pool
@@ -738,19 +814,22 @@ void RiverEdgeLines(
 }
 
 // ── Wave Bands ───────────────────────────────────────────────────────────────
-// WaveBands.hlsl's lines, minus the rocks and the boat: one direction across the whole map, a
+// WaveBands.hlsl's lines, minus the rocks (the boat is in): one direction across the whole map, a
 // shared sine swing, a noise meander off it, cut as a window. In world XZ, so the one field runs
 // straight across rivers, pools and every join with nothing baked into the mesh. The phase is
 // _Time rather than CPU-accumulated — nothing here pushes a phase — in the interior's units, so a
 // Speed copied from a WavePreset moves the same.
 //
-// The water's grain eats into the bands, as the interior's fine grain does on its lines — lifted
-// to 0..1 so it only ever takes away, and floored so it cannot darken the water underneath. It is
-// the SAME field as the colour grain, so the speckle in the gaps and the wear on the bands match.
-float RiverWaveBands(float3 WorldPos, float grainNoise)
-{
-    if (_RiverWaveBandStrength <= 0.0) return 0.0;
+// The grain is the interior's: ONE field flipped through the band mask, so it speckles white in
+// the gaps and eats into the bands at the same time. Its own size, apart from the water's colour
+// grain, so the two grains sit at different scales rather than lining up. Floored on the way out,
+// so a heavy grain wears a band to nothing but never darkens the water underneath.
 
+// Where a point sits in the band family, in cycles — one band per whole number. Everything that moves
+// a band (swing, meander, boat wobble, travel) is in here, so the mask and the bump read the same
+// bands.
+float RiverWaveBandCycle(float3 WorldPos)
+{
     float  a    = radians(_RiverWaveBandAngle);
     float2 dir  = float2(cos(a), sin(a));
     float2 perp = float2(-dir.y, dir.x);
@@ -767,20 +846,442 @@ float RiverWaveBands(float3 WorldPos, float grainNoise)
         s += RiverEdgeGradientNoise(WorldPos.xz * _RiverWaveBandMeanderScale) * _RiverWaveBandMeanderStrength;
     }
 
-    float cyc     = s - _Time.y * _RiverWaveBandSpeed * (1.0 / RIVER_RIPPLE_TWO_PI);
+    // The boat, exactly as WaveBands.hlsl's: into s, not sideways, so the family stays one family.
+    // The noise offset is a FIXED seed, not the boat's position — a moving offset would slide the
+    // field under itself every frame and churn instead of sitting in the water the boat passes.
+    if (abs(_RiverWaveBandBoatDistort) > 0.0001)
+    {
+        float bd    = length(WorldPos.xz - _LevelSelectBoatPosition.xz);
+        float reach = max(_RiverWaveBandBoatReach, 0.0001);
+
+        if (bd <= reach)
+        {
+            float h       = 1.0 - saturate(bd / reach);
+            float profile = lerp(RiverEdgeSmootherStep(h), h, saturate(_RiverWaveBandBoatBevel));
+            float local   = RiverEdgeGradientNoise(WorldPos.xz * max(_RiverWaveBandBoatScale, 1e-4) + 17.3);
+            s += local * profile * _RiverWaveBandBoatDistort;
+        }
+    }
+
+    return s - _Time.y * _RiverWaveBandSpeed * (1.0 / RIVER_RIPPLE_TWO_PI);
+}
+
+// One band's shape across its cycle: 1 at its middle, 0 between bands, falling away by soft.
+float RiverWaveBandProfile(float cyc, float soft)
+{
     float centred = abs(frac(cyc) - 0.5) * 2.0;
 
     float w     = clamp(_RiverWaveBandWidth, 0.01, 0.98);
-    float soft  = saturate(_RiverWaveBandSoftness);
     float inner = w * (1.0 - soft);
     float outer = max(w, inner + 1e-4);
-    float bandMask = saturate(1.0 - smoothstep(inner, outer, centred));
+    return saturate(1.0 - smoothstep(inner, outer, centred));
+}
 
-    float bands = bandMask * _RiverWaveBandStrength;
+// The mask on its own — 1 on a band, 0 between — so the water's colour grain (RiverWaterGrain) can
+// stand aside on the bands and leave them to their own grain. 0 everywhere with the bands off.
+float RiverWaveBandMask(float3 WorldPos)
+{
+    if (_RiverWaveBandStrength <= 0.0) return 0.0;
+    return RiverWaveBandProfile(RiverWaveBandCycle(WorldPos), saturate(_RiverWaveBandSoftness));
+}
 
+// How far apart the bump's slope samples are, in band spacings. Fixed, not a setting: fine enough to
+// catch a hard-edged ridge, coarse enough to stay clear of float noise at the map's far corners.
+#define RIVER_WAVE_BAND_BUMP_STEP 0.02
+
+// The ridge's height at one point of the band family: the Bump Shape curve read across the band the
+// point is in, back edge to front, straight-line between its samples. Between the bands the water is
+// flat, at 0. The band is centred on half a cycle and fills Width of it, as RiverWaveBandProfile's.
+float RiverWaveBandBumpHeight(float cyc)
+{
+    float w = clamp(_RiverWaveBandWidth, 0.01, 0.98);
+    float x = (frac(cyc) - (0.5 - 0.5 * w)) / w;   // 0 on the band's back edge, 1 on its front
+    if (x <= 0.0 || x >= 1.0) return 0.0;
+
+    float f = x * (RIVER_WAVE_BAND_BUMP_SHAPE_SAMPLES - 1);
+    int   i = min((int)f, RIVER_WAVE_BAND_BUMP_SHAPE_SAMPLES - 2);
+    return lerp(_RiverWaveBandBumpShape[i], _RiverWaveBandBumpShape[i + 1], f - i);
+}
+
+// The bands lit as ridges by the boat. The Bump Shape curve is a height field, its
+// slope taken from two more samples a short step along x and z; that slope tilts the water's normal,
+// and the boat lights it N·L — signed, so the side facing the boat comes out lighter and the side
+// away darker. Flat water's own N·L is taken off, so water between bands is left exactly as it was.
+// Strength is the boat light's Facing Strength, scaled by its pool; outside the pool nothing is
+// sampled at all, which is what keeps it cheap.
+//
+// Height is in band spacings (Bump Strength × profile / Frequency), so the frequency cancels out of
+// the slope: the same Bump Strength gives the same tilt however closely the bands are packed.
+float RiverWaveBandBoatBump(float3 WorldPos)
+{
+    if (_RiverWaveBandStrength <= 0.0 || _RiverWaveBandBumpStrength <= 0.0) return 0.0;
+    if (_LevelSelectBoatLight.w <= 0.0) return 0.0;
+
+    float pool = LevelSelectBoatLightPool(WorldPos);
+    if (pool <= 0.0) return 0.0;
+
+    float e = RIVER_WAVE_BAND_BUMP_STEP / max(_RiverWaveBandFrequency, 1e-4);
+
+    float h0 = RiverWaveBandBumpHeight(RiverWaveBandCycle(WorldPos));
+    float hx = RiverWaveBandBumpHeight(RiverWaveBandCycle(WorldPos + float3(e, 0, 0)));
+    float hz = RiverWaveBandBumpHeight(RiverWaveBandCycle(WorldPos + float3(0, 0, e)));
+
+    float  k = _RiverWaveBandBumpStrength / RIVER_WAVE_BAND_BUMP_STEP;
+    float3 n = normalize(float3(-(hx - h0) * k, 1.0, -(hz - h0) * k));
+
+    float3 toBoat = _LevelSelectBoatPosition.xyz - WorldPos;
+    float3 l      = toBoat / max(length(toBoat), 1e-4);
+
+    return (dot(n, l) - l.y) * pool * _LevelSelectBoatLight.w;
+}
+
+// ── Ripple Areas ─────────────────────────────────────────────────────────────
+// Circles of a lake's water (placed in the External Environment Designer) where waves rise and
+// fall: rings out from the middle (Radial) or straight waves one way across (Linear), bent by
+// noise so they're never stamped. Each area wears its own Ripple Area Preset, so every number
+// but where it is and its shape comes per area. Signed — the crests lighten the water by Up
+// Brightness, the troughs darken it by Down Brightness — and the waves tilt the water's normal by
+// Normal Strength, lit by the Level Select Light. The boat rides the same wave: RippleAreas.Sum in
+// RippleAreas.cs is RiverRippleAreaSum's height in C#, line for line, so change one, change the other.
+#define RIVER_RIPPLE_AREA_MAX 32
+float4 _RiverRippleAreaA[RIVER_RIPPLE_AREA_MAX];   // (middle x, z, Radius, Fade Radius)
+float4 _RiverRippleAreaB[RIVER_RIPPLE_AREA_MAX];   // (kind: 0 none, 1 radial, 2 linear; direction x, z; Normal Softness 0..1)
+float4 _RiverRippleAreaC[RIVER_RIPPLE_AREA_MAX];   // (Spacing m, Speed m/s, Distort Strength, Distort Scale)
+float4 _RiverRippleAreaD[RIVER_RIPPLE_AREA_MAX];   // (Up Brightness, Down Brightness, Wave Height m, Normal Strength)
+float  _RiverRippleAreaCount;
+
+// How far apart the normal's slope samples are, in the area's wave spacings — as the Wave Bands'
+// bump: fine enough to follow a crest, coarse enough to stay clear of float noise far out.
+#define RIVER_RIPPLE_AREA_NORMAL_STEP 0.02
+
+// The Ripple Areas' Distort noise: RiverEdgeGradientNoise's field, its corner hash worked out in
+// whole numbers. The boat rides these waves off a C# copy (RippleAreas.cs), so the GPU and C# must
+// get the SAME noise, and in floats they don't: the GPU does fmod as a multiply by 1/289 and keeps
+// the fraction, which lands a hair off the whole number, and the hash's next multiply blows that
+// hair up. In patches a corner then points another way and the drawn waves bend away from the
+// boat's (up to a crest against a trough: the boat sinks). Whole numbers are exact on every GPU
+// and in C#. Unsigned for the remainder: a signed one is slow on the GPU (and warns).
+int RiverRippleAreaMod289(int v)
+{
+    uint r = (uint)abs(v) % 289u;
+    return v < 0 ? -(int)r : (int)r;   // keeps the sign, as fmod and C#'s % do
+}
+
+float2 RiverRippleAreaNoiseDir(float2 p)
+{
+    int2 q = int2(RiverRippleAreaMod289((int)p.x), RiverRippleAreaMod289((int)p.y));
+    int  x = RiverRippleAreaMod289((34 * q.x + 1) * q.x) + q.y;
+    x = RiverRippleAreaMod289((34 * x + 1) * x);
+    float f = frac(x / 41.0) * 2.0 - 1.0;
+    return normalize(float2(f - floor(f + 0.5), abs(f) - 0.5));
+}
+
+float RiverRippleAreaNoise(float2 p)
+{
+    float2 ip = floor(p);
+    float2 fp = frac(p);
+
+    float d00 = dot(RiverRippleAreaNoiseDir(ip),                    fp);
+    float d01 = dot(RiverRippleAreaNoiseDir(ip + float2(0.0, 1.0)), fp - float2(0.0, 1.0));
+    float d10 = dot(RiverRippleAreaNoiseDir(ip + float2(1.0, 0.0)), fp - float2(1.0, 0.0));
+    float d11 = dot(RiverRippleAreaNoiseDir(ip + float2(1.0, 1.0)), fp - float2(1.0, 1.0));
+
+    fp = fp * fp * fp * (fp * (fp * 6.0 - 15.0) + 10.0);
+    return lerp(lerp(d00, d10, fp.x), lerp(d01, d11, fp.x), fp.y);
+}
+
+// One area's wave at a point: -1 in a trough to +1 on a crest, times how far in the point is —
+// full inside the Fade Radius, easing to nothing at the Radius. 0 outside the area.
+float RiverRippleAreaOne(int i, float2 p)
+{
+    float4 a = _RiverRippleAreaA[i];
+    float4 b = _RiverRippleAreaB[i];
+    float4 c = _RiverRippleAreaC[i];
+
+    float2 d    = p - a.xy;
+    float  dist = length(d);
+    if (dist >= a.z) return 0.0;
+
+    float spacing = max(c.x, 1e-3);
+    float travel  = _Time.y * c.y / spacing;
+    float wander  = abs(c.z) > 1e-4 ? RiverRippleAreaNoise(p * c.w) * c.z : 0.0;
+
+    float h = 1.0 - saturate((dist - a.w) / max(a.z - a.w, 1e-4));
+    float s = (b.x > 1.5 ? dot(d, b.yz) : dist) / spacing + wander - travel;
+    return cos(s * RIVER_RIPPLE_TWO_PI) * RiverEdgeSmootherStep(h);
+}
+
+// Every area the point is in, each by its own preset: Height in metres (the water and the boat
+// lift by it), Shade (crests lighter by Up Brightness, troughs darker by Down Brightness) and,
+// asked for, Slope — the x and z gradient of the waves as the normal sees them, Normal Strength
+// wave spacings tall. Where areas overlap they're held to one wave's worth, as one area alone.
+void RiverRippleAreaSum(float2 p, bool slope, out float Height, out float Shade, out float2 Slope)
+{
+    Height = 0.0;
+    Shade  = 0.0;
+    Slope  = 0.0;
+
+    int count = min((int)_RiverRippleAreaCount, RIVER_RIPPLE_AREA_MAX);
+    if (count <= 0) return;
+
+    float total = 0.0;
+    [loop] for (int i = 0; i < count; i++)
+    {
+        float4 a = _RiverRippleAreaA[i];
+        if (_RiverRippleAreaB[i].x < 0.5) continue;
+        float2 d = p - a.xy;
+        if (dot(d, d) >= a.z * a.z) continue;   // outside: no noise worked out at all
+
+        float4 k = _RiverRippleAreaD[i];
+        float  w = RiverRippleAreaOne(i, p);
+        total  += w;
+        Height += w * k.z;
+        Shade  += w >= 0.0 ? w * k.x : w * k.y;
+
+        if (slope && abs(k.w) > 1e-6)
+        {
+            float e = RIVER_RIPPLE_AREA_NORMAL_STEP * max(_RiverRippleAreaC[i].x, 1e-3);
+            // Height Normal Strength × Spacing, over a step of STEP × Spacing: the Spacing cancels,
+            // so the same Normal Strength tilts the same however far apart the waves are.
+            float g = k.w / RIVER_RIPPLE_AREA_NORMAL_STEP;
+            Slope += float2(RiverRippleAreaOne(i, p + float2(e, 0.0)) - w,
+                            RiverRippleAreaOne(i, p + float2(0.0, e)) - w) * g;
+        }
+    }
+
+    float over = max(abs(total), 1.0);
+    Height /= over;
+    Shade  /= over;
+    Slope  /= over;
+}
+
+// The waves' tilted normal in the Level Select Light — half lambert, as LevelSelectLighting.hlsl
+// lights the water, with flat water's own taken off so the water between waves is left exactly as
+// it was: the side facing the light comes out lighter, the side away darker. Times the light's
+// Strength, and darkened in its baked shadows by the shadows' Darkness, like everything under them.
+float RiverRippleAreaNormalLight(float3 WorldPos, float2 slope)
+{
+    if (_LevelSelectLightStrength <= 0.0 || dot(slope, slope) < 1e-12) return 0.0;
+
+    float3 n = normalize(float3(-slope.x, 1.0, -slope.y));
+
+    float3 toLight = _LevelSelectLightPosition.xyz - WorldPos;
+    float3 l = dot(toLight, toLight) > 1e-8 ? normalize(toLight) : float3(0.0, 1.0, 0.0);
+
+    float light = (dot(n, l) - l.y) * 0.5 * _LevelSelectLightStrength;
+
+    float3 lit;
+    LevelSelectShadow_float(float3(1.0, 1.0, 1.0), n, WorldPos, lit);
+    return light * lit.x;
+}
+
+// ── Normal Softness ──
+// A strong Normal Strength tilts the slopes so far that the normal swings from facing the light
+// to facing away within a sliver either side of each crest and trough — a hard line. Softness
+// blurs the LIT normal (not the slope: blurring a wave's slope only lowers it, the turn stays as
+// sharp) across the waves, so the light and dark fade into each other over a wider band.
+
+// The waves' height as the normal sees them — Normal Strength wave spacings tall — every area by
+// its own preset, held to one wave's worth where they overlap, as RiverRippleAreaSum's Slope.
+float RiverRippleAreaNormalHeight(float2 p)
+{
+    int count = min((int)_RiverRippleAreaCount, RIVER_RIPPLE_AREA_MAX);
+    float total = 0.0, h = 0.0;
+    [loop] for (int i = 0; i < count; i++)
+    {
+        float4 a = _RiverRippleAreaA[i];
+        if (_RiverRippleAreaB[i].x < 0.5) continue;
+        float2 d = p - a.xy;
+        if (dot(d, d) >= a.z * a.z) continue;
+
+        float w = RiverRippleAreaOne(i, p);
+        total += w;
+        h     += w * _RiverRippleAreaD[i].w * max(_RiverRippleAreaC[i].x, 1e-3);
+    }
+    return h / max(abs(total), 1.0);
+}
+
+// The area deepest in at this point that wants its normal blurred: how far to blur either side
+// (Softness × a quarter of its Spacing, so Softness 1 blurs across half a wave) and which way across
+// the waves — out from the middle (Radial) or along the Angle (Linear), turned by the Distort noise
+// the way the waves themselves are. False when no area here has any Softness.
+bool RiverRippleAreaBlur(float2 p, out float Reach, out float2 Across)
+{
+    Reach  = 0.0;
+    Across = float2(1.0, 0.0);
+
+    int count = min((int)_RiverRippleAreaCount, RIVER_RIPPLE_AREA_MAX);
+    float best = 0.0;
+    int   pick = -1;
+    [loop] for (int i = 0; i < count; i++)
+    {
+        float4 a = _RiverRippleAreaA[i];
+        float4 b = _RiverRippleAreaB[i];
+        if (b.x < 0.5 || b.w <= 1e-4 || abs(_RiverRippleAreaD[i].w) <= 1e-6) continue;
+        float dist = length(p - a.xy);
+        if (dist >= a.z) continue;
+        float h = 1.0 - saturate((dist - a.w) / max(a.z - a.w, 1e-4));
+        if (h > best) { best = h; pick = i; }
+    }
+    if (pick < 0) return false;
+
+    float4 a = _RiverRippleAreaA[pick];
+    float4 b = _RiverRippleAreaB[pick];
+    float4 c = _RiverRippleAreaC[pick];
+    float  spacing = max(c.x, 1e-3);
+
+    float2 d   = p - a.xy;
+    float2 dir = b.x > 1.5 ? b.yz : (dot(d, d) > 1e-8 ? normalize(d) : float2(1.0, 0.0));
+
+    // Across the waves is up the slope of their phase: the direction over Spacing, plus how the
+    // Distort noise's bend changes from here.
+    float2 phase = dir / spacing;
+    if (abs(c.z) > 1e-4)
+    {
+        float2 q  = p * c.w;
+        float  n0 = RiverRippleAreaNoise(q);
+        float  e  = 0.01;
+        float2 dn = float2(RiverRippleAreaNoise(q + float2(e, 0.0)) - n0,
+                           RiverRippleAreaNoise(q + float2(0.0, e)) - n0) / e;
+        phase += dn * c.w * c.z;
+    }
+    Across = dot(phase, phase) > 1e-12 ? normalize(phase) : dir;
+    Reach  = b.w * 0.25 * spacing;
+    return true;
+}
+
+// The light as a running total over the slope g (the waves' tilt along Across): the lit value is
+// (l.y − k·g) / √(1 + g²) − l.y, with k the light's lean along Across, and this is its integral —
+// so the light's AVERAGE between two slopes comes out exactly, however sharply it turns between them.
+float RiverRippleAreaLightTotal(float g, float k, float ly)
+{
+    float r = sqrt(1.0 + g * g);
+    float asinhG = sign(g) * log(abs(g) + r);   // asinh, kept exact for big negative slopes
+    return ly * asinhG - k * r - ly * g;
+}
+
+// The waves' normal in the Level Select Light, as RiverRippleAreaNormalLight, blurred across the
+// waves: seven stretches along Across, Reach either side, weighted 1-6-15-20-15-6-1 (a soft bell).
+// Each stretch gives the light AVERAGED across it, not read at one point — with a strong Normal
+// Strength the light flips from lit to dark within a sliver far thinner than a stretch, and seven
+// point reads drew that flip seven times over, as hard steps. Darkened in the baked shadows as the
+// unblurred one is.
+float RiverRippleAreaSoftNormalLight(float3 WorldPos, float Reach, float2 Across)
+{
+    if (_LevelSelectLightStrength <= 0.0) return 0.0;
+
+    float3 toLight = _LevelSelectLightPosition.xyz - WorldPos;
+    float3 l = dot(toLight, toLight) > 1e-8 ? normalize(toLight) : float3(0.0, 1.0, 0.0);
+    float  k = dot(Across, l.xz);
+
+    // Nine heights, a third of Reach apart. The slope between each neighbouring pair belongs to the
+    // point halfway between them; the seven stretches run from one of those halfway points to the
+    // next, centred where the seven lit points used to be.
+    float gap = max(Reach / 3.0, 1e-4);   // not "step": that's an HLSL intrinsic
+    float h[9];
+    [unroll] for (int i = 0; i < 9; i++)
+        h[i] = RiverRippleAreaNormalHeight(WorldPos.xz + Across * ((i - 4) * gap));
+
+    float g[8], total[8];
+    [unroll] for (int m = 0; m < 8; m++)
+    {
+        g[m]     = (h[m + 1] - h[m]) / gap;
+        total[m] = RiverRippleAreaLightTotal(g[m], k, l.y);
+    }
+
+    static const float weight[7] = { 1.0, 6.0, 15.0, 20.0, 15.0, 6.0, 1.0 };
+    float sum = 0.0;
+    [unroll] for (int j = 0; j < 7; j++)
+    {
+        float span = g[j + 1] - g[j];
+        float avg;
+        // The totals grow with the slope, so "hardly any change" is judged against the slope's size:
+        // below that the difference of two big totals is float noise.
+        if (abs(span) > 1e-2 * (1.0 + max(abs(g[j]), abs(g[j + 1]))))
+            avg = (total[j + 1] - total[j]) / span;
+        else
+        {
+            // Hardly any change in slope across the stretch: its light is the light at its middle.
+            float gm = 0.5 * (g[j] + g[j + 1]);
+            avg = (l.y - k * gm) * rsqrt(1.0 + gm * gm) - l.y;
+        }
+        sum += avg * weight[j];
+    }
+    float light = sum / 64.0 * 0.5 * _LevelSelectLightStrength;
+
+    float  gMid = (h[5] - h[3]) / (2.0 * gap);
+    float3 mid  = normalize(float3(-Across.x * gMid, 1.0, -Across.y * gMid));
+
+    float3 lit;
+    LevelSelectShadow_float(float3(1.0, 1.0, 1.0), mid, WorldPos, lit);
+    return light * lit.x;
+}
+
+// The Ripple Areas on the water's colour: Up/Down Brightness and the normal in the light, signed —
+// blurred where the area has Normal Softness, exact where it has none.
+float RiverRippleAreas(float3 WorldPos)
+{
+    float  reach;
+    float2 across;
+    bool   blur = RiverRippleAreaBlur(WorldPos.xz, reach, across);
+
+    float height, shade;
+    float2 slope;
+    RiverRippleAreaSum(WorldPos.xz, !blur, height, shade, slope);
+    return shade + (blur ? RiverRippleAreaSoftNormalLight(WorldPos, reach, across)
+                         : RiverRippleAreaNormalLight(WorldPos, slope));
+}
+
+// The lake's water lifted by the same wave, in the VERTEX stage — what the RiverRippleAreaDisplace
+// subgraph feeds the water graph's Vertex Position. Lake water only (UV2.w is 3 on a lake): a
+// river's ribbon and a pool's fan are far too sparse to carry waves this fine, so they stay flat.
+// How smooth the waves come out is the lake water's own grid — Complexity > Lakes > Water Cell
+// Size — which wants to be a quarter of the Spacing or finer. The boat rises by exactly this
+// (RippleAreas.HeightAt), off the flat collider underneath.
+void RiverRippleAreaDisplace_float(float3 PositionOS, float4 FlowData, out float3 Out)
+{
+    Out = PositionOS;
+    if (FlowData.w < 2.5 || _RiverRippleAreaCount < 0.5) return;
+
+    float3 ws = TransformObjectToWorld(PositionOS);
+    float height, shade;
+    float2 slope;
+    RiverRippleAreaSum(ws.xz, false, height, shade, slope);
+    ws.y += height;
+    Out = TransformWorldToObject(ws);
+}
+
+void RiverRippleAreaDisplace_half(half3 PositionOS, half4 FlowData, out half3 Out)
+{
+    float3 o;
+    RiverRippleAreaDisplace_float(PositionOS, FlowData, o);
+    Out = (half3)o;
+}
+
+// 1 near the boat, easing down to 1 - Amount past Radius + Feather. Multiplies the grain's and the
+// Wave Bands' strengths, so 1 everywhere at Amount 0 and the water is exactly as it was.
+float RiverDistanceSoften(float3 WorldPos)
+{
+    if (_RiverDistanceSoftenAmount <= 0.0) return 1.0;
+    float d = length(WorldPos.xz - _LevelSelectBoatPosition.xz);
+    float t = saturate((d - _RiverDistanceSoftenRadius) / max(_RiverDistanceSoftenFeather, 0.0001));
+    return 1.0 - saturate(_RiverDistanceSoftenAmount) * RiverEdgeSmootherStep(t);
+}
+
+float RiverWaveBands(float3 WorldPos)
+{
+    if (_RiverWaveBandStrength <= 0.0) return 0.0;
+
+    float soften   = RiverDistanceSoften(WorldPos);
+    float bandMask = RiverWaveBandMask(WorldPos);
+    float bands    = bandMask * _RiverWaveBandStrength * soften;
+
+    // (1 - 2 * bandMask) runs +1 in open water to -1 on a band — add in the gaps, take away on the
+    // bands. Lifted to 0..1 so the gaps speckle evenly instead of half the field pushing below zero.
     if (_RiverWaveBandGrainStrength > 0.0001)
     {
-        bands -= saturate(grainNoise + 0.5) * _RiverWaveBandGrainStrength * bandMask;
+        float grain = saturate(RiverEdgeGradientNoise(WorldPos.xz / max(_RiverWaveBandGrainSize, 0.0001)) + 0.5);
+        bands += grain * _RiverWaveBandGrainStrength * soften * (1.0 - 2.0 * bandMask);
     }
 
     return max(bands, 0.0);
@@ -801,16 +1302,6 @@ void RiverEdgeRipples_float(
     // First, so everything after — grain, fades, bands, lines and rings — reads the block's numbers.
     RiverEdgeBlocks(EdgeData, FlowData, WorldPos);
 
-    // ── The grain ────────────────────────────────────────────────────────────
-    // Here only for the wave bands to wear against. The grain on the water's colour and alpha goes
-    // on at the very end instead — see RiverWaterGrain at the bottom — so it can see how dark the
-    // finished water is.
-    float grainNoise = 0.0;
-    if (_RiverWaveBandStrength > 0.0 && _RiverWaveBandGrainStrength > 0.0001)
-    {
-        grainNoise = RiverEdgeGradientNoise(WorldPos.xz / max(_RiverEdgeRippleGrainSize, 0.0001));
-    }
-
     RiverEdgeLines(EdgeData, FlowData, WorldPos, MouthData, Ripples, Edge, Mask, Fade, Debug, DebugMix);
 
     // A river's first stretch past a pool hands over from the pool's rings. Only on a framed
@@ -822,12 +1313,23 @@ void RiverEdgeRipples_float(
     // The edge lines and pool rings sit ON TOP: the bands are taken out wherever a line is lit, by
     // as much as it is lit, so where the two cross the line draws rather than the two adding up
     // brighter. Between the lines the bands show at full.
-    float bands = RiverWaveBands(WorldPos, grainNoise);
+    // Read before the bands go in, so the bump below is taken out by the same lines.
+    float cover = saturate(Ripples / max(_RiverEdgeRippleStrength, 0.0001));
+
+    float bands = RiverWaveBands(WorldPos);
     if (bands > 0.0)
     {
-        float cover = saturate(Ripples / max(_RiverEdgeRippleStrength, 0.0001));
         Ripples += bands * (1.0 - cover);
     }
+
+    // The bands' ridges in the boat's light, light side and dark side. Signed, so Ripples can go
+    // below 0 here — it is added onto the water's colour before the lighting, so that darkens it.
+    // Not part of the boost below: Facing Strength alone says how strong it is.
+    float bump = RiverWaveBandBoatBump(WorldPos) * (1.0 - cover);
+
+    // The Ripple Areas' waves, crests lighter and troughs darker — signed, like the bump, and
+    // under the edge lines and pool rings the same way the bands are.
+    float rippleAreas = RiverRippleAreas(WorldPos) * (1.0 - cover);
 
     // ── The boat's light on the lines ────────────────────────────────────────
     // Inside the boat light's pool the bands and ripples together come out brighter, by the pool's
@@ -837,6 +1339,8 @@ void RiverEdgeRipples_float(
     {
         Ripples *= 1.0 + _LevelSelectBoatLightWaterLines * LevelSelectBoatLightPool(WorldPos);
     }
+
+    Ripples += bump + rippleAreas;
 }
 
 // Shader Graph appends _float or _half to the function name depending on graph precision, and a
@@ -881,13 +1385,41 @@ void RiverWaterGrain_float(float3 In, float InAlpha, float3 WorldPos, out float3
     Out      = In;
     OutAlpha = InAlpha;
 
-    if (abs(_RiverEdgeRippleGrainStrength) <= 0.0001 && _RiverEdgeRippleGrainAlpha <= 0.0001) return;
+    if (abs(_RiverEdgeRippleGrainStrength) <= 0.0001 && _RiverEdgeRippleGrainAlpha <= 0.0001
+        && _RiverEdgeRippleGrainAlphaInner <= 0.0001) return;
+
+    // Grain Alpha round the boat: Inner at the boat, easing smoothly out to Grain Alpha at Grain
+    // Alpha Radius.
+    float grainAlpha = _RiverEdgeRippleGrainAlpha;
+    if (abs(_RiverEdgeRippleGrainAlphaInner - _RiverEdgeRippleGrainAlpha) > 0.0001)
+    {
+        float bd     = length(WorldPos.xz - _LevelSelectBoatPosition.xz);
+        float radius = max(_RiverEdgeRippleGrainAlphaRadius, 0.0001);
+        float h      = RiverEdgeSmootherStep(1.0 - saturate(bd / radius));
+        grainAlpha   = lerp(_RiverEdgeRippleGrainAlpha, _RiverEdgeRippleGrainAlphaInner, h);
+    }
 
     float noise = RiverEdgeGradientNoise(WorldPos.xz / max(_RiverEdgeRippleGrainSize, 0.0001));
     float dark  = 1.0 - saturate(dot(In, float3(0.299, 0.587, 0.114)));
 
-    Out      = max(In + noise * 2.0 * _RiverEdgeRippleGrainStrength * dark, 0.0);
-    OutAlpha = InAlpha * (1.0 - saturate(_RiverEdgeRippleGrainAlpha) * saturate(0.5 - noise) * dark);
+    // Off the wave bands: each band keeps only its own grain, so the two never sit on top of each
+    // other. The mask is read where the bands themselves are drawn — through the same Low Resolution
+    // step — so the clean stripe lines up with the band, block for block. The two data slots are
+    // throwaways; only the position's step matters here.
+    if (_RiverWaveBandStrength > 0.0)
+    {
+        float4 unusedEdge = 0.0;
+        float4 unusedFlow = 0.0;
+        float3 bandPos    = WorldPos;
+        RiverEdgeBlocks(unusedEdge, unusedFlow, bandPos);
+        dark *= 1.0 - RiverWaveBandMask(bandPos);
+    }
+
+    // Distance From Boat lessens both the colour and the alpha grain alike.
+    float soften = RiverDistanceSoften(WorldPos);
+
+    Out      = max(In + noise * 2.0 * _RiverEdgeRippleGrainStrength * soften * dark, 0.0);
+    OutAlpha = InAlpha * (1.0 - saturate(grainAlpha) * soften * saturate(0.5 - noise) * dark);
 }
 
 void RiverWaterGrain_half(half3 In, half InAlpha, float3 WorldPos, out half3 Out, out half OutAlpha)

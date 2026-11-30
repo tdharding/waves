@@ -17,8 +17,8 @@ public class LevelSelectLight : MonoBehaviour
     // The default is the landscape preset's strength when the two were merged, so a freshly
     // spawned light lights the hills exactly as they were.
     [Tooltip("How hard the river runs, the landscape and the spikes are turned against this " +
-             "light. 0 leaves them flat and unlit; 1 is the full turn, darkest on faces backing " +
-             "away from it; past 1 the lit result is multiplied, up to 10x brighter. There is no " +
+             "light, darkest on faces backing away from it. The lit result is multiplied by this: " +
+             "below 1 darker and moodier (0 is black), past 1 up to 10x brighter. There is no " +
              "falloff with distance — where the object stands says which way the light comes " +
              "from, this says how much of it there is.")]
     [Range(0f, 10f)] public float strength = 2.02f;
@@ -51,7 +51,9 @@ public class LevelSelectLight : MonoBehaviour
     [Range(0f, 4f)] public float boatLightWaterLines = 0f;
 
     [Header("Shadows")]
-    [Tooltip("How dark the shadows are. 0 leaves them out; 1 is black.")]
+    [Tooltip("How strongly the shadows show. 0 leaves them out; 1 lays each surface's Shadow " +
+             "Gradient in full — black, unless a variant, stone type, the water or the fog has " +
+             "its own.")]
     [Range(0f, 1f)] public float shadowDarkness = 0.5f;
 
     [Tooltip("How soft the shadows' edges are, in texels of a 2048 shadow map — the same width " +
@@ -69,6 +71,33 @@ public class LevelSelectLight : MonoBehaviour
     // from there, so moving the light leaves them where they were until the next bake.
     [HideInInspector] public Texture2D shadowMap;
     [HideInInspector] public Vector3   shadowBakedFrom;
+
+    // What the river water and the wave water reflect — baked by Bake Reflections in the Level
+    // Select River Tuner (LevelSelectReflectionBaker), drawn by LevelSelectReflection.hlsl. How the
+    // reflection LOOKS lives on the river water preset (RiverReflectionSettings); only the bake is here.
+    [Header("Reflections")]
+    [Tooltip("Texels along each side of the baked reflection maps, which cover the whole level. " +
+             "Bigger is finer — and slower to bake: 4096 is about 190 MB. Baked — press Bake Reflections " +
+             "in the Level Select River Tuner after changing it.")]
+    public int reflectionMapSize = 2048;
+
+    // Where the reflections' look lived before it moved to the river water preset. Nothing reads
+    // these now but RiverReflectionSettings.TakeFromLight, which copies them onto a preset once.
+    [HideInInspector] public float    reflectionStrength = 0.5f;
+    [HideInInspector] public float    reflectionFadeDistance = 6f;
+    [HideInInspector] public float    reflectionBlur = 1f;
+    [HideInInspector] public float    reflectionWaveWobble = 1f;
+    [HideInInspector] public int      reflectionSteps = 24;
+
+    // Written by Bake Reflections — the world's height seen from above, its shade (r facing the
+    // light, g reached by it), its colour (texture × colour × vertex colour), the square they
+    // cover (x, z of its corner, its width in metres, texels along a side — width 0 is nothing
+    // baked), and where the light stood.
+    [HideInInspector] public Texture2D reflectionHeightMap;
+    [HideInInspector] public Texture2D reflectionShadeMap;
+    [HideInInspector] public Texture2D reflectionColourMap;
+    [HideInInspector] public Vector4   reflectionRect;
+    [HideInInspector] public Vector3   reflectionBakedFrom;
 
     /// <summary>
     /// A spot the light is meant to reach — a circle on the ground or the water. The Lit Areas
@@ -146,6 +175,12 @@ public class LevelSelectLight : MonoBehaviour
     // Route ids, then each soul juice tank's pool fill (SoulPathGlow.FillSlotId), in slot order.
     [HideInInspector] public List<string> soulGlowRouteIds = new List<string>();
 
+    // The two Distant Fade Planes (once the White Fade) — owned by the lighting, here and nowhere
+    // else: tuned in the Lighting window's Distant Fade Planes section, kept in the lighting preset
+    // with everything above. Live — pushed with the light every frame. A new light fades nothing.
+    [Header("Distant Fade Planes")]
+    public DistantFadeSettings distantFade = new DistantFadeSettings();
+
     private static readonly List<LevelSelectLight> Lights = new List<LevelSelectLight>();
 
     private static readonly int PositionId     = Shader.PropertyToID("_LevelSelectLightPosition");
@@ -171,6 +206,10 @@ public class LevelSelectLight : MonoBehaviour
     private static readonly int SoulOriginId    = Shader.PropertyToID("_SoulGlowOrigin");
     private static readonly int SoulGridId      = Shader.PropertyToID("_SoulGlowGrid");
     private static readonly int SoulAtlasSizeId = Shader.PropertyToID("_SoulGlowAtlasSize");
+    private static readonly int ReflectHeightId   = Shader.PropertyToID("_LevelSelectReflectionHeight");
+    private static readonly int ReflectShadeId    = Shader.PropertyToID("_LevelSelectReflectionShade");
+    private static readonly int ReflectColourId   = Shader.PropertyToID("_LevelSelectReflectionColour");
+    private static readonly int ReflectRectId     = Shader.PropertyToID("_LevelSelectReflectionRect");
 
     // Bound while no glow is baked, so the shader always has a 3D texture to read.
     private static Texture3D _noGlow;
@@ -200,7 +239,7 @@ public class LevelSelectLight : MonoBehaviour
     }
 
     /// <summary>
-    /// Publishes the light. With no light in the scene the strength goes to 0 — everything flat
+    /// Publishes the light. With no light in the scene the strength goes below 0 — everything flat
     /// and unlit — rather than falling back to some remembered position, so a missing light shows.
     /// </summary>
     public static void Push()
@@ -208,13 +247,15 @@ public class LevelSelectLight : MonoBehaviour
         var light = Current;
         if (light == null)
         {
-            Shader.SetGlobalFloat(StrengthId, 0f);
+            Shader.SetGlobalFloat(StrengthId, -1f);   // below zero: the shaders draw flat and unlit
             Shader.SetGlobalVector(BoatLightId, Vector4.zero);
             Shader.SetGlobalFloat(BoatWaterLinesId, 0f);
             Shader.SetGlobalVector(ShadowFromId, Vector4.zero);
             PushNoGlow();
             PushNoSoulGlow();
             SoulPathGlow.PushFronts(null);
+            PushReflections(null);
+            DistantFadeSettings.Push(null);   // no light, no fade
             return;
         }
 
@@ -228,6 +269,34 @@ public class LevelSelectLight : MonoBehaviour
         PushGlow(light);
         PushSoulGlow(light);
         SoulPathGlow.PushFronts(light);
+        PushReflections(light);
+        DistantFadeSettings.Push(light.distantFade);
+    }
+
+    /// <summary>
+    /// The baked reflection maps and the square they cover (z — its width — 0 means none baked, so
+    /// the LevelSelectReflection subgraph leaves the water as it is). How they look is pushed from
+    /// the river water preset, by <see cref="RiverReflectionSettings.Push"/>.
+    /// </summary>
+    private static void PushReflections(LevelSelectLight light)
+    {
+        bool baked = light != null && light.reflectionHeightMap != null && light.reflectionShadeMap != null &&
+                     light.reflectionRect.z > 0f;
+        if (!baked)
+        {
+            Shader.SetGlobalTexture(ReflectHeightId, Texture2D.blackTexture);
+            Shader.SetGlobalTexture(ReflectShadeId, Texture2D.blackTexture);
+            Shader.SetGlobalTexture(ReflectColourId, Texture2D.whiteTexture);
+            Shader.SetGlobalVector(ReflectRectId, Vector4.zero);
+            return;
+        }
+
+        Shader.SetGlobalTexture(ReflectHeightId, light.reflectionHeightMap);
+        Shader.SetGlobalTexture(ReflectShadeId, light.reflectionShadeMap);
+        // A bake from before the Colour map reflects white, darkened by its shade, until baked again.
+        Shader.SetGlobalTexture(ReflectColourId, light.reflectionColourMap != null
+                                                     ? light.reflectionColourMap : Texture2D.whiteTexture);
+        Shader.SetGlobalVector(ReflectRectId, light.reflectionRect);
     }
 
     /// <summary>
@@ -359,5 +428,169 @@ public class LevelSelectLight : MonoBehaviour
 
         Shader.SetGlobalVector(ShadowParamsId,
             new Vector4(light.shadowDarkness, light.shadowEdgeSoftness, 0f, 0f));
+    }
+}
+
+/// <summary>
+/// The Shadow Gradients: in the baked shadows a pixel's brightness is looked up on a gradient —
+/// dark tones at its left, light at its right — and the colour it lands on takes the pixel's
+/// place, by as much as the light's Shadow Darkness. Each landscape variant, each stone type, the
+/// river water and the fog has its own. Solid black, the default, is exactly the plain shadow.
+///
+/// The Light Gradients do the same out in the light, in full wherever the light falls: each
+/// landscape variant, each stone type, the river water and the fog has one. Black to white, the
+/// default, leaves a grey colour as it is.
+///
+/// Each owner draws its gradients onto a sheet here — a row each — and pushes it every frame with
+/// the rest of its look. LevelSelectShadow.hlsl reads the eight sheets; the widths and row counts
+/// must match the LSSHADOW_ constants there.
+/// </summary>
+public static class LevelSelectShadowGradients
+{
+    public const int Width         = 64;
+    public const int LandscapeRows = 16;
+    public const int StoneRows     = 16;
+
+    public enum Sheet
+    {
+        Landscape = 0, Stone = 1, Water = 2, Fog = 3,
+        LightLandscape = 4, LightStone = 5, LightWater = 6, LightFog = 7,
+    }
+
+    private const int FirstLightSheet = (int)Sheet.LightLandscape;
+
+    private static readonly int[] SheetIds =
+    {
+        Shader.PropertyToID("_LandscapeShadowGradients"),
+        Shader.PropertyToID("_RiverRunStoneShadowGradients"),
+        Shader.PropertyToID("_RiverWaterShadowGradient"),
+        Shader.PropertyToID("_FogShadowGradient"),
+        Shader.PropertyToID("_LandscapeLightGradients"),
+        Shader.PropertyToID("_RiverRunStoneLightGradients"),
+        Shader.PropertyToID("_RiverWaterLightGradient"),
+        Shader.PropertyToID("_FogLightGradient"),
+    };
+    private static readonly string[] SheetNames =
+    {
+        "LandscapeShadowGradients", "RiverRunStoneShadowGradients", "RiverWaterShadowGradient", "FogShadowGradient",
+        "LandscapeLightGradients", "RiverRunStoneLightGradients", "RiverWaterLightGradient", "FogLightGradient",
+    };
+
+    private static readonly int OnId      = Shader.PropertyToID("_LevelSelectShadowGradientsOn");
+    private static readonly int LightOnId = Shader.PropertyToID("_LevelSelectLightGradientsOn");
+
+    private static readonly Texture2D[] Sheets = new Texture2D[8];
+    private static readonly int[]       Hashes = new int[8];
+    private static Vector4 _on, _lightOn;
+
+    /// <summary>The default: solid black, which is the plain shadow.</summary>
+    public static Gradient Black()
+    {
+        var g = new Gradient();
+        g.SetKeys(
+            new[] { new GradientColorKey(Color.black, 0f), new GradientColorKey(Color.black, 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+        return g;
+    }
+
+    /// <summary>The Light Gradients' default: black to white, which leaves a grey colour as it is.</summary>
+    public static Gradient BlackToWhite()
+    {
+        var g = new Gradient();
+        g.SetKeys(
+            new[] { new GradientColorKey(Color.black, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+        return g;
+    }
+
+    /// <summary>A Light Gradient copied key by key; a missing one comes back black to white.</summary>
+    public static Gradient CopyLight(Gradient from) => from == null ? BlackToWhite() : Copy(from);
+
+    /// <summary>A gradient copied key by key — a Gradient is a reference, and sharing one would
+    /// have a tuner's working copy edit the preset's underneath it.</summary>
+    public static Gradient Copy(Gradient from)
+    {
+        if (from == null) return Black();
+        var g = new Gradient { mode = from.mode };
+        g.SetKeys(from.colorKeys, from.alphaKeys);
+        return g;
+    }
+
+    /// <summary>
+    /// Draws the rows onto the sheet and pushes it. A row past the end of the list, or a null
+    /// one, is black — black to white on a Light sheet. Redrawn only when a gradient has changed; pushed every time, as the bare
+    /// globals beside it are.
+    /// </summary>
+    public static void Push(Sheet sheet, IReadOnlyList<Gradient> rows, int rowCount)
+    {
+        int s = (int)sheet;
+
+        int hash = 17 + rowCount;
+        for (int i = 0; i < rowCount && rows != null && i < rows.Count; i++)
+        {
+            var g = rows[i];
+            if (g == null) continue;
+            hash = hash * 31 + i;
+            hash = hash * 31 + (int)g.mode;
+            foreach (var key in g.colorKeys)
+                hash = hash * 31 + key.color.GetHashCode() * 7 + key.time.GetHashCode();
+        }
+
+        var tex = Sheets[s];
+        if (tex == null || tex.height != rowCount)
+        {
+            if (tex != null) Object.DestroyImmediate(tex);
+            tex = Sheets[s] = new Texture2D(Width, rowCount, TextureFormat.RGBA32, false, false)
+            {
+                name       = SheetNames[s],
+                wrapMode   = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags  = HideFlags.HideAndDontSave,
+            };
+            Hashes[s] = hash + 1;   // never matches: draw it
+        }
+
+        bool light = s >= FirstLightSheet;
+
+        if (Hashes[s] != hash)
+        {
+            var pixels = new Color32[Width * rowCount];
+            for (int row = 0; row < rowCount; row++)
+            {
+                var g = rows != null && row < rows.Count ? rows[row] : null;
+                for (int x = 0; x < Width; x++)
+                {
+                    float t = x / (float)(Width - 1);
+                    Color c = g != null ? g.Evaluate(t) : light ? new Color(t, t, t) : Color.black;
+                    c.a = 1f;
+                    pixels[row * Width + x] = c;
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+            Hashes[s] = hash;
+        }
+
+        Shader.SetGlobalTexture(SheetIds[s], tex);
+        if (light)
+        {
+            _lightOn[s - FirstLightSheet] = 1f;
+            Shader.SetGlobalVector(LightOnId, _lightOn);
+        }
+        else
+        {
+            _on[s] = 1f;
+            Shader.SetGlobalVector(OnId, _on);
+        }
+    }
+
+    // One-row sheets (the water, the fog) reuse this list rather than making one a frame.
+    private static readonly Gradient[] One = new Gradient[1];
+
+    public static void Push(Sheet sheet, Gradient gradient)
+    {
+        One[0] = gradient;
+        Push(sheet, One, 1);
+        One[0] = null;
     }
 }

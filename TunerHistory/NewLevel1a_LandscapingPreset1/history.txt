@@ -1,0 +1,4 @@
+=== 2026-11-25 22:03:33  ·  LevelDesigner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Landscape/NewLevel1a_LandscapingPreset1.asset
+No changes listed.
+

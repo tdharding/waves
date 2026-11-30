@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64b013349d795004593c6a87b2761f94, type: 3}
+  m_Name: BoatDesignProcedural1v2
+  m_EditorClassIdentifier: Assembly-CSharp::BoatDesignPreset
+  design:
+    boatOverallScale: 2.7
+    boatHeightOffset: -0.0666
+    boatWidth: 0.11
+    boatHeight: 0.058
+    boatLength: 0.2
+    boatRimWidth: 0.008
+    boatRimHeight: 0.012
+    boatFrontPointLength: 0
+    boatBackPointLength: 0
+    boatCenterRadius: 0.035
+    boatMastRamp: 0.02
+    boatMastStemHeight: 0.045
+    boatMastStemRadius: 0.017
+    boatMastShoulderSegment: 0.025
+    boatMastShoulderInsetHoleRadius: 0.007
+    boatMastArmRadius: 0.0045
+    boatMastArmLength: 0.045
+    boatMastHandRadius: 0.007
+    boatMastTop: 1
+    boatMastStemNeckRadius: 0.004
+    boatMastStemNeckHeight: 0.02
+    boatMastHeadRadius: 0.01
+    soulFishHeadRadius: 0.0085
+    soulFishNeckRadius: 0.0033
+    soulFishBodyLength: 0.027
+    soulFishTailRadius: 0.009
+    soulFishHeight: 0
+    soulFishFacing: 0
+    soulFishMaterial: {fileID: 2100000, guid: fbcfb29604c7428597ae5e7a6fd18dca, type: 2}
+    soulFishLightRadius: 0.12
+    boatStoneType: 4
+    boatStoneScale: 0.01
+    hullStepsAlong: 24
+    hullStepsDown: 7
+    mastSides: 24
+    shoulderStepsUp: 3
+    shoulderHoleRings: 3
+    armSides: 12
+    ballSides: 12
+    ballRings: 8

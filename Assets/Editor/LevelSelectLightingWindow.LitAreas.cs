@@ -30,14 +30,14 @@ public partial class LevelSelectLightingWindow
 
     private void OnEnableLitAreas()
     {
-        SceneView.duringSceneGui += DrawLitAreasInScene;
+        TunerSceneHelpers.Show(this, DrawLitAreasInScene);
         EditorApplication.hierarchyChanged += LitWorldChanged;
         LitWorldChanged();
     }
 
     private void OnDisableLitAreas()
     {
-        SceneView.duringSceneGui -= DrawLitAreasInScene;
+        TunerSceneHelpers.Hide(this);
         EditorApplication.hierarchyChanged -= LitWorldChanged;
         _pickingLitArea = false;
         SceneView.RepaintAll();
@@ -96,8 +96,6 @@ public partial class LevelSelectLightingWindow
 
     private void DrawLitAreas(LevelSelectLight light)
     {
-        EditorGUILayout.Space();
-        EditorGUILayout.LabelField("Lit Areas", EditorStyles.boldLabel);
         EditorGUILayout.LabelField(
             "Spots the light is meant to reach. Pick Lit Area, click the ground or water in the " +
             "scene view, then drag the circle's edge out to how big a lit area you want. The row " +
@@ -210,6 +208,9 @@ public partial class LevelSelectLightingWindow
         light.litAreas ??= new List<LevelSelectLight.LitArea>();
 
         if (_pickingLitArea) PickInScene(light);
+
+        // The circles and their lines to the light go with the Gizmo Manager's Designer Overlay.
+        if (!LevelSelectDesignerOverlay.Shown) return;
 
         foreach (var area in light.litAreas)
         {

@@ -63,8 +63,26 @@ public class SpikeStudio : EditorWindow
         EditorApplication.delayCall += () => { if (w != null) w.OpenStage(); };
     }
 
-    void OnEnable()  { SceneView.duringSceneGui += OnSceneGUI; }
-    void OnDisable() { SceneView.duringSceneGui -= OnSceneGUI; }
+    /// <summary>
+    /// Opens the studio with <paramref name="preset"/> loaded, on whatever stage it already has —
+    /// a preset row's Edit / New with no spike to stand it on.
+    /// </summary>
+    public static void OpenPreset(SpikeShapePreset preset)
+    {
+        var w = GetWindow<SpikeStudio>("Spike Studio");
+        if (preset != null)
+        {
+            w.loaded = preset;
+            w.cfg    = preset.config.Copy();
+            if (SpikeStage.Current != null) w.Refresh();
+        }
+        w.Show();
+        w.Focus();
+        w.Repaint();
+    }
+
+    void OnEnable()  { TunerSceneHelpers.Show(this, OnSceneGUI); }
+    void OnDisable() { TunerSceneHelpers.Hide(this); }
 
     // Draws the rock's form and its carved grooves straight into the Scene view.
     //

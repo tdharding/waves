@@ -74,8 +74,8 @@ public class WindowLightManager : MonoBehaviour
     void LateUpdate()
     {
         if (fishing == null) fishing = FindObjectOfType<FishingController>();
-        if (waterTransform == null && LevelDataController.Instance != null)
-            waterTransform = LevelDataController.Instance.GetWaveTransform();
+        if (waterTransform == null && LevelScene.Current != null)
+            waterTransform = LevelScene.Current.GetWaveTransform();
 
         // Lights never sit above the water surface (see maxHeightAboveWater). float.MaxValue
         // when there is no water reference, so the clamp is a no-op rather than a wrong guess.
@@ -99,8 +99,8 @@ public class WindowLightManager : MonoBehaviour
         int souls = LevelSoulTracker.Instance != null ? LevelSoulTracker.Instance.SoulsOnBoat : 0;
         if (souls > 0)
         {
-            if (boatRoot == null && LevelDataController.Instance != null)
-                boatRoot = LevelDataController.Instance.GetBoatRoot();
+            if (boatRoot == null && LevelScene.Current != null)
+                boatRoot = LevelScene.Current.GetBoatRoot();
 
             if (boatRoot != null)
             {

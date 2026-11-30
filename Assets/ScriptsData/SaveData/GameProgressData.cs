@@ -83,9 +83,11 @@ public static class GameProgressData
     /// Writes down where the boat stood on the map and which way it faced. The boat has moved
     /// since any door it last came out of, so that door is forgotten.
     /// </summary>
-    public static void SaveBoatPose(Vector3 position, float heading)
+    public static void SaveBoatPose(Vector3 position, float heading, string scene = null)
     {
         var data = SaveManager.Load();
+        // The level it stood in: the one named, else the level select last open.
+        data.boatScene       = !string.IsNullOrEmpty(scene) ? scene : LevelSelectionCache.CurrentWorldScene ?? string.Empty;
         data.boatHasPose     = true;
         data.boatPoseX       = position.x;
         data.boatPoseY       = position.y;
@@ -130,6 +132,12 @@ public static class GameProgressData
         return data.boatHasPose;
     }
 
+    /// <summary>
+    /// The level (its level select scene) the boat is in, from the last pose written. Empty when
+    /// none has been, or the save is from before levels were linked by doors.
+    /// </summary>
+    public static string GetBoatScene() => SaveManager.Load().boatScene ?? string.Empty;
+
     /// <summary>The door the boat last came out of a level by. False when the boat has moved
     /// on since, or has never come out of one.</summary>
     public static bool TryGetBoatDoor(out string levelID, out int entranceIndex)
@@ -145,6 +153,7 @@ public static class GameProgressData
     {
         var data = SaveManager.Load();
         data.boatHasPose           = false;
+        data.boatScene             = string.Empty;
         data.boatDoorLevelID       = string.Empty;
         data.boatDoorEntranceIndex = -1;
         SaveManager.Write();

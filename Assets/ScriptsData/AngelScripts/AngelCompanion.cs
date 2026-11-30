@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using Unity.Cinemachine;
 using UnityEngine;
 
@@ -16,6 +17,9 @@ using UnityEngine;
 //                  anchors, the camera cuts to her own camera, and she talks. The key ends all
 //                  three again. AngelTalking.
 //   taking off ... You left the radius, so she climbs back to the flight position. AngelFlying1.
+//   hopping ...... Perch to perch along a Perch Chain (and off the end of one): she lifts off the
+//                  rock and flies (AngelFlying1), then comes down onto the next in AngelLanding.
+//                  Its height, times and speed come from her Behaviour Preset.
 //
 // A perch is anything carrying an AngelPerchPoint: in a level, the procedural spikes the Grid
 // Designer marked, each given one at spawn holding the tip of the rock it was built to; on the
@@ -46,6 +50,14 @@ public class AngelCompanion : MonoBehaviour
     [Tooltip("The boat she follows. Left empty she finds it herself — the level's own boat first, " +
              "then the level select map's. Only needed for a scene that has neither.")]
     [SerializeField] Transform boatOverride;
+
+    [Header("Behaviour")]
+    [Tooltip("Her behaviour settings, tuned in Tools > Characters > Angel Behaviour Tuner. Left " +
+             "empty she uses the preset's defaults.")]
+    [SerializeField] AngelBehaviourPreset behaviourPreset;
+
+    // The tuner's working copy while Apply Live is on for this preset, else the preset, else defaults.
+    AngelBehaviourPreset Behaviour => AngelBehaviourPreset.Resolve(behaviourPreset);
 
     [Header("Animation states")]
     [SerializeField] string flyingState  = "AngelFlying1";
@@ -184,7 +196,7 @@ public class AngelCompanion : MonoBehaviour
     /// <summary>True while a conversation is running.</summary>
     public bool IsTalking => _mood == Mood.Talking;
 
-    enum Mood { Flying, Swooping, Perched, Talking, TakingOff }
+    enum Mood { Flying, Swooping, Perched, Talking, TakingOff, Hopping }
 
     Mood            _mood = Mood.Flying;
     Vector3         _followVelocity;
@@ -223,6 +235,11 @@ public class AngelCompanion : MonoBehaviour
     // first frame, since a boat starting anywhere else is by definition outside.
     bool _holdingStart;
 
+    // Perch Chain: every perch whose radius the boat was inside when last checked, so a hop goes
+    // only to a perch the boat has just ENTERED. Without it two overlapping steps would bounce her
+    // straight back the moment she landed, since the boat is still inside the one she just left.
+    readonly HashSet<AngelPerchPoint> _boatInside = new HashSet<AngelPerchPoint>();
+
     // A conversation the SCENE is running rather than her own talk key — the level select map,
     // where the interact system owns the key, the prompt and the anchoring. She plays her part
     // and nothing else.
@@ -248,6 +265,16 @@ public class AngelCompanion : MonoBehaviour
     float   _arcEndAngle;    // the rock
     Vector3 _arcEntry;       // that join, as a point
     float   _joinSplit;      // how much of the descent is spent flying to the join
+    float   _groundLength;   // the whole path seen from above: out to the join and round the curve
+
+    // A hop from one perch to the next, worked out once as it starts: lift off, fly, land.
+    float _hopTime;          // seconds into the hop
+    float _hopLiftOff;       // how long the climb takes
+    float _hopCruise;        // how long the level flight between takes
+    float _hopLanding;       // how long the descent takes
+    float _hopSpeed;         // the level flight's speed — slower than set on rocks too close to reach it
+    float _hopCruiseY;       // the height she flies at
+    bool  _hopInLanding;     // has the landing pose started yet?
 
     // Resolved lazily: LevelDataController builds the level — boat included — after she may
     // already be sitting in the scene, so asking once in Start would find nothing. The level
@@ -261,7 +288,7 @@ public class AngelCompanion : MonoBehaviour
 
             if (_boat == null)
             {
-                var ldc = LevelDataController.Instance;
+                var ldc = LevelScene.Current;
                 if (ldc != null) _boat = ldc.GetBoatRoot();
             }
 
@@ -334,6 +361,7 @@ public class AngelCompanion : MonoBehaviour
                 _holdingStart = true;
                 _mood         = Mood.Perched;
                 StandOn(start, boat);
+                NoteBoatInside(boat);
                 PlayState(perchedState);
             }
             else
@@ -364,6 +392,7 @@ public class AngelCompanion : MonoBehaviour
             case Mood.Perched:   UpdatePerched(boat, dt);   break;
             case Mood.Talking:   UpdateTalking(boat, dt);   break;
             case Mood.TakingOff: UpdateTakingOff(boat, dt); break;
+            case Mood.Hopping:   UpdateHopping(boat, dt);   break;
         }
 
         TurnBone(dt);
@@ -555,6 +584,9 @@ public class AngelCompanion : MonoBehaviour
         _mood      = Mood.Swooping;
         PlanLanding(_tweenFrom, PerchPoint(perch));
         PlayState(landingState);
+
+        Transform boat = Boat;
+        if (boat != null) NoteBoatInside(boat);
     }
 
     // A quarter turn of arc: enough to bring her in from behind the rock rather than across the
@@ -577,7 +609,12 @@ public class AngelCompanion : MonoBehaviour
         // The size belongs to the ROCK, authored in the Grid Designer against its surroundings —
         // a perch hemmed in by walls gets a tight curve, one in open water a wide one.
         _arcRadius = _perch != null ? Mathf.Max(0f, _perch.LandingCurveSize) : 0f;
-        if (_arcRadius < 0.001f) { _joinSplit = 1f; return; }   // no curve — straight in, as before
+        if (_arcRadius < 0.001f)   // no curve — straight in, as before
+        {
+            _joinSplit    = 1f;
+            _groundLength = Vector2.Distance(new Vector2(from.x, from.z), new Vector2(to.x, to.z));
+            return;
+        }
 
         // The heading she should be on at touchdown: facing the boat.
         Transform boat = Boat;
@@ -607,6 +644,7 @@ public class AngelCompanion : MonoBehaviour
         float joinLength = Vector2.Distance(new Vector2(from.x, from.z),
                                             new Vector2(_arcEntry.x, _arcEntry.z));
         float arcLength  = _arcRadius * LandingSweep * Mathf.Deg2Rad;
+        _groundLength    = joinLength + arcLength;
 
         _joinSplit = joinLength + arcLength < 0.0001f
             ? 0.5f
@@ -645,25 +683,32 @@ public class AngelCompanion : MonoBehaviour
     // put on it. The ground track now has its own geometry.
     Vector3 ArcPoint(Vector3 from, Vector3 to, float t)
     {
-        float across = Mathf.SmoothStep(0f, 1f, t);
-        float height = swoopCurve != null ? swoopCurve.Evaluate(t) : t;
-        float y      = Mathf.Lerp(from.y, to.y, height);
+        float   height = swoopCurve != null ? swoopCurve.Evaluate(t) : t;
+        Vector3 p      = GroundPoint(from, to, Mathf.SmoothStep(0f, 1f, t));
+        p.y = Mathf.Lerp(from.y, to.y, height);
+        return p;
+    }
 
+    // Where she is seen from above, <paramref name="across"/> 0..1 of the way along the path: out to
+    // the join and round the landing curve, or straight at the rock with none. Height left at 0 —
+    // the swoop and the hop each lay their own on top.
+    Vector3 GroundPoint(Vector3 from, Vector3 to, float across)
+    {
         // No curve planned — the straight run she used to fly, and what the take-off climbs.
         if (_arcRadius < 0.001f)
-            return new Vector3(Mathf.Lerp(from.x, to.x, across), y, Mathf.Lerp(from.z, to.z, across));
+            return new Vector3(Mathf.Lerp(from.x, to.x, across), 0f, Mathf.Lerp(from.z, to.z, across));
 
         if (across < _joinSplit)
         {
-            // Flying out to join the curve, still at height.
+            // Flying out to join the curve.
             float s = _joinSplit < 0.0001f ? 1f : across / _joinSplit;
-            return new Vector3(Mathf.Lerp(from.x, _arcEntry.x, s), y, Mathf.Lerp(from.z, _arcEntry.z, s));
+            return new Vector3(Mathf.Lerp(from.x, _arcEntry.x, s), 0f, Mathf.Lerp(from.z, _arcEntry.z, s));
         }
 
         // Riding it round to the rock.
         float r     = Mathf.Approximately(_joinSplit, 1f) ? 1f : (across - _joinSplit) / (1f - _joinSplit);
         float angle = Mathf.Lerp(_arcEntryAngle, _arcEndAngle, r);
-        return ArcPointAt(angle, y);
+        return ArcPointAt(angle, 0f);
     }
 
     // Read live rather than cached, so a rock that is scaled, or turned by the spawner's
@@ -701,6 +746,22 @@ public class AngelCompanion : MonoBehaviour
 
         if (_perch.TalkEnabled && TalkPressed() && distance <= _perch.TalkRadius) { BeginTalking(); return; }
 
+        // A Perch Chain step holds her however far off the boat goes. She leaves it only by flying
+        // to another perch: any step of the chain when the boat enters its radius, or a perch
+        // outside the group, which is how the chain is left.
+        if (_perch.InChain)
+        {
+            if (TurretTowerController.AnyActive) return;
+
+            var next = ChainHopTarget(boat);
+            if (next != null)
+            {
+                _holdingStart = false;
+                BeginHop(next);
+            }
+            return;
+        }
+
         // Opened the scene here: she holds it however far off the boat is, and only starts
         // behaving like an ordinary perch once you have actually sailed in. That makes the first
         // sight of her the same every time, wherever the boat happens to start.
@@ -716,6 +777,162 @@ public class AngelCompanion : MonoBehaviour
         // She stays for as long as you are here. The margin is measured OUTSIDE the radius that
         // brought her down, so drifting on the line cannot make her land and leave repeatedly.
         if (distance > _perch.PerchRadius + Mathf.Max(0f, perchLeaveMargin)) BeginTakeOff();
+    }
+
+    // ── Perch Chain ──
+
+    /// <summary>
+    /// The perch she should fly to from the chain step she is on, if any: one whose radius the boat
+    /// has entered since the last check — any step of her own chain, or a perch outside her group.
+    /// Two entered on the same frame: the nearer.
+    /// </summary>
+    AngelPerchPoint ChainHopTarget(Transform boat)
+    {
+        AngelPerchPoint best     = null;
+        float           bestDist = 0f;
+
+        var all = AngelPerchPoint.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var p = all[i];
+            if (p == null || !p.isActiveAndEnabled || p == _perch) continue;
+
+            float d         = p.FlatDistanceTo(boat.position);
+            bool  inside    = d <= p.PerchRadius;
+            bool  wasInside = !_boatInside.Add(p);
+            if (!inside) { _boatInside.Remove(p); continue; }
+            if (wasInside) continue;
+
+            if (best == null || d < bestDist)
+            {
+                best     = p;
+                bestDist = d;
+            }
+        }
+        return best;
+    }
+
+    // Starts the "has the boat just entered it" record afresh: every perch the boat is inside now
+    // counts as already entered.
+    void NoteBoatInside(Transform boat)
+    {
+        _boatInside.Clear();
+        var all = AngelPerchPoint.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var p = all[i];
+            if (p != null && p.isActiveAndEnabled && p.FlatDistanceTo(boat.position) <= p.PerchRadius)
+                _boatInside.Add(p);
+        }
+    }
+
+    // ── Hopping, perch to perch ──
+    //
+    // Three parts, one after another: she lifts off the rock and climbs to the hop's height, flies
+    // level, then comes down onto the next rock. Seen from above she follows the same path a swoop
+    // would (out to the join, round the next rock's landing curve), easing up to speed on the lift
+    // off and back to a stop on the landing. Height and times are her Behaviour Preset's, read
+    // once as she leaves — an edit mid-hop shows on the next one rather than jolting this one.
+
+    void BeginHop(AngelPerchPoint next)
+    {
+        _perch        = next;
+        _tweenFrom    = transform.position;
+        _mood         = Mood.Hopping;
+        _hopTime      = 0f;
+        _hopInLanding = false;
+
+        Vector3 to = PerchPoint(next);
+        PlanLanding(_tweenFrom, to);
+
+        var b = Behaviour;
+        _hopLiftOff = Mathf.Max(0f, b.hopLiftOffTime);
+        _hopLanding = Mathf.Max(0f, b.hopLandingTime);
+        _hopSpeed   = Mathf.Max(0.01f, b.hopSpeed);
+        _hopCruiseY = Mathf.Max(_tweenFrom.y, to.y) + Mathf.Max(0f, b.hopHeight);
+
+        // Speeding up through the lift off and slowing through the landing each cover half what
+        // full speed would over the same time. Whatever is left of the path is flown at full speed;
+        // rocks too close for even the two halves are flown slower instead, so the lift off and
+        // landing still take the times they were given.
+        float ramps = _hopSpeed * (_hopLiftOff + _hopLanding) * 0.5f;
+        if (_groundLength >= ramps)
+        {
+            _hopCruise = (_groundLength - ramps) / _hopSpeed;
+        }
+        else
+        {
+            _hopCruise = 0f;
+            _hopSpeed  = 2f * _groundLength / (_hopLiftOff + _hopLanding);
+        }
+
+        PlayState(flyingState);
+
+        Transform boat = Boat;
+        if (boat != null) NoteBoatInside(boat);
+    }
+
+    void UpdateHopping(Transform boat, float dt)
+    {
+        // The rock could go while she is on her way (a level rebuild, say) — as for a swoop.
+        if (_perch == null) { LeaveVanishedPerch(); return; }
+
+        _hopTime += dt;
+        float total = _hopLiftOff + _hopCruise + _hopLanding;
+        float t     = Mathf.Min(_hopTime, total);
+
+        Vector3 to     = PerchPoint(_perch);
+        float   across = _groundLength < 0.0001f ? 1f : Mathf.Clamp01(HopTravelled(t) / _groundLength);
+
+        Vector3 before = transform.position;
+        Vector3 p      = GroundPoint(_tweenFrom, to, across);
+        p.y = HopHeightAt(t, to.y);
+        transform.position = p;
+        FaceTravel(p - before, dt);
+
+        // The landing pose for the whole of the descent.
+        if (!_hopInLanding && t >= _hopLiftOff + _hopCruise)
+        {
+            _hopInLanding = true;
+            PlayState(landingState);
+        }
+
+        if (_hopTime < total) return;
+
+        _mood = Mood.Perched;
+        PlayState(perchedState);
+    }
+
+    // How far along the path she is, t seconds in: speeding up evenly through the lift off, full
+    // speed between, slowing evenly to a stop through the landing.
+    float HopTravelled(float t)
+    {
+        float v = _hopSpeed;
+
+        if (t <= _hopLiftOff) return _hopLiftOff <= 0f ? 0f : v * t * t / (2f * _hopLiftOff);
+        float s = v * _hopLiftOff * 0.5f;
+        t -= _hopLiftOff;
+
+        if (t <= _hopCruise) return s + v * t;
+        s += v * _hopCruise;
+        t -= _hopCruise;
+
+        if (_hopLanding <= 0f) return s;
+        float u = Mathf.Min(t, _hopLanding);
+        return s + v * u - v * u * u / (2f * _hopLanding);
+    }
+
+    // Her height t seconds in: up off the rock to the hop's height, level, then down onto the next.
+    float HopHeightAt(float t, float landY)
+    {
+        if (_hopLiftOff > 0f && t < _hopLiftOff)
+            return Mathf.Lerp(_tweenFrom.y, _hopCruiseY, Mathf.SmoothStep(0f, 1f, t / _hopLiftOff));
+
+        float landStart = _hopLiftOff + _hopCruise;
+        if (t < landStart)        return _hopCruiseY;
+        if (_hopLanding <= 0f)    return landY;
+
+        return Mathf.Lerp(_hopCruiseY, landY, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - landStart) / _hopLanding)));
     }
 
     // ── Talking ──

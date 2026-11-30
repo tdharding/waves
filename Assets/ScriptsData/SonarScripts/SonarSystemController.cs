@@ -191,8 +191,8 @@ public class SonarSystemController : MonoBehaviour
     {
         if (sonarGridRoot == null)
         {
-            Transform parent = LevelDataController.Instance != null
-                ? LevelDataController.Instance.GetSonarGridParent()
+            Transform parent = LevelScene.Current != null
+                ? LevelScene.Current.GetSonarGridParent()
                 : null;
 
             if (parent != null) sonarGridRoot = parent.gameObject;
@@ -232,7 +232,7 @@ public class SonarSystemController : MonoBehaviour
                 DeactivateSonar();
             else
             {
-                WavePreset preset = LevelDataController.Instance?.GetActiveWavePreset();
+                WavePreset preset = LevelScene.Current?.GetActiveWavePreset();
                 if (preset == null || preset.sonarEnabled)
                     ActivateSonar();
             }
