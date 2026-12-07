@@ -72,6 +72,7 @@ public class BoatDesignModel : MonoBehaviour, IInstancedLight
     void OnDisable()
     {
         InstancedLightManager.Unregister(this);
+        LetGoOfBoatStone();
 #if UNITY_EDITOR
         if (_alone) s_aloneShowing--;
         _alone = false;
@@ -102,7 +103,23 @@ public class BoatDesignModel : MonoBehaviour, IInstancedLight
         }
     }
 
-    public float InstLightRadius => _lightDesign != null ? _lightDesign.soulFishLightRadius : 0f;
+    public float InstLightRadius => _lightDesign != null ? _lightDesign.soulFishLightRadius * SoulLightShare : 0f;
+
+    public float InstLightBrightness => 1f;
+
+    /// <summary>How much of the soul fish's light is lit, 1 to 0 — let down to 0 as the soul sinks
+    /// after being knocked off the boat (<see cref="BoatKnockOff"/>).</summary>
+    public float SoulLightShare { get; set; } = 1f;
+
+    /// <summary>False while the soul fish is off the boat — the boat's own Soul Light, which comes
+    /// from the fish's head, goes out with it.</summary>
+    public bool SoulOnBoat { get; set; } = true;
+
+    /// <summary>True when the design's Top is the Soul Fish and it is built — the boat light
+    /// (<see cref="LevelSelectBoatToShaders"/>) is then centred on it.</summary>
+    public bool HasSoulFish =>
+        _lightDesign != null && _lightDesign.boatMastTop == BoatTop.SoulFish &&
+        PartTransform(BoatDesignBuilder.Part.SoulFish) != null;
 
     public bool InstLightActive =>
         this != null && isActiveAndEnabled && _lightDesign != null &&
@@ -143,6 +160,7 @@ public class BoatDesignModel : MonoBehaviour, IInstancedLight
         // The soul fish wears its own material when the preset gives it one.
         var fishMaterial = _lightDesign != null && _lightDesign.soulFishMaterial != null
                          ? _lightDesign.soulFishMaterial : material;
+        // (Its look — the Soul Fish Preset — goes on in WriteFishLook, every frame.)
 
         // The Boat Stone Scale, taking the place of a Designation Scale on the boat's faces — the
         // same per-renderer override a placed lollipop's Texture Scale Override writes.
@@ -165,7 +183,89 @@ public class BoatDesignModel : MonoBehaviour, IInstancedLight
             var wears = part == BoatDesignBuilder.Part.SoulFish ? fishMaterial : material;
             if (renderer.sharedMaterial != wears) renderer.sharedMaterial = wears;
             WriteStoneScale(renderer, stoneScale);
+
+            // The soul fish gets its own outer glow (Brightness Glow Controller › Soul Fish Glow).
+            if (part == BoatDesignBuilder.Part.SoulFish &&
+                (renderer.renderingLayerMask & RendererPresetEntry.SoulFishGlowLayerDefault) == 0)
+                renderer.renderingLayerMask |= RendererPresetEntry.SoulFishGlowLayerDefault;
         }
+
+        WriteFishLook();
+        WriteBoatLook();
+    }
+
+    // ── The boat's own material ──
+    // The Boat Material preset's stone, pushed into the stone arrays' boat slot (which a boat wearing
+    // a preset bakes its faces as), and its Soul Light written onto every part but the fish, for
+    // LevelSelectBoatShader. Every frame, so the Boat Material Tuner's Apply Live shows straight away.
+
+    StoneType _pushedStone;   // the stone this boat last handed the slot, so it only clears its own
+
+    void WriteBoatLook()
+    {
+        var look = _lightDesign != null ? BoatMaterialPreset.Resolve(_lightDesign.boatMaterialPreset) : null;
+        if (look == null)
+        {
+            LetGoOfBoatStone();
+            return;
+        }
+
+        // While a boat is shown on its own, it is the one whose stone the slot shows.
+        if (_alone || s_aloneShowing <= 0)
+        {
+            RiverRunShadingSettings.BoatStone = look.stone;
+            _pushedStone = look.stone;
+        }
+
+        Vector3 centre = BoatDesignBuilder.SoulFishHeadCentre(_lightDesign);
+        var     soul   = new Vector4(centre.x, centre.y, centre.z,
+                                     _lightDesign.boatMastTop == BoatTop.SoulFish && SoulOnBoat ? 1f : 0f);
+
+        _block ??= new MaterialPropertyBlock();
+        foreach (var pair in _parts)
+        {
+            if (pair.Key == BoatDesignBuilder.Part.SoulFish || pair.Value == null) continue;
+            if (!pair.Value.TryGetComponent<MeshRenderer>(out var renderer)) continue;
+
+            renderer.GetPropertyBlock(_block);
+            look.ApplyTo(_block, soul);
+            renderer.SetPropertyBlock(_block);
+        }
+    }
+
+    void LetGoOfBoatStone()
+    {
+        if (_pushedStone != null && RiverRunShadingSettings.BoatStone == _pushedStone)
+            RiverRunShadingSettings.BoatStone = null;
+        _pushedStone = null;
+    }
+
+    // ── The soul fish's look ──
+    // The Soul Fish Preset's values, written onto the fish's renderer for SoulFishShader. Every
+    // frame (Update runs in edit mode too, whenever the tuner asks for a refresh), so the Soul Fish
+    // Material Tuner's Apply Live shows straight away and nothing has to be pushed by hand.
+
+    void Update()
+    {
+        WriteFishLook();
+        WriteBoatLook();
+        BoatMaterialPreset.PushDebugView();   // TEMP — Gizmo Manager's Boat Light view
+    }
+
+    void WriteFishLook()
+    {
+        if (_lightDesign == null || _lightDesign.boatMastTop != BoatTop.SoulFish) return;
+        var fish = PartTransform(BoatDesignBuilder.Part.SoulFish);
+        if (fish == null || !fish.TryGetComponent<MeshRenderer>(out var renderer)) return;
+
+        // The head in the fish's own space — its parts are built at this object's origin.
+        Vector3 centre = BoatDesignBuilder.SoulFishHeadCentre(_lightDesign);
+        float   radius = _lightDesign.soulFishHeadRadius * Mathf.Max(0.001f, _lightDesign.boatOverallScale);
+
+        _block ??= new MaterialPropertyBlock();
+        renderer.GetPropertyBlock(_block);
+        SoulFishPreset.Resolve(_lightDesign.soulFishPreset).ApplyTo(_block, new Vector4(centre.x, centre.y, centre.z, radius));
+        renderer.SetPropertyBlock(_block);
     }
 
     static readonly int StoneScaleId = Shader.PropertyToID("_RiverRunTextureScaleOverride");

@@ -928,21 +928,22 @@ public partial class LevelDesigner
         var    walkwayOcc = new List<string>();
         var    bridgeOcc  = new List<string>();
         var    archwayOcc = new List<string>();
-        var    rimWallOcc = new List<string>();
         var    walkwayStyles = new List<OcclusionStyle>();
         var    bridgeStyles  = new List<OcclusionStyle>();
         var    archwayStyles = new List<OcclusionStyle>();
-        var    rimWallStyles = new List<OcclusionStyle>();
         var    walkways = WalkwaysFor(record, walkwayOcc, walkwayStyles);
         var    bridgePresets  = new List<UnityEngine.Object>();   // for the Designer Overlay's Preset line
         var    archwayPresets = new List<UnityEngine.Object>();
         var    piecePresets   = new Dictionary<string, UnityEngine.Object[]>();
         var    bridges  = BridgesFor(record, bridgeOcc, bridgeStyles, bridgePresets);
         var    archways = ArchwaysFor(record, archwayOcc, archwayStyles, archwayPresets);
-        var    rimWalls = RimWallsFor(record, rimWallOcc, rimWallStyles);
         var    flats    = WalkwayFlatsFor(record);
         var    poolAtStart = RimWallPoolAt(record, false);
         var    poolAtEnd   = RimWallPoolAt(record, true);
+
+        // Rim walls: each stretch a piece of its own, in its own material, fading on its own
+        // (LevelDesigner.RimWallPresets.cs). Never in the shared piece.
+        RefreshRimWallPieces(record, profile, centres, forwards, flats, poolAtStart, poolAtEnd);
 
         // Each one ticked for Occlusion is built as a mesh of its own, so it fades on its own;
         // the rest share the one piece.
@@ -977,17 +978,9 @@ public partial class LevelDesigner
             archways.RemoveAt(i);
             archwayPresets.RemoveAt(i);
         }
-        for (int i = rimWalls.Count - 1; i >= 0; i--)
-        {
-            if (rimWallOcc[i] == null) continue;
-            pieces.Add((OcclusionPieceName(name, rimWallOcc[i]), RiverMeshBuilder.BuildWalkways(
-                profile, centres, forwards, null, flats, MeshEdge, StoneShadingForBuild,
-                null, null, new[] { rimWalls[i] }, poolAtStart, poolAtEnd), rimWallStyles[i]));
-            rimWalls.RemoveAt(i);
-        }
         RefreshOcclusionPieces(record, name + OcclusionPiecePrefix, pieces, piecePresets);
 
-        if (walkways.Count == 0 && bridges.Count == 0 && archways.Count == 0 && rimWalls.Count == 0)
+        if (walkways.Count == 0 && bridges.Count == 0 && archways.Count == 0)
         {
             if (existing != null) Undo.DestroyObjectImmediate(existing.gameObject);
             record.walkwaysMeshAssetName = null;
@@ -997,7 +990,7 @@ public partial class LevelDesigner
 
         var mesh = SaveGeneratedMesh(name, RiverMeshBuilder.BuildWalkways(
             profile, centres, forwards, walkways, flats, MeshEdge,
-            StoneShadingForBuild, bridges, archways, rimWalls, poolAtStart, poolAtEnd),
+            StoneShadingForBuild, bridges, archways),
             bridgePresets.Concat(archwayPresets).ToArray());
         if (mesh == null) return;
 

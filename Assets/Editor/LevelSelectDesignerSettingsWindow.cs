@@ -150,6 +150,8 @@ public static class LevelSelectDesignerSettings
     public static bool  ShowPlaytestBoat  { get => GetB("ShowPlaytestBoat", true);       set => SetB("ShowPlaytestBoat", value); }
     public static float PlaytestBoatOpacity { get => GetF("PlaytestBoatOpacity", 1f);    set => SetF("PlaytestBoatOpacity", value); }
     public static Color PlaytestBoatColour{ get => GetRGB("PlaytestBoatColour", new Color(0.45f, 0.85f, 1f)); set => SetRGB("PlaytestBoatColour", value); }
+    public static bool  ShowLiveBoat      { get => GetB("ShowLiveBoat", true);           set => SetB("ShowLiveBoat", value); }
+    public static float LiveBoatOpacity   { get => GetF("LiveBoatOpacity", 1f);          set => SetF("LiveBoatOpacity", value); }
 
     // ── Junctions ──
     public static bool  ShowJunctions     { get => GetB("ShowJunctions", true);          set => SetB("ShowJunctions", value); }
@@ -293,6 +295,7 @@ public static class LevelSelectDesignerSettings
     public static bool  ShowPortholes         { get => GetB("ShowPortholes",         true); set => SetB("ShowPortholes",         value); }
     public static bool  ShowFogZones          { get => GetB("ShowFogZones",          true); set => SetB("ShowFogZones",          value); }
     public static bool  ShowPerches           { get => GetB("ShowPerches",           true); set => SetB("ShowPerches",           value); }
+    public static bool  ShowLightingZones     { get => GetB("ShowLightingZones",     true); set => SetB("ShowLightingZones",     value); }
 
     // Each element type's opacity on the map (Pipes' is PipeOpacity, above).
     public static float SoulRoutesOpacity       { get => GetF("SoulRoutesOpacity",       1f); set => SetF("SoulRoutesOpacity",       value); }
@@ -311,6 +314,7 @@ public static class LevelSelectDesignerSettings
     public static float PortholesOpacity        { get => GetF("PortholesOpacity",        1f); set => SetF("PortholesOpacity",        value); }
     public static float FogZonesOpacity         { get => GetF("FogZonesOpacity",         1f); set => SetF("FogZonesOpacity",         value); }
     public static float PerchesOpacity          { get => GetF("PerchesOpacity",          1f); set => SetF("PerchesOpacity",          value); }
+    public static float LightingZonesOpacity    { get => GetF("LightingZonesOpacity",    1f); set => SetF("LightingZonesOpacity",    value); }
 
     // ── Navigation ──
     public static bool  InvertPanX        { get => GetB("InvertPanX", false);            set => SetB("InvertPanX", value); }
@@ -319,6 +323,10 @@ public static class LevelSelectDesignerSettings
     // ── Editing ──
     // Seconds a value field waits after its last edit before what it shapes rebuilds.
     public static float RebuildDelay      { get => Mathf.Max(0f, GetF("RebuildDelay", 0.35f)); set => SetF("RebuildDelay", Mathf.Max(0f, value)); }
+
+    // ── Playtesting ──
+    // On, a playtest opens the GameTesterTool window as it launches; off, it launches without it.
+    public static bool  PlaytestOpensGameTester { get => GetB("PlaytestOpensGameTester", true); set => SetB("PlaytestOpensGameTester", value); }
 
     const string Prefix = "LSD_Settings_";
 
@@ -360,7 +368,7 @@ public class LevelSelectDesignerSettingsWindow : EditorWindow
     {
         "Landscape", "Node Dots", "Junctions",
         "Rivers", "Arenas", "Soul Routes", "Gizmo Visibility",
-        "Pipes", "Walls", "Navigation", "Editing", "Fog", "Camera",
+        "Pipes", "Walls", "Navigation", "Editing", "Fog", "Camera", "Playtesting",
     };
 
     const string SectionPref = "LSD_Settings_Section";
@@ -401,6 +409,7 @@ public class LevelSelectDesignerSettingsWindow : EditorWindow
             case 10: DrawEditing();   break;
             case 11: DrawFog();       break;
             case 12: DrawCamera();    break;
+            case 13: DrawPlaytesting(); break;
         }
 
         EditorGUILayout.EndScrollView();
@@ -778,6 +787,9 @@ public class LevelSelectDesignerSettingsWindow : EditorWindow
         Row("Playtest Boat", "The second boat, where Play From Playtest Position starts the boat.",
             LevelSelectDesignerSettings.ShowPlaytestBoat, v => LevelSelectDesignerSettings.ShowPlaytestBoat = v,
             LevelSelectDesignerSettings.PlaytestBoatOpacity, v => LevelSelectDesignerSettings.PlaytestBoatOpacity = v);
+        Row("Live Boat", "In Play: where the boat is right now, facing the way it faces.",
+            LevelSelectDesignerSettings.ShowLiveBoat, v => LevelSelectDesignerSettings.ShowLiveBoat = v,
+            LevelSelectDesignerSettings.LiveBoatOpacity, v => LevelSelectDesignerSettings.LiveBoatOpacity = v);
 
         Header("Rivers");
         Row("River Outlines", "Every river edge: both sides of each run's rims, and the rings round each pool.",
@@ -941,6 +953,9 @@ public class LevelSelectDesignerSettingsWindow : EditorWindow
         Row("Perches",            "Standalone angel perch markers on the map.",
             LevelSelectDesignerSettings.ShowPerches,          v => LevelSelectDesignerSettings.ShowPerches          = v,
             LevelSelectDesignerSettings.PerchesOpacity,       v => LevelSelectDesignerSettings.PerchesOpacity       = v);
+        Row("Lighting Zones",     "Lighting zone bulbs on the map, and the picked zone's Fade and Outer Radius.",
+            LevelSelectDesignerSettings.ShowLightingZones,    v => LevelSelectDesignerSettings.ShowLightingZones    = v,
+            LevelSelectDesignerSettings.LightingZonesOpacity, v => LevelSelectDesignerSettings.LightingZonesOpacity = v);
     }
 
     static void DrawPipes()
@@ -1080,6 +1095,14 @@ public class LevelSelectDesignerSettingsWindow : EditorWindow
                 "0 = rebuild on every step. Toggles, dropdowns and buttons always rebuild at once."),
             LevelSelectDesignerSettings.RebuildDelay);
         if (EditorGUI.EndChangeCheck()) LevelSelectDesignerSettings.RebuildDelay = delay;
+    }
+
+    static void DrawPlaytesting()
+    {
+        Toggle("Open GameTesterTool", "On, Playtest opens the GameTesterTool window as it launches the level. " +
+                                      "Off, the playtest launches the same way without opening it.",
+               LevelSelectDesignerSettings.PlaytestOpensGameTester,
+               v => LevelSelectDesignerSettings.PlaytestOpensGameTester = v);
     }
 
     static void DrawRiverStructures()

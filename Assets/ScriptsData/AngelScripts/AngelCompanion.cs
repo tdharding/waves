@@ -41,7 +41,7 @@ using UnityEngine;
 // same arrangement CreepGuyAniCtrl uses. Never CrossFade: its duration is normalised to the
 // SOURCE clip's length, so a long flight cycle would stretch the blend past the whole descent.
 [DisallowMultipleComponent]
-public class AngelCompanion : MonoBehaviour
+public class AngelCompanion : MonoBehaviour, IInstancedLight
 {
     [Header("References")]
     [Tooltip("Animator holding AngelFlying1 / AngelLanding / AngelPerched. Found in children if unset.")]
@@ -327,6 +327,62 @@ public class AngelCompanion : MonoBehaviour
         if (talkCamera != null) talkCamera.gameObject.SetActive(false);
     }
 
+    // ── Light point: she registers as an instanced light (InstancedLightManager) at the middle of
+    // her body, radius from the world's Effects Preset › Angel Light Point Radius (0 = none; no
+    // Effects Preset = no light). ──
+
+    Renderer[] _lightRenderers;
+    LevelSelectDataController _worldController;
+    float _nextWorldProbe;
+
+    float LightPointRadius
+    {
+        get
+        {
+            if (_worldController == null && Time.unscaledTime >= _nextWorldProbe)
+            {
+                _nextWorldProbe  = Time.unscaledTime + 2f;
+                _worldController = FindFirstObjectByType<LevelSelectDataController>();
+            }
+            var data    = _worldController != null ? _worldController.DesignerData : null;
+            var effects = data != null ? EffectsPreset.Showing(data.effectsPreset) : null;
+            return effects != null ? effects.angelLightPointRadius : 0f;
+        }
+    }
+
+    void OnEnable()  => InstancedLightManager.Register(this);
+    void OnDisable() => InstancedLightManager.Unregister(this);
+
+    public Vector3 InstLightPosition
+    {
+        get
+        {
+            if (_lightRenderers == null) _lightRenderers = GetComponentsInChildren<Renderer>(true);
+            bool any = false;
+            Bounds b = default;
+            foreach (var r in _lightRenderers)
+            {
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            return any ? b.center : transform.position;
+        }
+    }
+
+    public float InstLightRadius => LightPointRadius;
+
+    public float InstLightBrightness
+    {
+        get
+        {
+            var data    = _worldController != null ? _worldController.DesignerData : null;
+            var effects = data != null ? EffectsPreset.Showing(data.effectsPreset) : null;
+            return effects != null ? effects.angelLightPointBrightness : 1f;
+        }
+    }
+
+    public bool InstLightActive => this != null && isActiveAndEnabled && LightPointRadius > 0f;
+
     void Start()
     {
         _timer = RandomBetween(flightTimeMin, flightTimeMax);
@@ -379,6 +435,13 @@ public class AngelCompanion : MonoBehaviour
         // Back to the animation's own pose unless perched asks for a turn this frame.
         _boneYawWanted = 0f;
         _boneLooking   = false;
+
+        // Someone else is flying her (the rescue, BoatKnockOff): nothing of her own moves her.
+        if (_scripted)
+        {
+            TurnBone(dt);
+            return;
+        }
 
         // The eight trails the boat whatever she is doing — except while a turret holds her in
         // flight, when she is held where she is and the eight she is riding has to hold with her.
@@ -1076,6 +1139,58 @@ public class AngelCompanion : MonoBehaviour
         CutToTalkCamera(true);
         PlayState(talkingState);
         return true;
+    }
+
+    // ── Scripted flight (the rescue) ──
+    // BoatKnockOff flies her down to the soul and back to the boat. While it does, her own
+    // flying, perching and talking are all held, and she plays her flying animation.
+
+    bool _scripted;
+
+    /// <summary>True while something else is flying her.</summary>
+    public bool InScriptedFlight => _scripted;
+
+    /// <summary>
+    /// Hands her over to be flown by someone else. False while a conversation is up — she is not
+    /// pulled out of one.
+    /// </summary>
+    public bool BeginScriptedFlight()
+    {
+        if (_externalTalk || _mood == Mood.Talking) return false;
+
+        _scripted          = true;
+        _holdingStart      = false;
+        _priorityWaitPerch = null;
+        _arcRadius         = 0f;
+        _followVelocity    = Vector3.zero;
+        PlayState(flyingState);
+        return true;
+    }
+
+    /// <summary>Puts her at <paramref name="position"/>, facing the way she moved to get there.</summary>
+    public void ScriptedMoveTo(Vector3 position, float dt)
+    {
+        if (!_scripted) return;
+        Vector3 before = transform.position;
+        transform.position = position;
+        FaceTravel(position - before, dt);
+    }
+
+    /// <summary>Puts her at <paramref name="position"/> at once, facing <paramref name="facing"/>.</summary>
+    public void ScriptedPlace(Vector3 position, Vector3 facing)
+    {
+        if (!_scripted) return;
+        transform.position = position;
+        SnapFacing(facing);
+    }
+
+    /// <summary>Gives her back: she climbs from wherever she was left to her place in the flight.</summary>
+    public void EndScriptedFlight()
+    {
+        if (!_scripted) return;
+        _scripted = false;
+        _perch    = null;
+        BeginTakeOff();
     }
 
     /// <summary>Ends a conversation the scene started, and puts back what it took.</summary>

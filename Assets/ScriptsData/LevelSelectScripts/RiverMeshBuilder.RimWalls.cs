@@ -36,6 +36,314 @@ public static partial class RiverMeshBuilder
         public int     side;        // +1 the run's right, -1 its left
         public float   height;
         public float   thickness;   // share of the rim's width, 1 the whole rim
+
+        /// <summary>Round holes cut straight across it, each placed from a node of its stretch. Null for none.</summary>
+        public List<RimWallHole> holes;
+    }
+
+    /// <summary>
+    /// A porthole asked for on a rim wall: a round hole cut straight across the wall's thickness,
+    /// as a wall node's porthole is.
+    /// </summary>
+    public struct RimWallHole
+    {
+        /// <summary>On a run, the node it is placed from, in the run's own space. Unused on a pool.</summary>
+        public Vector3 node;
+
+        /// <summary>On a run, how far along the wall from its node; on a pool, how far round the
+        /// wall clockwise (seen from above) from its north point.</summary>
+        public float   along;
+
+        public float   radius;
+
+        /// <summary>Its centre, up from the rim top.</summary>
+        public float   height;
+
+        /// <summary>Which porthole of its list it is — the Designer Overlay numbers it so.</summary>
+        public int     index;
+    }
+
+    /// <summary>A porthole where the wall keeps it: along the wall, its radius and its centre's height over the rim.</summary>
+    public struct PlacedRimWallHole
+    {
+        public float along;
+        public float radius;
+        public float height;
+        public int   index;
+    }
+
+    // Points round each porthole's half circle, as a wall's.
+    private const int RimWallHoleSteps = 16;
+
+    // How close to the wall's ends, foot, top or another porthole a porthole may come: this much,
+    // or this share of the wall's height when more.
+    private const float RimWallHoleMargin      = 0.004f;
+    private const float RimWallHoleMarginShare = 0.02f;
+
+    /// <summary>
+    /// One stretch of rim wall as a line of cross lines, measured along the middle of its foot
+    /// seen from above: where a porthole or carving on it goes, and what the builder cuts
+    /// portholes into. The designer asks it where features sit (the Designer Overlay, carvings,
+    /// the Preset Editor's handles), so they land exactly where the wall is built.
+    /// </summary>
+    public sealed class RimWallLine
+    {
+        internal readonly List<RimWallStation> st;
+        internal readonly bool                 loop;
+        internal readonly float                height;
+        internal float[]                       along;     // at each station, and once more round a loop's closing span
+
+        // A run's line keys its stations by arc along the run's centreline, so a node finds its
+        // place on it; a pool's by angle times the middle radius, repeating every turn.
+        internal System.Func<Vector3, float> keyOf;
+        internal float period;
+        internal float northKey;
+
+        /// <summary>The portholes the wall keeps, in order along it.</summary>
+        public List<PlacedRimWallHole> Holes = new List<PlacedRimWallHole>();
+
+        public bool  Loop   => loop;
+        public float Length { get; private set; }
+
+        internal RimWallLine(List<RimWallStation> stations, bool loop, float height)
+        {
+            st          = stations;
+            this.loop   = loop;
+            this.height = height;
+            Measure();
+        }
+
+        private static Vector3 Mid(RimWallStation s) => (s.inner + s.outer) * 0.5f;
+
+        private static float Flat(Vector3 a, Vector3 c)
+        {
+            float x = c.x - a.x, z = c.z - a.z;
+            return Mathf.Sqrt(x * x + z * z);
+        }
+
+        private void Measure()
+        {
+            int n = st.Count;
+            along = new float[n + 1];
+            for (int k = 1; k < n; k++) along[k] = along[k - 1] + Flat(Mid(st[k - 1]), Mid(st[k]));
+            along[n] = loop && n > 1 ? along[n - 1] + Flat(Mid(st[n - 1]), Mid(st[0])) : along[Mathf.Max(0, n - 1)];
+            Length = along[n];
+        }
+
+        private int Spans => loop ? st.Count : st.Count - 1;
+
+        private RimWallStation Next(int k) => st[(k + 1) % st.Count];
+
+        private float NextKey(int k) => k + 1 < st.Count ? st[k + 1].key : st[0].key + period;
+
+        /// <summary>How far along the wall a key is — past either end, carried straight on.</summary>
+        internal float AlongAtKey(float key)
+        {
+            int n = st.Count;
+            if (n == 0) return 0f;
+            if (period > 0f) key = st[0].key + Mathf.Repeat(key - st[0].key, period);
+            if (key <= st[0].key || n == 1) return along[0] + (key - st[0].key);
+
+            for (int k = 0; k < Spans; k++)
+            {
+                float ka = st[k].key, kb = NextKey(k);
+                if (key > kb) continue;
+                float t = kb - ka > 1e-9f ? (key - ka) / (kb - ka) : 0f;
+                return Mathf.Lerp(along[k], along[k + 1], t);
+            }
+            return Length + (key - NextKey(Spans - 1));
+        }
+
+        /// <summary>The key that far along the wall — the reverse of <see cref="AlongAtKey"/>.</summary>
+        internal float KeyAtAlong(float a)
+        {
+            int n = st.Count;
+            if (n == 0) return 0f;
+            if (a <= 0f || n == 1) return st[0].key + a;
+            for (int k = 0; k < Spans; k++)
+            {
+                if (a > along[k + 1]) continue;
+                float span = along[k + 1] - along[k];
+                float t    = span > 1e-9f ? (a - along[k]) / span : 0f;
+                return Mathf.Lerp(st[k].key, NextKey(k), t);
+            }
+            return NextKey(Spans - 1) + (a - Length);
+        }
+
+        /// <summary>
+        /// Where a feature placed from <paramref name="node"/> (a run's) at <paramref name="offsetAlong"/>
+        /// is along the wall. On a pool the node is unused and the offset is round the wall
+        /// clockwise from its north point.
+        /// </summary>
+        public float AlongOf(Vector3 node, float offsetAlong) =>
+            keyOf != null ? AlongAtKey(keyOf(node)) + offsetAlong
+                          : AlongAtKey(northKey - offsetAlong);
+
+        /// <summary>The offset that puts a feature placed from <paramref name="node"/> at <paramref name="a"/> along the wall.</summary>
+        public float OffsetOf(Vector3 node, float a) =>
+            keyOf != null ? a - AlongAtKey(keyOf(node))
+                          : Mathf.Repeat(northKey - KeyAtAlong(a), Mathf.Max(period, 1e-6f));
+
+        /// <summary>The cross line that far along the wall, between the two either side of it.</summary>
+        internal RimWallStation StationAtAlong(float a)
+        {
+            int n = st.Count;
+            if (loop) a = Mathf.Repeat(a, Mathf.Max(Length, 1e-6f));
+            else      a = Mathf.Clamp(a, 0f, Length);
+
+            for (int k = 0; k < Spans; k++)
+            {
+                if (a > along[k + 1] && k < Spans - 1) continue;
+                float span = along[k + 1] - along[k];
+                float t    = span > 1e-9f ? Mathf.Clamp01((a - along[k]) / span) : 0f;
+                var   p = st[k];
+                var   q = Next(k);
+                return new RimWallStation
+                {
+                    inner = Vector3.Lerp(p.inner, q.inner, t),
+                    outer = Vector3.Lerp(p.outer, q.outer, t),
+                    top   = Mathf.Lerp(p.top, q.top, t),
+                    rim   = Mathf.Lerp(p.rim, q.rim, t),
+                    key   = Mathf.Lerp(p.key, k + 1 < n ? q.key : q.key + period, t),
+                };
+            }
+            return st[n - 1];
+        }
+
+        /// <summary>
+        /// The wall that far along it: the foot of the face toward the river and of the face away
+        /// from it (their heights are the rim's under them), the rim top's height there, and the
+        /// way out, away from the river, flat.
+        /// </summary>
+        public void Frame(float a, out Vector3 inner, out Vector3 outer, out float rim, out Vector3 outward)
+        {
+            var s = StationAtAlong(a);
+            inner = s.inner;
+            outer = s.outer;
+            rim   = s.rim;
+            outward = outer - inner;
+            outward.y = 0f;
+            if (outward.sqrMagnitude < 1e-12f)
+            {
+                Vector3 run = Tangent(a);
+                outward = new Vector3(run.z, 0f, -run.x);
+            }
+            outward.Normalize();
+        }
+
+        /// <summary>The way the wall runs that far along it, flat.</summary>
+        public Vector3 Tangent(float a)
+        {
+            Vector3 p = Mid(StationAtAlong(a - 0.001f)), q = Mid(StationAtAlong(a + 0.001f));
+            Vector3 d = q - p;
+            d.y = 0f;
+            return d.sqrMagnitude < 1e-12f ? Vector3.forward : d.normalized;
+        }
+
+        /// <summary>How far along the wall the point on its middle nearest <paramref name="p"/> is, seen from above.</summary>
+        public float Nearest(Vector3 p)
+        {
+            float best = float.MaxValue, at = 0f;
+            for (int k = 0; k < Spans; k++)
+            {
+                Vector3 a = Mid(st[k]), d = Mid(Next(k)) - a;
+                float len2 = d.x * d.x + d.z * d.z;
+                float t    = len2 < 1e-12f ? 0f : Mathf.Clamp01(((p.x - a.x) * d.x + (p.z - a.z) * d.z) / len2);
+                float px = a.x + d.x * t - p.x, pz = a.z + d.z * t - p.z;
+                float dd = px * px + pz * pz;
+                if (dd >= best) continue;
+                best = dd;
+                at   = Mathf.Lerp(along[k], along[k + 1], t);
+            }
+            return at;
+        }
+
+        /// <summary>
+        /// A porthole's outline on one face — toward the river, or the <paramref name="back"/>
+        /// one — in the line's own space, closed.
+        /// </summary>
+        public Vector3[] HoleOutline(PlacedRimWallHole h, bool back, int steps = 32)
+        {
+            var pts = new Vector3[steps + 1];
+            for (int i = 0; i <= steps; i++)
+            {
+                float turn = Mathf.PI * 2f * i / steps;
+                float a = h.along + Mathf.Cos(turn) * h.radius;
+                Frame(a, out var inner, out var outer, out float rim, out _);
+                Vector3 at = back ? outer : inner;
+                at.y = rim + h.height + Mathf.Sin(turn) * h.radius;
+                pts[i] = at;
+            }
+            return pts;
+        }
+
+        /// <summary>
+        /// Puts the asked-for portholes where the wall can keep them: each within the wall's
+        /// height and clear of its ends, any that would cut into one before it left out. A pool's
+        /// stretch keeps only those whose middle falls on it (the rest are on another stretch, or
+        /// in a river's mouth); a run's are slid in from past its ends.
+        /// </summary>
+        internal void Resolve(List<(float along, float radius, float height, int index)> asked, bool onlyOnIt)
+        {
+            Holes.Clear();
+            if (asked == null || asked.Count == 0 || st.Count < 2) return;
+
+            float h  = Mathf.Max(height, RimWallMinHeight);
+            float mg = Mathf.Max(RimWallHoleMargin, h * RimWallHoleMarginShare);
+
+            asked.Sort((p, q) => p.along.CompareTo(q.along));
+            foreach (var (a0, r0, y0, index) in asked)
+            {
+                if (onlyOnIt && (a0 < 0f || a0 > Length)) continue;
+
+                float r = Mathf.Min(r0, (h - 2f * mg) * 0.5f, (Length - 2f * mg) * 0.5f);
+                if (r < 0.001f) continue;
+
+                float y = Mathf.Clamp(y0, r + mg, h - r - mg);
+                float a = Mathf.Clamp(a0, r + mg, Length - r - mg);
+                if (Holes.Count > 0)
+                {
+                    var last = Holes[Holes.Count - 1];
+                    if (a - r < last.along + last.radius + mg) continue;
+                }
+                Holes.Add(new PlacedRimWallHole { along = a, radius = r, height = y, index = index });
+            }
+        }
+
+        /// <summary>
+        /// The cross lines the builder lays the wall along: this line's own, and round each
+        /// porthole's circle at even turns — any of the line's own a hair from one of those left
+        /// out, so no face comes out a sliver. Each with how far along the wall it is.
+        /// </summary>
+        internal void WithHoles(out List<RimWallStation> stations, out List<float> at)
+        {
+            stations = new List<RimWallStation>();
+            at       = new List<float>();
+            if (Holes.Count == 0)
+            {
+                stations.AddRange(st);
+                for (int k = 0; k < st.Count; k++) at.Add(along[k]);
+                return;
+            }
+
+            var extra = new List<float>();
+            foreach (var hole in Holes)
+                for (int k = 0; k <= RimWallHoleSteps; k++)
+                    extra.Add(hole.along - hole.radius * Mathf.Cos(Mathf.PI * k / RimWallHoleSteps));
+
+            const float Merge = 0.002f;
+            var list = new List<(float a, RimWallStation s)>();
+            for (int k = 0; k < st.Count; k++)
+            {
+                bool near = false;
+                foreach (float e in extra) near |= Mathf.Abs(e - along[k]) < Merge;
+                if (!near) list.Add((along[k], st[k]));
+            }
+            foreach (float e in extra) list.Add((e, StationAtAlong(e)));
+            list.Sort((p, q) => p.a.CompareTo(q.a));
+
+            foreach (var (a, s) in list) { at.Add(a); stations.Add(s); }
+        }
     }
 
     /// <summary>
@@ -76,13 +384,19 @@ public static partial class RiverMeshBuilder
     private const int RimWallFacePart   = 1;
     private const int RimWallBuriedPart = 2;
 
+    // The inside of a porthole — its own part, so it meets the wall's faces at a seam.
+    private const int RimWallPortholePart = 4;
+
     // A cross line of a wall: its foot on the river's side and on the far side, each on the rim's
-    // own surface, and the height of its top.
-    private struct RimWallStation
+    // own surface, the height of its top and of the rim top under it, and where it is along the
+    // line it was laid down by (arc on a run, angle round a pool) — see RimWallLine.
+    internal struct RimWallStation
     {
         public Vector3 inner;
         public Vector3 outer;
         public float   top;
+        public float   rim;
+        public float   key;
     }
 
     // How far below the rim top the rim's surface is, this far out from the channel edge — 0
@@ -98,16 +412,38 @@ public static partial class RiverMeshBuilder
                                      RimWallPool poolAtStart, RimWallPool poolAtEnd,
                                      RiverRunShadingSettings shading)
     {
+        var line = RunLine(grid, wall, poolAtStart, poolAtEnd);
+        if (line == null) return;
+
+        b.NextLabel = "Rim Wall";
+        BuildRimWallBox(b, line, shading);
+        b.NextLabel = null;
+    }
+
+    /// <summary>
+    /// A run's stretch of rim wall as the builder lays it down, with its portholes placed — for
+    /// the designer to find where its portholes and carvings are. Null where nothing is built.
+    /// </summary>
+    public static RimWallLine RunRimWallLine(RiverProfile profile, IList<Vector3> centres, IList<Vector3> forwards,
+                                             float edge, RimWall wall, RimWallPool poolAtStart, RimWallPool poolAtEnd)
+    {
+        if (profile == null || centres == null || forwards == null || centres.Count < 2) return null;
+        var grid = new RunGrid(profile, centres, forwards, Mathf.Max(edge, 0.005f));
+        return grid.Rings < 2 ? null : RunLine(grid, wall, poolAtStart, poolAtEnd);
+    }
+
+    private static RimWallLine RunLine(RunGrid grid, RimWall wall, RimWallPool poolAtStart, RimWallPool poolAtEnd)
+    {
         var   profile = grid.profile;
         float rim     = profile.rimWidth;
-        if (rim <= 0.0001f) return;
+        if (rim <= 0.0001f) return null;
 
         int side = wall.side >= 0 ? 1 : -1;
 
         float s0 = ArcOnCentreline(grid, wall.from);
         float s1 = ArcOnCentreline(grid, wall.to);
         if (s0 > s1) (s0, s1) = (s1, s0);
-        if (s1 - s0 < 1e-4f) return;
+        if (s1 - s0 < 1e-4f) return null;
 
         float thickness = Mathf.Clamp(wall.thickness, RimWallMinThickness, 1f);
         float height    = Mathf.Max(wall.height, RimWallMinHeight);
@@ -125,7 +461,7 @@ public static partial class RiverMeshBuilder
             Vector3 outer = w.c + d * (w.halfOuter - inset);
             inner.y = rimY - fallIn;
             outer.y = rimY - fallOut;
-            stations.Add(new RimWallStation { inner = inner, outer = outer, top = rimY + height });
+            stations.Add(new RimWallStation { inner = inner, outer = outer, top = rimY + height, rim = rimY, key = s });
         }
 
         Add(s0);
@@ -133,18 +469,37 @@ public static partial class RiverMeshBuilder
             if (grid.arc[j] > s0 + 1e-4f && grid.arc[j] < s1 - 1e-4f) Add(grid.arc[j]);
         Add(s1);
 
-        // Carried on into a pool the run stops short of, when the wall reaches that end.
+        // Carried on into a pool the run stops short of, when the wall reaches that end. Keyed
+        // on past the run's end by how far it reaches, so a node's place on the line holds.
+        float Reach(RimWallStation p, RimWallStation q)
+        {
+            Vector3 d = (p.inner + p.outer - q.inner - q.outer) * 0.5f;
+            d.y = 0f;
+            return d.magnitude;
+        }
+
         int last = grid.Rings - 1;
         if (poolAtStart.present && s0 <= grid.arc[0] + 1e-4f &&
             IntoPool(grid, 0, -1, side, inset, height, fallIn, fallOut, thickness, poolAtStart, out var into))
+        {
+            into.key = s0 - Reach(into, stations[0]);
             stations.Insert(0, into);
+        }
         if (poolAtEnd.present && s1 >= grid.arc[last] - 1e-4f &&
             IntoPool(grid, last, 1, side, inset, height, fallIn, fallOut, thickness, poolAtEnd, out into))
+        {
+            into.key = s1 + Reach(into, stations[stations.Count - 1]);
             stations.Add(into);
+        }
 
-        b.NextLabel = "Rim Wall";
-        BuildRimWallBox(b, stations, false, shading);
-        b.NextLabel = null;
+        var line = new RimWallLine(stations, false, height) { keyOf = p => ArcOnCentreline(grid, p) };
+
+        var asked = new List<(float, float, float, int)>();
+        if (wall.holes != null)
+            foreach (var hole in wall.holes)
+                asked.Add((line.AlongOf(hole.node, hole.along), hole.radius, hole.height, hole.index));
+        line.Resolve(asked, false);
+        return line;
     }
 
     /// <summary>
@@ -197,7 +552,8 @@ public static partial class RiverMeshBuilder
         float step = pool.rimLift - grid.profile.RimLift;
         inner.y = pool.centre.y - fallIn + step;
         outer.y = pool.centre.y - fallOut + step;
-        station = new RimWallStation { inner = inner, outer = outer, top = pool.centre.y + height };
+        station = new RimWallStation { inner = inner, outer = outer, top = pool.centre.y + height,
+                                       rim = pool.centre.y };
         return true;
     }
 
@@ -223,10 +579,13 @@ public static partial class RiverMeshBuilder
     /// <param name="doorways">One per mouth, in the same order: true where that mouth is closed
     /// by a doorway — the wall carried across it with <paramref name="door"/>'s keyhole cut
     /// through. Null for none.</param>
+    /// <param name="holes">Its portholes, each placed round the wall clockwise from its north
+    /// point. Null for none.</param>
     public static Mesh BuildPoolRimWall(RiverProfile profile, float poolRadius, IList<PoolMouth> mouths,
                                         float height, float thickness, float edge,
                                         RiverRunShadingSettings shading = null,
-                                        IList<bool> doorways = null, PoolDoorway door = default)
+                                        IList<bool> doorways = null, PoolDoorway door = default,
+                                        IList<RimWallHole> holes = null)
     {
         var b = new MeshBuild { NextDesignation = StoneDesignation.RimWalls };
         if (profile == null || profile.rimWidth <= 0.0001f) return b.ToMesh("PoolRimWall");
@@ -243,14 +602,58 @@ public static partial class RiverMeshBuilder
         float fallIn  = RimFall(profile, inset);
         float fallOut = RimFall(profile, rim - inset);
 
-        var gaps  = new List<RimWallGap>();
         var doors = new List<PoolMouth>();
+        var lines = PoolLines(profile, poolRadius, mouths, height, thickness, edge, holes, doorways, doors);
+
+        b.NextLabel = "Rim Wall";
+        foreach (var line in lines) BuildRimWallBox(b, line, shading);
+
+        foreach (var mouth in doors)
+            BuildPoolDoorway(b, mouth, thickness, rIn, rOut, fallIn, fallOut, height, door, edge, shading);
+
+        b.NextLabel       = null;
+        b.NextKind        = 0f;
+        b.NextPart        = 0;
+        b.NextDesignation = StoneDesignation.None;
+
+        // Built with the rim top flat at y = 0, as the pool is.
+        b.ShadeSeams(null, 0f);
+        return b.ToMesh("PoolRimWall");
+    }
+
+    /// <summary>
+    /// A pool's rim wall as the builder lays it down — one line right round, or one per stretch
+    /// between the rivers' mouths — with its portholes placed, in the pool's own space. For the
+    /// designer to find where its portholes and carvings are.
+    /// </summary>
+    public static List<RimWallLine> PoolRimWallLines(RiverProfile profile, float poolRadius, IList<PoolMouth> mouths,
+                                                     float height, float thickness, float edge,
+                                                     IList<RimWallHole> holes = null)
+    {
+        if (profile == null || profile.rimWidth <= 0.0001f) return new List<RimWallLine>();
+        return PoolLines(profile, Mathf.Max(poolRadius, 0.01f), mouths, Mathf.Max(height, RimWallMinHeight),
+                         Mathf.Clamp(thickness, RimWallMinThickness, 1f), Mathf.Max(edge, 0.005f), holes, null, null);
+    }
+
+    private static List<RimWallLine> PoolLines(RiverProfile profile, float poolRadius, IList<PoolMouth> mouths,
+                                               float height, float thickness, float edge,
+                                               IList<RimWallHole> holes, IList<bool> doorways, List<PoolMouth> doors)
+    {
+        float rim     = profile.rimWidth;
+        float inset   = rim * (1f - thickness) * 0.5f;
+        float rIn     = poolRadius + inset;
+        float rOut    = poolRadius + rim - inset;
+        float rMid    = (rIn + rOut) * 0.5f;
+        float fallIn  = RimFall(profile, inset);
+        float fallOut = RimFall(profile, rim - inset);
+
+        var gaps = new List<RimWallGap>();
         if (mouths != null)
             for (int m = 0; m < mouths.Count; m++)
             {
                 if (!PoolWallGap(mouths[m], thickness, rIn, rOut, out var gap)) continue;
                 gaps.Add(gap);
-                if (doorways != null && m < doorways.Count && doorways[m]) doors.Add(mouths[m]);
+                if (doors != null && doorways != null && m < doorways.Count && doorways[m]) doors.Add(mouths[m]);
             }
         gaps.Sort((p, q) => p.innerFrom.CompareTo(q.innerFrom));
 
@@ -259,19 +662,43 @@ public static partial class RiverMeshBuilder
             inner = new Vector3(Mathf.Cos(innerAngle) * rIn,  -fallIn,  Mathf.Sin(innerAngle) * rIn),
             outer = new Vector3(Mathf.Cos(outerAngle) * rOut, -fallOut, Mathf.Sin(outerAngle) * rOut),
             top   = height,
+            rim   = 0f,
+            key   = (innerAngle + outerAngle) * 0.5f * rMid,
         };
 
-        b.NextLabel = "Rim Wall";
+        // Angles run anticlockwise seen from above from +x; north (+z) is a quarter turn round.
+        // A porthole's place is round the wall clockwise from north.
+        float period   = TwoPi * rMid;
+        float northKey = Mathf.PI * 0.5f * rMid;
+
+        RimWallLine Line(List<RimWallStation> stations, bool loop)
+        {
+            var line = new RimWallLine(stations, loop, height) { period = period, northKey = northKey };
+            var asked = new List<(float, float, float, int)>();
+            if (holes != null)
+                foreach (var hole in holes)
+                    asked.Add((line.AlongOf(Vector3.zero, hole.along), hole.radius, hole.height, hole.index));
+            line.Resolve(asked, true);
+            return line;
+        }
+
+        var lines = new List<RimWallLine>();
         if (gaps.Count == 0)
         {
+            // Right round. It starts opposite the first porthole, so none sits across where it
+            // closes on itself.
+            float start = 0f;
+            if (holes != null && holes.Count > 0)
+                start = (northKey - holes[0].along) / rMid + Mathf.PI;
+
             int n = Mathf.Max(12, Mathf.CeilToInt(TwoPi * rOut / edge));
             var ring = new List<RimWallStation>(n);
             for (int k = 0; k < n; k++)
             {
-                float a = TwoPi * k / n;
+                float a = start + TwoPi * k / n;
                 ring.Add(At(a, a));
             }
-            BuildRimWallBox(b, ring, true, shading);
+            lines.Add(Line(ring, true));
         }
         else
         {
@@ -297,21 +724,10 @@ public static partial class RiverMeshBuilder
                     float t = (float)k / steps;
                     stretch.Add(At(Mathf.Lerp(innerA, innerZ, t), Mathf.Lerp(outerA, outerZ, t)));
                 }
-                BuildRimWallBox(b, stretch, false, shading);
+                lines.Add(Line(stretch, false));
             }
         }
-
-        foreach (var mouth in doors)
-            BuildPoolDoorway(b, mouth, thickness, rIn, rOut, fallIn, fallOut, height, door, edge, shading);
-
-        b.NextLabel       = null;
-        b.NextKind        = 0f;
-        b.NextPart        = 0;
-        b.NextDesignation = StoneDesignation.None;
-
-        // Built with the rim top flat at y = 0, as the pool is.
-        b.ShadeSeams(null, 0f);
-        return b.ToMesh("PoolRimWall");
+        return lines;
     }
 
     /// <summary>
@@ -902,10 +1318,18 @@ public static partial class RiverMeshBuilder
     /// away from it, the foot standing on the rim and — unless it goes right round in a
     /// <paramref name="loop"/> — its two ends.
     /// </summary>
-    private static void BuildRimWallBox(MeshBuild b, List<RimWallStation> st, bool loop,
-                                        RiverRunShadingSettings shading)
+    ///
+    /// Portholes are cut the way a wall's are: every cross line carries each porthole's two
+    /// heights — its lower and upper edge where the circle crosses that line, both at its centre
+    /// where it doesn't — so the faces come up in bands, low to high, the same number on every
+    /// cross line, and the band inside a porthole is left open with its floor and roof laid
+    /// across the wall's thickness. Bands with no height outside a porthole lie flat and are
+    /// dropped, so no edge ends partway along another.
+    private static void BuildRimWallBox(MeshBuild b, RimWallLine line, RiverRunShadingSettings shading)
     {
-        int n = st.Count;
+        line.WithHoles(out var st, out var at);
+        bool loop = line.loop;
+        int  n    = st.Count;
         if (n < 2) return;
 
         string label = b.NextLabel;   // the foot is named nothing, so the name sits on what shows
@@ -923,6 +1347,47 @@ public static partial class RiverMeshBuilder
             oT[k] = new Vector3(oF[k].x, st[k].top, oF[k].z);
         }
 
+        // Each porthole's lower and upper edge at each cross line, the portholes taken low to
+        // high. Where a porthole is not, both sit at its centre — or, inside another porthole
+        // there, at that one's nearer edge, so the heights never cross.
+        var holes = line.Holes;
+        int m     = holes.Count;
+        var order = new List<int>();
+        for (int j = 0; j < m; j++) order.Add(j);
+        order.Sort((p, q) => holes[p].height.CompareTo(holes[q].height));
+        var rank = new int[m];   // each porthole's place low to high — ties kept apart by it
+        for (int r = 0; r < m; r++) rank[order[r]] = r;
+
+        var lo   = new float[n, m];
+        var hi   = new float[n, m];
+        var open = new bool[n, m];
+        for (int k = 0; k < n; k++)
+        {
+            for (int j = 0; j < m; j++)
+            {
+                float du = at[k] - holes[j].along, r = holes[j].radius;
+                if (Mathf.Abs(du) > r + 1e-5f) continue;
+                float hh = Mathf.Sqrt(Mathf.Max(0f, r * r - du * du));
+                float y  = st[k].rim + holes[j].height;
+                lo[k, j] = y - hh;
+                hi[k, j] = y + hh;
+                open[k, j] = true;
+            }
+            for (int j = 0; j < m; j++)
+            {
+                if (open[k, j]) continue;
+                float y = st[k].rim + holes[j].height;
+                for (int i = 0; i < m; i++)
+                    if (open[k, i])
+                        // A hair off the edge is on it, so no sliver band is left.
+                        y = rank[j] < rank[i] ? (y > lo[k, i] - 1e-3f ? lo[k, i] : y)
+                                              : (y < hi[k, i] + 1e-3f ? hi[k, i] : y);
+                lo[k, j] = hi[k, j] = y;
+            }
+        }
+
+        Vector3 Up(Vector3 foot, float y) => new Vector3(foot.x, y, foot.z);
+
         int spans = loop ? n : n - 1;
         for (int k = 0; k < spans; k++)
         {
@@ -937,12 +1402,41 @@ public static partial class RiverMeshBuilder
             b.NextKind  = Kind(s => s.rimWallTop);
             FacingQuad(b, iT[k], oT[k], oT[k2], iT[k2], Vector3.up);
 
-            b.NextPart = RimWallFacePart;
-            b.NextKind = Kind(s => s.rimWallRiverFace);
-            FacingQuad(b, iF[k], iF[k2], iT[k2], iT[k], -out3);
+            // The two faces, band by band from the foot up, each porthole's band left open.
+            foreach (bool river in new[] { true, false })
+            {
+                Vector3[] foot = river ? iF : oF;
+                Vector3[] top  = river ? iT : oT;
+                Vector3   face = river ? -out3 : out3;
 
-            b.NextKind = Kind(s => s.rimWallOuterFace);
-            FacingQuad(b, oF[k], oF[k2], oT[k2], oT[k], out3);
+                b.NextLabel = label;
+                b.NextPart  = RimWallFacePart;
+                b.NextKind  = river ? Kind(s => s.rimWallRiverFace) : Kind(s => s.rimWallOuterFace);
+
+                Vector3 fromA = foot[k], fromB = foot[k2];
+                foreach (int j in order)
+                {
+                    Vector3 toA = Up(foot[k], lo[k, j]), toB = Up(foot[k2], lo[k2, j]);
+                    FacingQuad(b, fromA, fromB, toB, toA, face);
+                    fromA = Up(foot[k], hi[k, j]);
+                    fromB = Up(foot[k2], hi[k2, j]);
+                }
+                FacingQuad(b, fromA, fromB, top[k2], top[k], face);
+            }
+
+            // The floor and roof of each porthole through this span, across the wall.
+            b.NextLabel = "Porthole";
+            b.NextPart  = RimWallPortholePart;
+            b.NextKind  = Kind(s => s.rimWallPortholes);
+            for (int j = 0; j < m; j++)
+            {
+                // Open at either end: where it is shut, floor and roof meet in one line.
+                if (!open[k, j] && !open[k2, j]) continue;
+                FacingQuad(b, Up(iF[k], lo[k, j]), Up(oF[k], lo[k, j]),
+                              Up(oF[k2], lo[k2, j]), Up(iF[k2], lo[k2, j]), Vector3.up);
+                FacingQuad(b, Up(iF[k], hi[k, j]), Up(oF[k], hi[k, j]),
+                              Up(oF[k2], hi[k2, j]), Up(iF[k2], hi[k2, j]), Vector3.down);
+            }
 
             b.NextPart  = RimWallBuriedPart;
             b.NextKind  = 0f;
@@ -960,7 +1454,23 @@ public static partial class RiverMeshBuilder
                 int     next  = k == 0 ? 1 : n - 2;
                 Vector3 along = (iF[k] + oF[k]) - (iF[next] + oF[next]);
                 along.y = 0f;
-                EmitFacingConvex(b, new List<Vector3> { iT[k], oT[k], oF[k], iF[k] }, along);
+                if (m == 0)
+                {
+                    EmitFacingConvex(b, new List<Vector3> { iT[k], oT[k], oF[k], iF[k] }, along);
+                    continue;
+                }
+
+                // With the faces' band heights along both its sides, so it meets them edge to edge.
+                var left  = new List<Vector3> { iF[k] };
+                var right = new List<Vector3> { oF[k] };
+                foreach (int j in order)
+                {
+                    left.Add(Up(iF[k], lo[k, j]));  left.Add(Up(iF[k], hi[k, j]));
+                    right.Add(Up(oF[k], lo[k, j])); right.Add(Up(oF[k], hi[k, j]));
+                }
+                left.Add(iT[k]);
+                right.Add(oT[k]);
+                DoorwayStripFace(b, left, right, along);
             }
         }
 

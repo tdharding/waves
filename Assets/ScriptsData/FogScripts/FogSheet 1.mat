@@ -55,16 +55,16 @@ Material:
     - _Curvature: 0.55
     - _EdgeShadowStrength: 0.44
     - _EdgeShadowWidth: 0.27
-    - _EdgeSoftness: 0.092
+    - _EdgeSoftness: 0.125
     - _GrainAmount: 0.19
     - _GrainScale: 1.1
     - _HeightScale: 0.1
     - _LipLight: 1.92
-    - _LipWidth: 0.132
+    - _LipWidth: 0.147
     - _Opacity: 1
     - _QueueControl: 0
     - _QueueOffset: 0
-    - _Threshold: 0.155
+    - _Threshold: 0.102
     - _Transparency: 0.02
     - _UndulationAmount: 0
     - _UndulationScale: 0.05

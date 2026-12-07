@@ -29,6 +29,9 @@ public partial class LevelDesigner
 
     protected override void AddOwnFeatureOverlay(List<Vector3[]> lines)
     {
+        // The selected river node's or pool's rim wall: portholes and carvings (LevelDesigner.RimWallPresets.cs).
+        AddRimWallFeatureOverlay(lines);
+
         var ids = OverlayCarvingNodes();
         if (ids.Count == 0) return;
 
@@ -47,6 +50,7 @@ public partial class LevelDesigner
 
     protected override void AddOwnFeatureOverlaySignature(StringBuilder sb)
     {
+        AddRimWallOverlaySignature(sb);
         foreach (string id in OverlayCarvingNodes())
             sb.Append(id).Append('|').Append(JsonUtility.ToJson(_data.RiverCarvingAt(id))).Append('|');
     }

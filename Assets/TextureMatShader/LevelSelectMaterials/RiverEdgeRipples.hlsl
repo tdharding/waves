@@ -155,6 +155,25 @@ float _RiverWaveBandBoatDistort;     // how much the bands wobble at the boat, i
 float _RiverWaveBandBoatReach;       // how far that reaches, in metres
 float _RiverWaveBandBoatBevel;       // 0 = the wobble eases away; 1 = it holds, then stops on a crease
 float _RiverWaveBandBoatScale;       // how fine the boat's disturbance is — its own, not the meander's
+float _RiverWaveBandBoatSpread;      // the triangle behind the boat: full opening angle, in degrees
+float _RiverWaveBandBoatAhead;       // metres ahead of the boat's middle the triangle's point sits
+
+// .xz = the boat's heading, flat and normalised (LevelSelectBoatToShaders). Zero before anything
+// has pushed it — the disturbance then falls back to the old round area.
+float4 _LevelSelectBoatForward;
+
+// The same wobble over the whole water instead of round the boat: no reach, no bevel, its own scale.
+float _RiverWaveBandDisturbStrength; // how much the bands wobble everywhere, in band-widths; 0 = off
+float _RiverWaveBandDisturbScale;    // how fine that wobble is
+
+// Ripple Movement: the lake's Ripple Areas push the grain and the bands the way their waves travel —
+// Rock forward on a crest and back in a trough, Carry steadily along. See RiverRippleAreaPush.
+float _RiverEdgeRippleGrainRippleRock;        // metres the water's grain is pushed at a full crest; 0 = off
+float _RiverEdgeRippleGrainRippleCarry;       // metres per second it is carried along; 0 = off
+float _RiverEdgeRippleGrainRippleCarryCycle;  // seconds before the carried grain starts over
+float _RiverWaveBandRippleRock;               // the same for the bands and the bands' grain
+float _RiverWaveBandRippleCarry;
+float _RiverWaveBandRippleCarryCycle;
 
 // The bands as raised ridges for the boat's light: the near side of each band lighter, the far side
 // darker, inside the boat light's pool only. See RiverWaveBandBoatBump.
@@ -849,18 +868,47 @@ float RiverWaveBandCycle(float3 WorldPos)
     // The boat, exactly as WaveBands.hlsl's: into s, not sideways, so the family stays one family.
     // The noise offset is a FIXED seed, not the boat's position — a moving offset would slide the
     // field under itself every frame and churn instead of sitting in the water the boat passes.
+    //
+    // Confined to a triangle behind the boat: its point Ahead of the boat's middle, opening Spread
+    // degrees, Reach metres long. h is how far in from the triangle's nearest edge — its far end or
+    // either side — so Bevel shapes the fall-off to every edge alike.
     if (abs(_RiverWaveBandBoatDistort) > 0.0001)
     {
-        float bd    = length(WorldPos.xz - _LevelSelectBoatPosition.xz);
-        float reach = max(_RiverWaveBandBoatReach, 0.0001);
+        float2 off   = WorldPos.xz - _LevelSelectBoatPosition.xz;
+        float2 fwd   = _LevelSelectBoatForward.xz;
+        float  reach = max(_RiverWaveBandBoatReach, 0.0001);
+        float  h;
 
-        if (bd <= reach)
+        if (dot(fwd, fwd) > 0.25)
         {
-            float h       = 1.0 - saturate(bd / reach);
+            fwd = normalize(fwd);
+            float back    = _RiverWaveBandBoatAhead - dot(off, fwd);          // metres behind the point
+            float side    = abs(off.x * fwd.y - off.y * fwd.x);               // metres off the centre line
+            float halfTan = tan(radians(clamp(_RiverWaveBandBoatSpread, 1.0, 179.0) * 0.5));
+            h = back > 0.0
+              ? min(1.0 - back / reach, 1.0 - side / max(back * halfTan, 1e-5))
+              : 0.0;
+        }
+        else
+        {
+            h = 1.0 - length(off) / reach;
+        }
+
+        if (h > 0.0)
+        {
+            h = saturate(h);
             float profile = lerp(RiverEdgeSmootherStep(h), h, saturate(_RiverWaveBandBoatBevel));
             float local   = RiverEdgeGradientNoise(WorldPos.xz * max(_RiverWaveBandBoatScale, 1e-4) + 17.3);
             s += local * profile * _RiverWaveBandBoatDistort;
         }
+    }
+
+    // The boat's term with the reach taken away, so it covers all the water. A different fixed
+    // seed from the boat's, so where the two overlap they don't simply line up and double.
+    if (abs(_RiverWaveBandDisturbStrength) > 0.0001)
+    {
+        s += RiverEdgeGradientNoise(WorldPos.xz * max(_RiverWaveBandDisturbScale, 1e-4) + 41.7)
+           * _RiverWaveBandDisturbStrength;
     }
 
     return s - _Time.y * _RiverWaveBandSpeed * (1.0 / RIVER_RIPPLE_TWO_PI);
@@ -929,7 +977,7 @@ float RiverWaveBandBoatBump(float3 WorldPos)
     float  k = _RiverWaveBandBumpStrength / RIVER_WAVE_BAND_BUMP_STEP;
     float3 n = normalize(float3(-(hx - h0) * k, 1.0, -(hz - h0) * k));
 
-    float3 toBoat = _LevelSelectBoatPosition.xyz - WorldPos;
+    float3 toBoat = _LevelSelectBoatLightCentre.xyz - WorldPos;
     float3 l      = toBoat / max(length(toBoat), 1e-4);
 
     return (dot(n, l) - l.y) * pool * _LevelSelectBoatLight.w;
@@ -1053,6 +1101,113 @@ void RiverRippleAreaSum(float2 p, bool slope, out float Height, out float Shade,
     Height /= over;
     Shade  /= over;
     Slope  /= over;
+}
+
+// ── Ripple Movement ──────────────────────────────────────────────────────────
+// Which way, and how hard, the Ripple Areas push whatever sits on the water at a point. Each area
+// pushes the way its waves travel: out from the middle on a Radial area, along its Angle on a Linear
+// one, turned round where its Speed is negative. Rock is that way times the area's wave (-1 in a
+// trough to +1 on a crest), held to one wave's worth where areas overlap, as RiverRippleAreaSum;
+// Carry is that way times how far in the point is (full inside the Fade Radius, nothing at the
+// Radius), held to length 1. Both 0 outside every area.
+void RiverRippleAreaPush(float2 p, out float2 Rock, out float2 Carry)
+{
+    Rock  = 0.0;
+    Carry = 0.0;
+
+    int count = min((int)_RiverRippleAreaCount, RIVER_RIPPLE_AREA_MAX);
+    if (count <= 0) return;
+
+    float total = 0.0;
+    [loop] for (int i = 0; i < count; i++)
+    {
+        float4 a = _RiverRippleAreaA[i];
+        float4 b = _RiverRippleAreaB[i];
+        if (b.x < 0.5) continue;
+        float2 d  = p - a.xy;
+        float  d2 = dot(d, d);
+        if (d2 >= a.z * a.z) continue;
+
+        float2 dir = b.x > 1.5 ? b.yz : d * rsqrt(max(d2, 1e-8));
+        if (_RiverRippleAreaC[i].y < 0.0) dir = -dir;
+
+        float h = RiverEdgeSmootherStep(1.0 - saturate((sqrt(d2) - a.w) / max(a.z - a.w, 1e-4)));
+        float w = RiverRippleAreaOne(i, p);
+        total += w;
+        Rock  += dir * w;
+        Carry += dir * h;
+    }
+
+    Rock /= max(abs(total), 1.0);
+    float c = length(Carry);
+    if (c > 1.0) Carry /= c;
+}
+
+// Where to read a thing pushed by the ripples, as two taps to blend. Rock moves both taps alike. Carry
+// can't run on for ever — the field would stretch wherever the push changes — so two copies take
+// turns: each travels for one Cycle, fading in and back out, and starts over while the other is at
+// full. With Carry off the second tap's weight is 0 and it needn't be read. Separation is how far
+// apart the two copies sit, in metres, for a noise to tell whether they're the same speck.
+struct RiverRippleTaps
+{
+    float3 P0;
+    float3 P1;
+    float  W0;
+    float  W1;
+    float  Separation;
+};
+
+RiverRippleTaps RiverRippleTapsFor(float3 WorldPos, float2 rockDir, float2 carryDir,
+                                   float rock, float carry, float cycle)
+{
+    RiverRippleTaps t;
+    float2 rockOffset = rockDir * rock;
+    t.P0 = WorldPos;
+    t.P0.xz -= rockOffset;
+    t.P1 = t.P0;
+    t.W0 = 1.0;
+    t.W1 = 0.0;
+    t.Separation = 0.0;
+
+    if (abs(carry) > 1e-5 && dot(carryDir, carryDir) > 1e-8)
+    {
+        cycle = max(cycle, 0.05);
+        float  phase0 = frac(_Time.y / cycle);
+        float  phase1 = frac(phase0 + 0.5);
+        float2 run    = carryDir * carry * cycle;   // metres one copy travels in one Cycle
+        t.P0.xz -= run * (phase0 - 0.5);
+        t.P1.xz -= run * (phase1 - 0.5);
+        t.W0 = 1.0 - abs(2.0 * phase0 - 1.0);
+        t.W1 = 1.0 - t.W0;
+        t.Separation = length(run) * 0.5;
+    }
+    return t;
+}
+
+// Two noise taps blended without the speckle washing out halfway through a Cycle: where the copies
+// sit a speck or more apart they're unrelated noise, and their mix is put back to one noise's
+// contrast; where they're the same speck it's left alone, so it never comes out stronger.
+float RiverRippleTapsNoise(float n0, float n1, RiverRippleTaps t, float speck)
+{
+    float n = n0 * t.W0 + n1 * t.W1;
+    if (t.W1 <= 0.0) return n;
+    float apart = saturate(t.Separation / max(speck, 1e-4));
+    return n * lerp(1.0, rsqrt(max(t.W0 * t.W0 + t.W1 * t.W1, 0.5)), apart);
+}
+
+// The two ripple pushes, worked out once for both users: the water's grain and the bands.
+bool RiverRippleMovementOn(float rock, float carry)
+{
+    return _RiverRippleAreaCount >= 0.5 && (abs(rock) > 1e-5 || abs(carry) > 1e-5);
+}
+
+RiverRippleTaps RiverWaveBandTaps(float3 WorldPos)
+{
+    float2 rockDir = 0.0, carryDir = 0.0;
+    if (RiverRippleMovementOn(_RiverWaveBandRippleRock, _RiverWaveBandRippleCarry))
+        RiverRippleAreaPush(WorldPos.xz, rockDir, carryDir);
+    return RiverRippleTapsFor(WorldPos, rockDir, carryDir, _RiverWaveBandRippleRock,
+                              _RiverWaveBandRippleCarry, _RiverWaveBandRippleCarryCycle);
 }
 
 // The waves' tilted normal in the Level Select Light — half lambert, as LevelSelectLighting.hlsl
@@ -1268,19 +1423,40 @@ float RiverDistanceSoften(float3 WorldPos)
     return 1.0 - saturate(_RiverDistanceSoftenAmount) * RiverEdgeSmootherStep(t);
 }
 
-float RiverWaveBands(float3 WorldPos)
+// The band mask where the Ripple Areas have pushed the bands to (RiverWaveBandTaps): both copies'
+// masks blended while they're being carried, just the one otherwise.
+float RiverWaveBandMaskPushed(RiverRippleTaps t)
+{
+    float m = RiverWaveBandMask(t.P0) * t.W0;
+    if (t.W1 > 0.0) m += RiverWaveBandMask(t.P1) * t.W1;
+    return m;
+}
+
+// The ridges' light, likewise read where the bands have been pushed to, so they stay on the bands.
+float RiverWaveBandBoatBumpPushed(RiverRippleTaps t)
+{
+    float b = RiverWaveBandBoatBump(t.P0) * t.W0;
+    if (t.W1 > 0.0) b += RiverWaveBandBoatBump(t.P1) * t.W1;
+    return b;
+}
+
+float RiverWaveBands(float3 WorldPos, RiverRippleTaps t)
 {
     if (_RiverWaveBandStrength <= 0.0) return 0.0;
 
     float soften   = RiverDistanceSoften(WorldPos);
-    float bandMask = RiverWaveBandMask(WorldPos);
+    float bandMask = RiverWaveBandMaskPushed(t);
     float bands    = bandMask * _RiverWaveBandStrength * soften;
 
     // (1 - 2 * bandMask) runs +1 in open water to -1 on a band — add in the gaps, take away on the
     // bands. Lifted to 0..1 so the gaps speckle evenly instead of half the field pushing below zero.
+    // Pushed with the bands, so it rides along on them.
     if (_RiverWaveBandGrainStrength > 0.0001)
     {
-        float grain = saturate(RiverEdgeGradientNoise(WorldPos.xz / max(_RiverWaveBandGrainSize, 0.0001)) + 0.5);
+        float  speck = max(_RiverWaveBandGrainSize, 0.0001);
+        float  n0    = RiverEdgeGradientNoise(t.P0.xz / speck);
+        float  n1    = t.W1 > 0.0 ? RiverEdgeGradientNoise(t.P1.xz / speck) : 0.0;
+        float  grain = saturate(RiverRippleTapsNoise(n0, n1, t, speck) + 0.5);
         bands += grain * _RiverWaveBandGrainStrength * soften * (1.0 - 2.0 * bandMask);
     }
 
@@ -1316,7 +1492,10 @@ void RiverEdgeRipples_float(
     // Read before the bands go in, so the bump below is taken out by the same lines.
     float cover = saturate(Ripples / max(_RiverEdgeRippleStrength, 0.0001));
 
-    float bands = RiverWaveBands(WorldPos);
+    // Where the lake's Ripple Areas have pushed the bands to — once, for the bands and their bump.
+    RiverRippleTaps bandTaps = RiverWaveBandTaps(WorldPos);
+
+    float bands = RiverWaveBands(WorldPos, bandTaps);
     if (bands > 0.0)
     {
         Ripples += bands * (1.0 - cover);
@@ -1325,7 +1504,7 @@ void RiverEdgeRipples_float(
     // The bands' ridges in the boat's light, light side and dark side. Signed, so Ripples can go
     // below 0 here — it is added onto the water's colour before the lighting, so that darkens it.
     // Not part of the boost below: Facing Strength alone says how strong it is.
-    float bump = RiverWaveBandBoatBump(WorldPos) * (1.0 - cover);
+    float bump = RiverWaveBandBoatBumpPushed(bandTaps) * (1.0 - cover);
 
     // The Ripple Areas' waves, crests lighter and troughs darker — signed, like the bump, and
     // under the edge lines and pool rings the same way the bands are.
@@ -1399,7 +1578,17 @@ void RiverWaterGrain_float(float3 In, float InAlpha, float3 WorldPos, out float3
         grainAlpha   = lerp(_RiverEdgeRippleGrainAlpha, _RiverEdgeRippleGrainAlphaInner, h);
     }
 
-    float noise = RiverEdgeGradientNoise(WorldPos.xz / max(_RiverEdgeRippleGrainSize, 0.0001));
+    // Read where the lake's Ripple Areas have pushed the grain to (Grain — Ripple Movement).
+    float2 rockDir = 0.0, carryDir = 0.0;
+    if (RiverRippleMovementOn(_RiverEdgeRippleGrainRippleRock, _RiverEdgeRippleGrainRippleCarry))
+        RiverRippleAreaPush(WorldPos.xz, rockDir, carryDir);
+    RiverRippleTaps grainTaps = RiverRippleTapsFor(WorldPos, rockDir, carryDir,
+        _RiverEdgeRippleGrainRippleRock, _RiverEdgeRippleGrainRippleCarry, _RiverEdgeRippleGrainRippleCarryCycle);
+
+    float speck = max(_RiverEdgeRippleGrainSize, 0.0001);
+    float n0    = RiverEdgeGradientNoise(grainTaps.P0.xz / speck);
+    float n1    = grainTaps.W1 > 0.0 ? RiverEdgeGradientNoise(grainTaps.P1.xz / speck) : 0.0;
+    float noise = RiverRippleTapsNoise(n0, n1, grainTaps, speck);
     float dark  = 1.0 - saturate(dot(In, float3(0.299, 0.587, 0.114)));
 
     // Off the wave bands: each band keeps only its own grain, so the two never sit on top of each
@@ -1412,7 +1601,7 @@ void RiverWaterGrain_float(float3 In, float InAlpha, float3 WorldPos, out float3
         float4 unusedFlow = 0.0;
         float3 bandPos    = WorldPos;
         RiverEdgeBlocks(unusedEdge, unusedFlow, bandPos);
-        dark *= 1.0 - RiverWaveBandMask(bandPos);
+        dark *= 1.0 - RiverWaveBandMaskPushed(RiverWaveBandTaps(bandPos));
     }
 
     // Distance From Boat lessens both the colour and the alpha grain alike.

@@ -84,3 +84,86 @@ Previous file kept as: 2026-11-29 14-22-38.asset
   • Reflection Gradient: edited
   • Reflection Gradient Set: Off → On
 
+=== 2026-12-02 20:36:45  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-02 20-36-44.asset
+1 change (old → new):
+  • Distant Fade › Plane 2 › Horizon Lock: 0 → 0.676
+
+=== 2026-12-02 20:53:06  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-02 20-53-06.asset
+1 change (old → new):
+  • Distant Fade › Plane 1 › Horizon Lock: 0 → 1
+
+=== 2026-12-02 20:53:32  ·  LevelSelectLightingWindow  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-02 20-53-32.asset
+1 change (old → new):
+  • Distant Fade › Plane 2 › Horizon Lock: 0.676 → 1
+
+=== 2026-12-02 21:26:31  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-02 21-26-31.asset
+1 change (old → new):
+  • Distant Fade › Horizon Catch Up: 1.5 → 0.38
+
+=== 2026-12-02 21:28:46  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-02 21-28-46.asset
+1 change (old → new):
+  • Distant Fade › Horizon Catch Up: 0.38 → 0
+
+=== 2026-12-02 22:15:51  ·  LevelSelectLightingWindow  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-02 22-15-50.asset
+1 change (old → new):
+  • Reflection Map Size: 2048 → 4096
+
+=== 2026-12-06 12:34:14  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-06 12-34-14.asset
+7 changes (old → new):
+  • Boat Light Strength: 0.08 → 0.218
+  • Boat Light Facing: 0.44 → 2.427
+  • Boat Light Water Lines: 0.956 → 2.41
+  • Boat Light Reflections: 0 → 4
+  • Boat Light Bump Strength: 0.1 → 11.87
+  • Boat Light Bump Shape: edited
+  • Has Boat Light Bump: Off → On
+
+=== 2026-12-06 12:49:05  ·  LevelSelectLightingWindow  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-06 12-49-05.asset
+3 changes (old → new):
+  • Boat Light Bump Strength: 0.1 → 11.87
+  • Boat Light Bump Shape: edited
+  • Has Boat Light Bump: Off → On
+
+=== 2026-12-06 13:54:09  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-06 13-54-09.asset
+3 changes (old → new):
+  • Boat Light Radius: 0.1 → 0.04
+  • Boat Light Softness: 1.21 → 0.95
+  • Boat Light Reflection Fill: 0 → 0.667
+
+=== 2026-12-06 14:04:34  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-06 14-04-34.asset
+2 changes (old → new):
+  • Boat Light Radius: 0.04 → 0.01
+  • Boat Light Softness: 0.95 → 0.8
+
+=== 2026-12-06 14:07:19  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-06 14-07-19.asset
+No changes listed.
+
+=== 2026-12-06 14:35:35  ·  LevelSelectLightingWindow  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Lighting/NewLevelSelectLightingPreset.asset
+Previous file kept as: 2026-12-06 14-35-35.asset
+2 changes (old → new):
+  • Boat Soft Light Radius: 3 → 4.27
+  • Boat Soft Light Strength: 0 → 0.059
+

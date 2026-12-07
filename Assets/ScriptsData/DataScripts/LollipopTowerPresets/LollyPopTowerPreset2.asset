@@ -13,13 +13,57 @@ MonoBehaviour:
   m_Name: LollyPopTowerPreset2
   m_EditorClassIdentifier: Assembly-CSharp::LollipopTowerPreset
   tower:
-    stemRadius: 0.32
+    stemRadius: 0.3
     stemHeight: 1.34
-    orbRadius: 0.5
+    orbRadius: 0.6
     baseRadius: 0.62
     baseHeight: 1.11
     lowerRampHeight: 0.33
     lowerRampRadius: 1
     rampHeight: 0.56
-    base2Radius: 0.29
+    base2Radius: 0.31
     base2Height: 0.17
+    orbSeatHeight: 0
+    orbSeatRadius: 0.05
+    orbShape: 0
+    doughnutThickness: 0.04
+    doughnutHoleScale: 1
+    doughnutHoleAngle: 0
+    topLollipop: 0
+    topLollipopPreset: {fileID: 0}
+    topLollipopScale: 0.3
+    capHeight: 0
+    capRadius: 0.05
+    capTopRadius: 0.03
+    destruction: 0
+    holes:
+    - around: 0
+      upDown: 20
+      size: 35
+      edgeComplexity: 5
+      edgeDepth: 0.35
+      edgeUnevenness: 0.6
+      edgeRoundness: 0.5
+    holesInList: 1
+    holeAround: 0
+    holeUpDown: 20
+    holeSize: 35
+    holeEdgeComplexity: 5
+    holeEdgeDepth: 0.35
+    holeEdgeUnevenness: 0.6
+    holeEdgeRoundness: 0.5
+    holeEdgeThickness: 0.015
+    innerLollipop: 0
+    innerLollipopPreset: {fileID: 0}
+    innerLollipopSize: 0.6
+    pipeConnectors:
+    - height: -1.3
+      around: -116.7
+      sleeveRadius: 0.79
+      sleeveLength: 0.6
+      socketRadius: 0.22
+      socketLength: 0.48
+      socketWall: 0.064
+      moreSockets:
+      - -4.2
+      - 82.2

@@ -39,6 +39,12 @@ public class DistantFadePlane
              "Opacity — so it can be stronger than the plane. 0 = off, 1 = all the way.")]
     [Range(0f, 1f)] public float overlayOpacity = 0f;
 
+    [Tooltip("How much the Vertical Overlay holds to the horizon rather than the screen. 0 = " +
+             "fixed to the screen, so it rocks with the camera on the waves; 1 = read from a " +
+             "steady camera that ignores the waves' bob and tilt and only drifts after deliberate " +
+             "moves (looking up or down, zooming, a camera change).")]
+    [Range(0f, 1f)] public float horizonLock = 0f;
+
     [Header("Grain")]
     [Tooltip("How big this plane's grain is, as a share of its Radius. The grain lies on a sphere " +
              "round the boat, the size of Radius: turning shows other sides of it, moving slides it past.")]
@@ -95,6 +101,7 @@ public class DistantFadePlane
         gradientMap   = CopyGradient(from.gradientMap);
         overlay       = from.overlay != null ? CopyGradient(from.overlay) : WhiteToClear();
         overlayOpacity = from.overlayOpacity;
+        horizonLock   = from.horizonLock;
         grainSize     = from.grainSize;
         grainAmount   = from.grainAmount;
         scrollSpeed   = from.scrollSpeed;
@@ -118,11 +125,12 @@ public class DistantFadePlane
     /// <summary>The shader ids of one plane's numbers.</summary>
     internal sealed class Ids
     {
-        public readonly int Radius, Opacity, Sharpness, Saturation, Grain, Waves, OverlayOpacity;
+        public readonly int Radius, Opacity, Sharpness, Saturation, Grain, Waves, OverlayOpacity, HorizonLock;
 
         public Ids(int n)
         {
             OverlayOpacity = Shader.PropertyToID("_DistantFadeOverlayOpacity" + n);
+            HorizonLock    = Shader.PropertyToID("_DistantFadeHorizonLock"    + n);
             Radius     = Shader.PropertyToID("_DistantFadeRadius"          + n);
             Opacity    = Shader.PropertyToID("_DistantFadeOpacity"         + n);
             Sharpness  = Shader.PropertyToID("_DistantFadeSharpness"       + n);
@@ -137,6 +145,7 @@ public class DistantFadePlane
         Shader.SetGlobalFloat(ids.Radius,     pushedRadius);
         Shader.SetGlobalFloat(ids.Opacity,    opacity);
         Shader.SetGlobalFloat(ids.OverlayOpacity, overlayOpacity);
+        Shader.SetGlobalFloat(ids.HorizonLock,    horizonLock);
         Shader.SetGlobalFloat(ids.Sharpness,  fadeSharpness);
         Shader.SetGlobalFloat(ids.Saturation, saturation - 1f);
         Shader.SetGlobalVector(ids.Grain, new Vector4(grainSize, grainAmount, scrollSpeed, 0f));
@@ -203,6 +212,9 @@ public class DistantFadeSettings
              "is not applied to it.")]
     public bool fadeSky = false;
 
+    [Tooltip("Seconds the Vertical Overlays' Horizon Lock takes to follow deliberate camera moves (looking up or down, zooming). 0 = pinned to the horizon, never follows.")]
+    [Min(0f)] public float horizonCatchUp = 1.5f;
+
     /// <summary>Takes every value off <paramref name="from"/>, planes and Gradient Maps copied.</summary>
     public void CopyFrom(DistantFadeSettings from)
     {
@@ -215,6 +227,7 @@ public class DistantFadeSettings
         risingGrainAmount = from.risingGrainAmount;
         risingScrollSpeed = from.risingScrollSpeed;
         fadeSky           = from.fadeSky;
+        horizonCatchUp    = from.horizonCatchUp;
     }
 
     private static Gradient CopyGradient(Gradient from)
@@ -291,6 +304,28 @@ public class DistantFadeSettings
     // Plane 2's Radius last pushed, for clearing RadiusOverride without waiting for the next push.
     private static float _pushedRadius = None.plane2.radius;
 
+    // A Lighting Zone's replacement Gradient Maps, each at how far it replaces the plane's own —
+    // the zone's opacity × how far into the zone the boat is. Set by LevelSelectLightingZone
+    // before every push (play only); 0 leaves the light's maps as they are.
+    private static Gradient _zoneMap1, _zoneMap2;
+    private static float    _zoneAmount1, _zoneAmount2;
+
+    /// <summary>A Lighting Zone's Gradient Maps laid over both planes' own, each by its amount (0..1).</summary>
+    public static void SetZoneMaps(Gradient map1, float amount1, Gradient map2, float amount2)
+    {
+        _zoneMap1    = map1;
+        _zoneMap2    = map2;
+        _zoneAmount1 = map1 != null ? Mathf.Clamp01(amount1) : 0f;
+        _zoneAmount2 = map2 != null ? Mathf.Clamp01(amount2) : 0f;
+    }
+
+    /// <summary>No Lighting Zone: the planes show the light's own Gradient Maps.</summary>
+    public static void ClearZoneMaps() => SetZoneMaps(null, 0f, null, 0f);
+
+    // Statics outlive play with domain reload off: the last run's zone is let go of.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetZoneMaps() => ClearZoneMaps();
+
     /// <summary>The world's Plane 2 Radius as last pushed, whatever RadiusOverride says.</summary>
     public static float PushedRadius => _pushedRadius;
 
@@ -317,7 +352,9 @@ public class DistantFadeSettings
 
         Shader.SetGlobalFloat(GradientBottomId, gradientBottom);
         Shader.SetGlobalFloat(SkyId,            fadeSky ? 1f : 0f);
-        Shader.SetGlobalTexture(GradientMapsId, MapsTexture(p1.gradientMap, p2.gradientMap));
+        DistantFadeSteadyView.CatchUp = horizonCatchUp;
+        Shader.SetGlobalTexture(GradientMapsId, MapsTexture(p1.gradientMap, p2.gradientMap,
+                                                            _zoneMap1, _zoneAmount1, _zoneMap2, _zoneAmount2));
         Shader.SetGlobalTexture(OverlaysId,     OverlaysTexture(p1.overlay, p2.overlay));
         PushRising(risingRamp, risingGrainSize, risingGrainAmount, risingScrollSpeed);
     }
@@ -375,20 +412,34 @@ public class DistantFadeSettings
     /// Both maps, dark at the left. sRGB like the colours picked in them, clamped so neither end
     /// wraps round into the other, two rows so each plane reads only its own.
     /// </summary>
-    private static Texture2D MapsTexture(Gradient map1, Gradient map2) =>
+    private static Texture2D MapsTexture(Gradient map1, Gradient map2,
+                                         Gradient zone1 = null, float zoneAmount1 = 0f,
+                                         Gradient zone2 = null, float zoneAmount2 = 0f) =>
         TwoRows(ref _mapsTexture, ref _mapsHash, "DistantFadeGradientMaps",
-                map1 ?? DistantFadePlane.White(), map2 ?? DistantFadePlane.White());
+                map1 ?? DistantFadePlane.White(), map2 ?? DistantFadePlane.White(),
+                zone1, zoneAmount1, zone2, zoneAmount2);
 
     /// <summary>Both Vertical Overlays, bottom of the screen at the left, laid out as the maps are.</summary>
     private static Texture2D OverlaysTexture(Gradient overlay1, Gradient overlay2) =>
         TwoRows(ref _overlaysTexture, ref _overlaysHash, "DistantFadeOverlays",
                 overlay1 ?? DistantFadePlane.WhiteToClear(), overlay2 ?? DistantFadePlane.WhiteToClear());
 
-    /// <summary>Two gradients as a two-row texture — row 0 Plane 1, row 1 Plane 2 — rebuilt only when one changes.</summary>
+    /// <summary>
+    /// Two gradients as a two-row texture — row 0 Plane 1, row 1 Plane 2 — rebuilt only when one
+    /// changes. A row's <paramref name="over1"/>/<paramref name="over2"/> gradient, if given, replaces
+    /// it by its amount (colour and alpha both slide across) — a Lighting Zone's maps.
+    /// </summary>
     private static Texture2D TwoRows(ref Texture2D texture, ref int lastHash, string name,
-                                     Gradient row1, Gradient row2)
+                                     Gradient row1, Gradient row2,
+                                     Gradient over1 = null, float amount1 = 0f,
+                                     Gradient over2 = null, float amount2 = 0f)
     {
+        if (over1 == null || amount1 <= 0f) { over1 = null; amount1 = 0f; }
+        if (over2 == null || amount2 <= 0f) { over2 = null; amount2 = 0f; }
+
         int hash = Hash(Hash(17, row1), row2);
+        if (over1 != null) hash = Hash(hash * 31 + amount1.GetHashCode(), over1);
+        if (over2 != null) hash = Hash(hash * 37 + amount2.GetHashCode(), over2);
         if (texture != null && hash == lastHash) return texture;
 
         if (texture == null)
@@ -406,8 +457,12 @@ public class DistantFadeSettings
         for (int x = 0; x < MapWidth; x++)
         {
             float t = x / (float)(MapWidth - 1);
-            pixels[x]            = row1.Evaluate(t);
-            pixels[MapWidth + x] = row2.Evaluate(t);
+            Color c1 = row1.Evaluate(t);
+            Color c2 = row2.Evaluate(t);
+            if (over1 != null) c1 = Color.Lerp(c1, over1.Evaluate(t), amount1);
+            if (over2 != null) c2 = Color.Lerp(c2, over2.Evaluate(t), amount2);
+            pixels[x]            = c1;
+            pixels[MapWidth + x] = c2;
         }
 
         texture.SetPixels32(pixels);
@@ -424,5 +479,83 @@ public class DistantFadeSettings
         foreach (var key in g.alphaKeys)
             hash = hash * 31 + key.alpha.GetHashCode() * 7 + key.time.GetHashCode();
         return hash;
+    }
+}
+
+/// <summary>
+/// The steady camera the Vertical Overlays' Horizon Lock reads from: the game camera with its
+/// height and up-or-down tilt eased slowly after the real one (SmoothDamp, CatchUp seconds), so
+/// the waves' quick bob and tilt never reach it while deliberate moves still arrive. Sideways
+/// position, turn and roll are the real camera's. A jump bigger than a cut's (SnapHeight /
+/// SnapPitch in one frame) is taken at once rather than eased across.
+///
+/// Pushed as _DistantFadeSteadyViewProj in beginCameraRendering (the camera rig moves in
+/// LateUpdate). Every other camera - Scene view, previews, edit mode - gets its own matrix, so
+/// the lock changes nothing there.
+/// </summary>
+public static class DistantFadeSteadyView
+{
+    /// <summary>Seconds the steady camera takes to follow; 0 = pinned, never follows. Set by DistantFadeSettings.</summary>
+    public static float CatchUp = 1.5f;
+    private const float SnapHeight = 5f;
+    private const float SnapPitch  = 20f;
+
+    private static readonly int SteadyViewProjId = Shader.PropertyToID("_DistantFadeSteadyViewProj");
+
+    private static bool  _started;
+    private static int   _frame = -1;
+    private static float _height, _heightVelocity;
+    private static float _pitch,  _pitchVelocity;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+#if UNITY_EDITOR
+    [UnityEditor.InitializeOnLoadMethod]
+#endif
+    private static void Hook()
+    {
+        UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
+        UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += OnBeginCamera;
+        _started = false;
+    }
+
+    private static void OnBeginCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam)
+    {
+        bool steady = Application.isPlaying && cam.cameraType == CameraType.Game && cam == Camera.main;
+        if (!steady)
+        {
+            Shader.SetGlobalMatrix(SteadyViewProjId, cam.projectionMatrix * cam.worldToCameraMatrix);
+            return;
+        }
+
+        Vector3 pos   = cam.transform.position;
+        Vector3 euler = cam.transform.rotation.eulerAngles;
+        float   pitch = Mathf.DeltaAngle(0f, euler.x);
+
+        // Once a frame: stacked cameras fire this more than once.
+        if (_frame != Time.frameCount)
+        {
+            _frame = Time.frameCount;
+            if (!_started || Mathf.Abs(pos.y - _height) > SnapHeight ||
+                Mathf.Abs(Mathf.DeltaAngle(_pitch, pitch)) > SnapPitch)
+            {
+                _height = pos.y;
+                _pitch  = pitch;
+                _heightVelocity = _pitchVelocity = 0f;
+                _started = true;
+            }
+            else
+            {
+                if (CatchUp > 0f) {
+                _height = Mathf.SmoothDamp(_height, pos.y, ref _heightVelocity, CatchUp);
+                _pitch  = Mathf.SmoothDampAngle(_pitch, pitch, ref _pitchVelocity, CatchUp);
+                }
+            }
+        }
+
+        // Unity's view matrix: the camera's pose with z flipped, inverted.
+        var pose = Matrix4x4.TRS(new Vector3(pos.x, _height, pos.z),
+                                 Quaternion.Euler(_pitch, euler.y, euler.z),
+                                 new Vector3(1f, 1f, -1f));
+        Shader.SetGlobalMatrix(SteadyViewProjId, cam.projectionMatrix * pose.inverse);
     }
 }

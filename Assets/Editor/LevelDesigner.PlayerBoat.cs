@@ -11,7 +11,8 @@ using UnityEngine;
 ///
 ///   PlayerBoat
 ///     LevelSelectBoat   Rigidbody, Sphere Collider, LevelSelectBoatToShaders,
-///                       BoatWakeBandsController, LevelSelectInteractor   (tag BoatPrefab)
+///                       BoatWakeBandsController, LevelSelectInteractor,
+///                       LevelSelectSonar   (tag BoatPrefab)
 ///       Lean            tipped by LevelSelectBoatControl's Slope Lean, nothing else
 ///         BoatDesign    BoatDesignModel, built from Setup › Boat Design Preset
 ///
@@ -47,13 +48,15 @@ public partial class LevelDesigner
     }
 
     /// <summary>
-    /// True when the boat stands as <see cref="DeployPlayerBoat"/> builds it: not a prefab, one
-    /// child — the Lean — and the Boat Design Model straight under that.
+    /// True when the boat stands as <see cref="DeployPlayerBoat"/> builds it: not a prefab, its
+    /// sonar on it, one child — the Lean — and the Boat Design Model straight under that. A boat
+    /// built before the sonar shows red, and its row's Deploy adds it.
     /// </summary>
     private static bool PlayerBoatBuilt()
     {
         var boat = FindPlayerBoat();
         if (boat == null || PrefabUtility.IsPartOfPrefabInstance(boat)) return false;
+        if (boat.GetComponent<LevelSelectSonar>() == null) return false;
 
         var lean = boat.transform.Find(LevelSelectBoatControl.LeanName);
         if (lean == null || boat.transform.childCount != 1) return false;
@@ -109,8 +112,10 @@ public partial class LevelDesigner
         var toShaders  = OnBoat<LevelSelectBoatToShaders>(boat);
         var wake       = OnBoat<BoatWakeBandsController>(boat);
         var interactor = OnBoat<LevelSelectInteractor>(boat);
+        var sonar      = OnBoat<LevelSelectSonar>(boat);
 
         // Filled only where empty — a rebuilt boat keeps whatever it was wired to.
+        FillIfEmpty(sonar,      "preset",          _data.sonarPreset);
         FillIfEmpty(toShaders,  "boatControl",     control);
         FillIfEmpty(interactor, "boatControl",     control);
         FillIfEmpty(wake,       "waterMaterial",   _data.waterMaterial);

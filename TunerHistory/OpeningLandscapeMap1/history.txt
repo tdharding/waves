@@ -1,0 +1,15 @@
+=== 2026-12-04 19:56:26  ·  LandscapeMapsTuner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/OpeningLandscapeMap1.asset
+No changes listed.
+
+=== 2026-12-04 19:57:23  ·  LandscapeMapsTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/LandscapeMaps/OpeningLandscapeMap1.asset
+Previous file kept as: 2026-12-04 19-57-23.asset
+6 changes (old → new):
+  • Maps › Height › Density: 32 → 250
+  • Maps › Height › Cells X: 0 → 250
+  • Maps › Height › Cells Z: 0 → 250
+  • Maps › Height › Cells: 0 → 62500 entries
+  • Maps › Height › Area: (x:0.00, y:0.00, width:0.00, height:0.00) → (x:-321.00, y:-378.70, width:896.00, height:896.00)
+  • Maps › High: 20 → 250
+

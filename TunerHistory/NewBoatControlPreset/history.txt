@@ -1,0 +1,6 @@
+=== 2026-12-06 13:13:34  ·  LevelSelectBoatControlTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/BoatControlPresets/NewBoatControlPreset.asset
+Previous file kept as: 2026-12-06 13-13-34.asset
+1 change (old → new):
+  • Knock Off Chance: 50 → 58
+

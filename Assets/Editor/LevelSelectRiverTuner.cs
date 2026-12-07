@@ -312,8 +312,9 @@ public class LevelSelectRiverTuner : EditorWindow, ITunerFollowsLevel
         EditorGUI.indentLevel++;
         EditorGUILayout.LabelField(
             "The hills, walls and structures mirrored in the river water and the wave water, seen " +
-            "from wherever the camera is. Baked from above, so the underside of a bridge or an arch " +
-            "reflects solid and a wall's side takes its top's shade. The boat and the angel move, so " +
+            "from wherever the camera is. Baked from above and from the sides, in the level's own " +
+            "light and gradients; a wall's side shows as its picture drew it, and Light Facing and " +
+            "Shadow Darkness shade only tops, undersides and what is below them. The boat and the angel move, so " +
             "they are not in it. Everything here is live after the bake — only the Bake Resolution " +
             "needs another one.",
             EditorStyles.wordWrappedMiniLabel);
@@ -326,9 +327,57 @@ public class LevelSelectRiverTuner : EditorWindow, ITunerFollowsLevel
             TakeOver();
         }
 
+        // TEMP — remove once the stretch marks are gone. Not part of the preset.
+        bool wasChanged = GUI.changed;
+        bool show = EditorGUILayout.Toggle(
+            new GUIContent("Show Side Pictures (TEMP)",
+                           "Paints every reflected pixel by where its colour came from: grey a top, an " +
+                           "underside or below; red/yellow the +x/-x side pictures, blue/cyan the +z/-z, " +
+                           "mixed where a side turns between them. Not saved."),
+            RiverReflectionSettings.ShowSidePictures);
+        if (show != RiverReflectionSettings.ShowSidePictures)
+        {
+            RiverReflectionSettings.ShowSidePictures = show;
+            RiverReflectionSettings.PushDebug();
+            SceneView.RepaintAll();
+        }
+
+        // TEMP — remove once the dark-area reflections are explained. Not part of the preset.
+        bool why = EditorGUILayout.Toggle(
+            new GUIContent("Show Why Faint (TEMP)",
+                           "Paints every water pixel by what weakens its reflection: green showing, red " +
+                           "nothing met within Fade Distance, orange Fade Distance, yellow Angle Fade, " +
+                           "magenta Shore Fade, blue Wave Band Cover, cyan Edge Softness, black nothing " +
+                           "baked or Strength 0. Not saved."),
+            RiverReflectionSettings.ShowWhyFaint);
+        if (why != RiverReflectionSettings.ShowWhyFaint)
+        {
+            RiverReflectionSettings.ShowWhyFaint = why;
+            RiverReflectionSettings.PushDebug();
+            LogWhyFaint();
+            SceneView.RepaintAll();
+        }
+        GUI.changed = wasChanged;
+
         EditorGUILayout.Space(4f);
         DrawReflectionBake();
         EditorGUI.indentLevel--;
+    }
+
+    // TEMP [ReflWhy] — the numbers the reflection runs on, when Show Why Faint is switched.
+    private static void LogWhyFaint()
+    {
+        var data  = TunerMaterialLinks.WorldData();
+        var s     = RiverReflectionSettings.Resolve(data != null && data.waterPreset != null ? data.waterPreset.reflections : null);
+        var light = LevelSelectLight.Current;
+        Debug.Log($"[ReflWhy] on={RiverReflectionSettings.ShowWhyFaint} play={Application.isPlaying} " +
+                  $"strength={s.strength} fadeDistance={s.fadeDistance} fadeCurve={s.fadeCurve} angleFade={s.angleFade} " +
+                  $"shoreFade={s.shoreFade} edgeSoftness={s.edgeSoftness} cover={s.waveBandCover} coverOuter={s.waveBandCoverOuter} " +
+                  $"zone={Shader.GetGlobalVector("_LevelSelectReflectionZone")} " +
+                  $"params={Shader.GetGlobalVector("_LevelSelectReflectionParams")} look={Shader.GetGlobalVector("_LevelSelectReflectionLook")} " +
+                  $"rect={Shader.GetGlobalVector("_LevelSelectReflectionRect")} highest={Shader.GetGlobalVector("_LevelSelectReflectionHighestParams")} " +
+                  $"boatAt={Shader.GetGlobalVector("_LevelSelectBoatPosition")} " +
+                  $"light={(light != null ? light.name : "none")}");
     }
 
     private static void DrawReflectionBake()
@@ -348,7 +397,7 @@ public class LevelSelectRiverTuner : EditorWindow, ITunerFollowsLevel
         int picked = EditorGUILayout.Popup(
             new GUIContent("Bake Resolution",
                            "Texels along each side of the baked reflection maps, which cover the whole " +
-                           "level. Bigger is finer — and slower to bake: 4096 is about 190 MB. Kept on the " +
+                           "level. Bigger is finer — and slower to bake: 4096 is about 490 MB, 2048 about 120 MB. Kept on the " +
                            "scene's Level Select Light. Press Bake Reflections after changing it."),
             index, ReflectionSizeNames);
         if (picked != index)
@@ -370,6 +419,20 @@ public class LevelSelectRiverTuner : EditorWindow, ITunerFollowsLevel
             EditorGUILayout.HelpBox($"The baked maps are {light.reflectionHeightMap.width} × " +
                                     $"{light.reflectionHeightMap.height}. Bake again to make them {size} × {size}.",
                                     MessageType.Warning);
+        else if (light.reflectionGapMap == null)
+            EditorGUILayout.HelpBox("Baked before the water could see under things — pipes and bridges " +
+                                    "still reflect straight below them. Bake again.", MessageType.Warning);
+        else if (light.reflectionSideMap == null)
+            EditorGUILayout.HelpBox("Baked before the walls' sides had pictures of their own — a side " +
+                                    "still reflects its top's colour. Bake again.", MessageType.Warning);
+        else if (light.reflectionFacingMap == null)
+            EditorGUILayout.HelpBox("Baked before the sides' facing was baked — the water still guesses " +
+                                    "which way a side faces, texel by texel (stretch marks). Bake again.",
+                                    MessageType.Warning);
+        else if (light.reflectionHighestMap == null)
+            EditorGUILayout.HelpBox("Baked before the Highest map — the water's line of sight looks in every " +
+                                    "texel it crosses rather than skipping what it passes over, which is slow. " +
+                                    "Bake again.", MessageType.Warning);
         else
             EditorGUILayout.LabelField("Reflections baked. Bake again after moving anything above the water.",
                                        EditorStyles.wordWrappedMiniLabel);

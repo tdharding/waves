@@ -5,10 +5,11 @@ using UnityEngine;
 #if UNITY_EDITOR
 
 /// <summary>
-/// Select and Pipe Select — the designers' shared Select tool (DesignerCore/SelectCoreModule.cs),
+/// Select — the designers' shared Select tool (DesignerCore/SelectCoreModule.cs),
 /// the same as the Level Select Designer's, with what the interior gives it to pick, top-most
 /// first: wall nodes, pipe nodes, the boat's start, fish bowl towers, freestanding structures,
-/// outposts, whirlpools, whole walls, whole pipes. Pipe Select picks only whole pipes.
+/// outposts, whirlpools, whole walls, whole pipes. A whole pipe, picked by its line between nodes,
+/// drags with everything picked (Pipe Select did that before it was retired).
 ///
 /// The Boat Start tool and the Add tools pick and drag through it too, so a piece is moved the
 /// same way whichever tool is on.
@@ -57,16 +58,15 @@ public partial class InternalEnvironmentDesigner
                                 (w, at) => Vector2.Distance(at, w.positionXZ) < Mathf.Max(PickReach * 2f, w.radius * 0.25f),
                                 DuplicateWhirlpool),
                 WallSelectKind(),
-                PipeSelectKind(false),
+                PipeSelectKind(),
             },
         },
-        PipeSelectVariant(),
     };
 
     protected override int ActiveSelectVariant
-        => _tool == Tool.Select ? 0 : _tool == Tool.PipeSelect ? 1 : -1;
+        => _tool == Tool.Select ? 0 : -1;
 
-    protected override void UseSelectVariant(int index) => SetTool(index == 1 ? Tool.PipeSelect : Tool.Select);
+    protected override void UseSelectVariant(int index) => SetTool(Tool.Select);
 
     protected override void LetGoOfSelection() => ShowPiece(Piece.None, null);
 

@@ -45,7 +45,7 @@ MonoBehaviour:
       viewTarget: {fileID: 0}
       viewTargetPath: SCRIPTS2/CameraSequence/SoulsStopOff1/Shot 1 View Target
       viewTargetPoint: 1
-      viewTargetPointAt: {x: -70.37569, y: 21.310867, z: 18.328415}
+      viewTargetPointAt: {x: -86.2814, y: 21.310867, z: 22.131943}
       viewTargetHeight: 8.449795
       focusViewTarget: 0
       focusTrackBoat: 1
@@ -93,7 +93,7 @@ MonoBehaviour:
       viewTarget: {fileID: 0}
       viewTargetPath: SCRIPTS2/CameraSequence/SoulsStopOff1/Shot 2 View Target
       viewTargetPoint: 1
-      viewTargetPointAt: {x: -67.40707, y: 19.519997, z: 20.134796}
+      viewTargetPointAt: {x: -83.312775, y: 19.519997, z: 23.938324}
       viewTargetHeight: 33.377728
       focusViewTarget: 1
       focusTrackBoat: 0
@@ -141,7 +141,7 @@ MonoBehaviour:
       viewTarget: {fileID: 0}
       viewTargetPath: SCRIPTS2/CameraSequence/SoulsStopOff1/Shot 3 View Target
       viewTargetPoint: 1
-      viewTargetPointAt: {x: -70.48523, y: 24.992947, z: 18.192425}
+      viewTargetPointAt: {x: -86.390945, y: 24.992947, z: 21.995953}
       viewTargetHeight: -0.36540222
       focusViewTarget: 0
       focusTrackBoat: 0
@@ -177,7 +177,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: -38.162186, y: 29.760662, z: 7.7463064}
+    position: {x: -54.067894, y: 29.760662, z: 11.549833}
     rotation: {x: 0.07112622, y: -0.60973525, z: 0.055071805, w: 0.78748405}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -196,7 +196,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: -70.37569, y: 21.310867, z: 18.328415}
+    position: {x: -86.2814, y: 21.310867, z: 22.131943}
     rotation: {x: -0, y: -0, z: -0, w: 1}
     localScale: {x: 1, y: 1, z: 1}
     components: []
@@ -206,7 +206,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: -104.012825, y: 52.897724, z: 5.833294}
+    position: {x: -119.918526, y: 52.897724, z: 9.636821}
     rotation: {x: 0.22273481, y: 0.5949128, z: -0.17622118, w: 0.75194025}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -225,7 +225,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: -67.40707, y: 19.519997, z: 20.134796}
+    position: {x: -83.312775, y: 19.519997, z: 23.938324}
     rotation: {x: -0, y: -0, z: -0, w: 1}
     localScale: {x: 1, y: 1, z: 1}
     components: []
@@ -235,7 +235,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: -64.16727, y: 24.627544, z: 14.802207}
+    position: {x: -80.07298, y: 24.627544, z: 18.605734}
     rotation: {x: 0.037522294, y: -0.61152756, z: 0.029052863, w: 0.78979874}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -254,7 +254,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: -70.48523, y: 24.992947, z: 18.192425}
+    position: {x: -86.390945, y: 24.992947, z: 21.995953}
     rotation: {x: -0, y: -0, z: -0, w: 1}
     localScale: {x: 1, y: 1, z: 1}
     components: []

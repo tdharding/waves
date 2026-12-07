@@ -209,6 +209,9 @@ public partial class LevelDesigner
     private SelectKind LakeCentreSelectKind() => new SelectKind(LakeCentreKindName)
     {
         Find  = m => LakeCentreAtCanvas(m)?.id,
+        // The lake's own object, for the Designer Overlay's white line (its islands are their own picks).
+        Objects = id => FindObjectsByType<RiverLakeMesh>().Where(r => r != null && r.lakeId == id)
+                                                           .Select(r => r.gameObject),
         Shown = () => _lakeCentrePicked && _selectedNodeId == null && SelectedIsland == null ? _selectedLakeId : null,
         Show  = id => ShowFreestanding(() =>
         {

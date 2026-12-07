@@ -67,7 +67,7 @@ public partial class InternalEnvironmentDesigner : DesignerCore
     // TOOLS
     // ─────────────────────────────────────────────
 
-    private enum Tool { Select, PipeSelect, Walls, Pipes, Structure, Outpost, Whirlpool, FishBowl, BoatStart }
+    private enum Tool { Select, Walls, Pipes, Structure, Outpost, Whirlpool, FishBowl, BoatStart }
 
     private Tool _tool = Tool.Select;
 
@@ -396,8 +396,7 @@ public partial class InternalEnvironmentDesigner : DesignerCore
 
         _leftScroll = BeginSelectionScroll(_leftScroll);
         EditorGUILayout.Space(4f);
-        if (_tool == Tool.PipeSelect) DrawPipeSelectList();   // Pipe Select shows only the pipes it has picked
-        else                          DrawSelectedPanel();
+        DrawSelectedPanel();
         EndSelectionScroll(_leftScroll);
         EditorGUILayout.EndVertical();
     }
@@ -601,8 +600,7 @@ public partial class InternalEnvironmentDesigner : DesignerCore
 
         switch (_tool)
         {
-            case Tool.Select:
-            case Tool.PipeSelect: HandleSelectTool(e);    break;   // the designers' shared Select tool
+            case Tool.Select:     HandleSelectTool(e);    break;   // the designers' shared Select tool
             case Tool.Walls:      HandleWallMode(e);      break;
             case Tool.Pipes:      HandlePipeMode(e);      break;
             case Tool.BoatStart:  HandleBoatStartTool(e); break;
@@ -753,7 +751,7 @@ public partial class InternalEnvironmentDesigner : DesignerCore
             Tool.Pipes     => _isDrawingPipe ? "Click to lay nodes — Enter, Esc or double-click finishes."
                                              : "Click to start a pipe — Shift+click a pipe to add a support — drag to move — right-click/Delete to remove — D duplicates the picked pipe",
             Tool.BoatStart => "Click where the boat starts.",
-            Tool.Select or Tool.PipeSelect => ActiveSelectTool?.Hint ?? "",
+            Tool.Select    => ActiveSelectTool?.Hint ?? "",
             _              => "Click to drop one — click one to pick it, drag to move — D duplicates — Delete removes",
         };
         GUI.Label(new Rect(_canvasRect.x + 8f, _canvasRect.yMax - 20f, _canvasRect.width - 16f, 18f), hint, EditorStyles.whiteMiniLabel);

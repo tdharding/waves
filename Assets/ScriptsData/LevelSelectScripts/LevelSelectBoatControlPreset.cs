@@ -78,6 +78,14 @@ public class LevelSelectBoatControlPreset : ScriptableObject
     [Tooltip("How long the hull takes to settle into its roll. 0 rolls it at once.")]
     [Min(0f)] public float turnLeanTime = 0.15f;
 
+    [Header("Collision")]
+    [Tooltip("How fast the boat must be going when it bumps into something for the bump to be able to " +
+             "knock the soul off — the same speeds as Base Move Speed and Boosted Move Speed.")]
+    [Min(0f)] public float knockOffSpeed = 1.5f;
+    [Tooltip("The chance, in percent, that a bump at or above the Knock Off Speed knocks the soul off " +
+             "the boat. 0 = never.")]
+    [Range(0f, 100f)] public float knockOffChance = 50f;
+
     public void CopySettingsFrom(LevelSelectBoatControlPreset other)
     {
         if (other == null) return;
@@ -103,6 +111,8 @@ public class LevelSelectBoatControlPreset : ScriptableObject
         slopeLeanTime        = other.slopeLeanTime;
         turnLeanAngle        = other.turnLeanAngle;
         turnLeanTime         = other.turnLeanTime;
+        knockOffSpeed        = other.knockOffSpeed;
+        knockOffChance       = other.knockOffChance;
     }
 
     // ── Live (the Boat Control Tuner's working copy) ──

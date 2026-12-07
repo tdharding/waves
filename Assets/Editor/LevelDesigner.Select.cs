@@ -7,11 +7,12 @@ using UnityEngine;
 #if UNITY_EDITOR
 
 /// <summary>
-/// Select, River Select and Pipe Select — the designers' shared Select tool
+/// Select and River Select — the designers' shared Select tool
 /// (DesignerCore/SelectCoreModule.cs), with what Level Select gives it to pick, top-most
 /// first: shot cameras, freestanding structures, perch markers, spikes, NomKabar trees, blob
 /// structures, structure spheres, river nodes, wall nodes, pipe nodes, obstacles, whole walls,
-/// whole pipes, rivers. River Select picks only whole rivers, Pipe Select only whole pipes.
+/// whole pipes, rivers. River Select picks only whole rivers. A whole pipe, picked by its line
+/// between nodes, drags with everything picked (Pipe Select did that before it was retired).
 ///
 /// A river node picked alone drags as it always has: lead-ins and in-between nodes stay where
 /// their owner puts them, an arena's other doors stay on its ring, and Alt+drag slides it along
@@ -21,7 +22,7 @@ public partial class LevelDesigner
 {
     // The Select tools under the Select button, in its menu's order.
     private static readonly DesignerMode[] SelectModes =
-        { DesignerMode.Select, DesignerMode.RiverSelect, DesignerMode.PipeSelect };
+        { DesignerMode.Select, DesignerMode.RiverSelect };
 
     // What each kind of pick is called — "Node|<id>" in the picked group, "Move Nodes" in Undo.
     private const string NodeKindName       = "Node";
@@ -109,6 +110,7 @@ public partial class LevelDesigner
                 ShotCameraSelectKind(),
                 StructureSelectKind(),
                 PerchSelectKind(),
+                LightingZoneSelectKind(),
                 PieceSelectKind(SpikeKindName, () => _data.spikes, s => s.spikeId,
                                 s => s.positionXZ, (s, p) => s.positionXZ = p,
                                 SpikesAtCanvas,
@@ -139,7 +141,7 @@ public partial class LevelDesigner
                 PipeNodeSelectKind(others),
                 ObstacleSelectKind(),
                 WallSelectKind(others),
-                PipeSelectKind(false, others),
+                PipeSelectKind(others),
                 PathSelectKind(),
             },
         };
@@ -152,13 +154,22 @@ public partial class LevelDesigner
             Kinds   = new[] { RiverSelectKind() },
         };
 
-        return new List<SelectVariant> { select, river, PipeSelectVariant(others) };
+        // The Designer Overlay's white line round what is picked: each freestanding piece's object.
+        IEnumerable<GameObject> One(GameObject go) => go != null ? new[] { go } : null;
+        select.KindNamed(StructureKindName).Objects = id => One(FindStructureObject(id));
+        select.KindNamed(SpikeKindName).Objects     = id => One(FindSpikeObject(id));
+        select.KindNamed(TreeKindName).Objects      = id => One(FindNomKabarTreeObject(id));
+        select.KindNamed(BlobKindName).Objects      = id => One(FindBlobStructureObject(id));
+        select.KindNamed(SphereKindName).Objects    = id => One(FindStructureSphereObject(id));
+
+        return new List<SelectVariant> { select, river };
     }
 
     // Everything picked on its own — freestanding pieces and shot cameras — let go of.
     private void LetGoOfFreestanding()
     {
         _selectedPerchId           = null;
+        _selectedLightingZoneId    = null;
         _selectedSpikeId           = null;
         _selectedNomKabarTreeId    = null;
         _selectedBlobStructureId   = null;
@@ -465,6 +476,8 @@ public partial class LevelDesigner
         All   = () => _data.lakes.Where(l => l?.islands != null).SelectMany(l => l.islands)
                              .Where(i => i != null).Select(i => i.id),
         Shown = () => SelectedIsland?.id,
+        Objects = id => IslandById(id).island is { } island && FindIslandObject(island) is { } go
+                        ? new[] { go } : null,
         Show  = id =>
         {
             var (lake, island) = IslandById(id);
@@ -573,10 +586,22 @@ public partial class LevelDesigner
 
     // A river picked in plain Select: its panel, and a shop at either end shown with it. It isn't
     // dragged here — River Select moves whole rivers.
+    // A river's runs in the scene — one per leg where pools cut it ("<pathId>#pool"), for the white line.
+    private static IEnumerable<GameObject> RiverRunObjects(string pathId)
+    {
+        if (string.IsNullOrEmpty(pathId)) yield break;
+        string leg = pathId + "#";
+        foreach (var record in FindObjectsByType<RiverRunMesh>())
+            if (record != null && !string.IsNullOrEmpty(record.pathId) &&
+                (record.pathId == pathId || record.pathId.StartsWith(leg, StringComparison.Ordinal)))
+                yield return record.gameObject;
+    }
+
     private SelectKind PathSelectKind() => new SelectKind(PathKindName)
     {
-        Find   = m => FindPathAtCanvas(m),
-        ByLine = true,
+        Find    = m => FindPathAtCanvas(m),
+        ByLine  = true,
+        Objects = RiverRunObjects,
         Shown  = () => _selectedPathId,
         Show   = ShowPath,
         At     = id => GetWorldPosOnPath(id, 0.5f),   // halfway along the river
@@ -690,8 +715,9 @@ public partial class LevelDesigner
     // with a river that isn't picked moves too, so that river stretches to meet it.
     private SelectKind RiverSelectKind() => new SelectKind(RiverKindName)
     {
-        Find   = m => FindPathAtCanvas(m),
-        ByLine = true,
+        Find    = m => FindPathAtCanvas(m),
+        ByLine  = true,
+        Objects = RiverRunObjects,
         Shown = () => _selectedPathId,
         Show  = pathId =>
         {

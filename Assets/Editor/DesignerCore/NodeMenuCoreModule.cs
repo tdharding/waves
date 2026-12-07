@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 
@@ -11,6 +14,7 @@ using UnityEngine;
 ///   on a node:            Add Node Before · Add Node After · Delete Node (+ the designer's own)
 ///   on a pipe support:    Delete Support
 ///   on the line between:  Add Node Here, where it was clicked
+///   on anything wearing presets (any tool): Edit Preset — opens the preset where it is edited
 ///
 /// Anything that can't be done there is greyed with the reason. It works in the Select tools
 /// (every path) and in each path's own tool (only that path). Items are carried out after the
@@ -65,10 +69,128 @@ public abstract partial class DesignerCore
                 AddPipeLineMenuItems(menu, linePipe, leg, along)) ||
             (own && AddOwnNodeMenuItems(menu, mouse, lines: true));
 
-        if (!found) return false;
+        // Whatever is under the mouse wears presets: Edit Preset on the same menu.
+        bool presets = AddEditPresetMenuItems(menu, mouse, separate: found);
+
+        if (!found && !presets) return false;
         menu.ShowAsContext();
         e.Use();
         return true;
+    }
+
+    // ─────────────────────────────────────────────
+    // EDIT PRESET
+    // ─────────────────────────────────────────────
+
+    /// <summary>
+    /// Right-click on the map, in any tool: when what's under the mouse wears presets, a menu of
+    /// Edit Preset items, each opening its preset wherever it is edited (<see cref="PresetEditing.Open"/>,
+    /// the same as the panel's Edit button). Call it for a right-click no tool took. True when a menu opened.
+    /// </summary>
+    protected bool HandleEditPresetMenu(Event e)
+    {
+        if (e.type != EventType.MouseDown || e.button != 1) return false;
+        var menu = new GenericMenu();
+        if (!AddEditPresetMenuItems(menu, e.mousePosition, separate: false)) return false;
+        menu.ShowAsContext();
+        e.Use();
+        return true;
+    }
+
+    // The presets of everything under the mouse that plain Select can pick — each piece's own
+    // records (its panel's Data), top-most first. One preset: "Edit Preset — Name"; several: an
+    // Edit Preset submenu, each named by its slot (and by its piece when more than one piece has some).
+    private bool AddEditPresetMenuItems(GenericMenu menu, Vector2 canvas, bool separate)
+    {
+        var found = PresetsUnderCanvas(canvas);
+        if (found.Count == 0) return false;
+
+        if (separate) menu.AddSeparator("");
+        if (found.Count == 1)
+        {
+            var only = found[0].preset;
+            menu.AddItem(new GUIContent($"Edit Preset — {MenuSafe(only.name)}"), false, () => OpenPresetFromMenu(only));
+            return true;
+        }
+
+        bool byPiece = found.Select(f => f.piece).Distinct().Count() > 1;
+        foreach (var (piece, slot, preset) in found)
+        {
+            var    open  = preset;
+            string label = byPiece ? $"{piece}: {slot}" : slot;
+            menu.AddItem(new GUIContent($"Edit Preset/{MenuSafe(label)} — {MenuSafe(preset.name)}"), false,
+                         () => OpenPresetFromMenu(open));
+        }
+        return true;
+    }
+
+    private static void OpenPresetFromMenu(ScriptableObject preset)
+    {
+        if (preset == null) return;
+        Debug.Log($"[EditPresetMenu] Opening '{preset.name}' ({preset.GetType().Name}) {PresetEditing.WhereEdited(preset.GetType())}");
+        PresetEditing.Open(preset);
+    }
+
+    // A slash in a menu label opens a submenu.
+    private static string MenuSafe(string text) => (text ?? "").Replace('/', '∕');
+
+    private List<(string piece, string slot, ScriptableObject preset)> PresetsUnderCanvas(Vector2 canvas)
+    {
+        var found = new List<(string piece, string slot, ScriptableObject preset)>();
+        var tool  = SelectVariants?.FirstOrDefault();
+        if (tool?.Kinds == null) return found;
+
+        foreach (var kind in tool.Kinds)
+        {
+            if (kind?.Data == null) continue;
+            try
+            {
+                IEnumerable<string> ids = kind.FindAll != null ? kind.FindAll(canvas)
+                                        : kind.Find    != null ? new[] { kind.Find(canvas) } : null;
+                if (ids == null) continue;
+                foreach (string id in ids)
+                {
+                    if (id == null) continue;
+                    var records = kind.Data(id);
+                    if (records == null) continue;
+                    foreach (var record in records) CollectPresets(record, kind.Name, 0, found);
+                }
+            }
+            catch (Exception ex) { Debug.LogException(ex); }
+        }
+        return found;
+    }
+
+    // Every preset slot on a record (and on the plain records inside it, two deep) holding a preset
+    // some window edits — each preset once.
+    private static void CollectPresets(object record, string piece, int depth,
+                                       List<(string piece, string slot, ScriptableObject preset)> into)
+    {
+        if (record == null) return;
+        foreach (var field in record.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+        {
+            if (!field.IsPublic && field.GetCustomAttribute<SerializeField>() == null) continue;
+            var type = field.FieldType;
+
+            if (typeof(ScriptableObject).IsAssignableFrom(type))
+            {
+                if (field.GetValue(record) is ScriptableObject preset && preset != null &&
+                    PresetEditing.CanEdit(preset) && !into.Exists(f => f.preset == preset))
+                    into.Add((piece, PresetSlotName(record.GetType(), field.Name), preset));
+            }
+            else if (depth < 2 && type.IsClass && type.IsSerializable && type != typeof(string) &&
+                     !typeof(UnityEngine.Object).IsAssignableFrom(type) && !typeof(System.Collections.IEnumerable).IsAssignableFrom(type))
+                CollectPresets(field.GetValue(record), piece, depth + 1, into);
+        }
+    }
+
+    // "towerPreset" → "Tower Preset"; a slot named just "preset" takes its record's name
+    // (DesignerRimNode → "Rim Node Preset").
+    private static string PresetSlotName(Type recordType, string fieldName)
+    {
+        if (fieldName != "preset") return ObjectNames.NicifyVariableName(fieldName);
+        string owner = recordType.Name.StartsWith("Designer") ? recordType.Name.Substring("Designer".Length) : recordType.Name;
+        return ObjectNames.NicifyVariableName(owner) + " Preset";
     }
 
     /// <summary>A menu item, or greyed with <paramref name="whyNot"/> in brackets when that isn't null.</summary>

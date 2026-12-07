@@ -1450,7 +1450,8 @@ public abstract partial class DesignerCore
     internal const string PipePresetFolder = "Assets/ScriptsData/DataScripts/PipePresets";
 
     /// <summary>
-    /// The pipe's preset and the settings it carries — height, thicknesses, ring, Soul Juice Pipe.
+    /// The pipe's Height (its own, never in the preset), then its preset and the settings it
+    /// carries — thicknesses, ring, Soul Juice Pipe.
     /// Pick a preset from the dropdown to put its settings on this pipe, Edit to open it in the
     /// Preset Editor (every pipe using it changes with it), or New to save this pipe's settings as
     /// one. Linked, the settings show here greyed and are changed in the preset; with no preset
@@ -1487,6 +1488,21 @@ public abstract partial class DesignerCore
             RebuildPipe(pipe);
         }
 
+        // Height is the pipe's own — never in the preset, so it stays editable while linked.
+        EditorGUI.BeginChangeCheck();
+        float height = EditorGUILayout.FloatField(
+            new GUIContent("Height", "How far the pipe's centre line stands above the ground under each node " +
+                                     "that doesn't override it — above the flat water surface with Follow " +
+                                     "Landscape off. Below 0 sinks it. The pipe's own — not in the preset."),
+            pipe.height);
+        if (EditorGUI.EndChangeCheck())
+        {
+            Undo.RecordObject(DesignData, "Edit Pipe Height");
+            pipe.height = height;
+            MarkDirty();
+            RebuildAfterEdit(pipe, () => RebuildPipe(pipe));
+        }
+
         if (pipe.pipePreset != null)
         {
             using (new EditorGUI.DisabledScope(true))
@@ -1514,10 +1530,6 @@ public abstract partial class DesignerCore
     internal static PipeSettings DrawPipeSettingsFields(PipeSettings settings)
     {
         var edited = (settings ?? new PipeSettings()).Clone();
-        edited.height = EditorGUILayout.FloatField(
-            new GUIContent("Height", "How far the pipe's centre line stands above the ground under each node " +
-                                     "that doesn't override it — above the flat water surface with Follow " +
-                                     "Landscape off. Below 0 sinks it."), edited.height);
         edited.followLandscape = EditorGUILayout.Toggle(
             new GUIContent("Follow Landscape", "Ticked, Height counts up from the ground under each node, so the " +
                                                "pipe rises and falls with the landscape. Unticked, Height counts up " +

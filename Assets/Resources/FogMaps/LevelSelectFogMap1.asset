@@ -46,18 +46,18 @@ MonoBehaviour:
   screenCircleOcclusion: 1
   screenCircleRadiusMin: 0.1
   screenCircleRadiusMax: 0.2
-  maskRadius: 26.7
-  maskFeather: 0.75
+  maskRadius: 36
+  maskFeather: 0.34
   windAngle: 257
   windSpeed: 2.71
   unitsPerTexel: 0.3
   maxGridResolution: 256
   heightMapQuality: 0
   heaviness: 0.98
-  blurRadius: 0.002
+  blurRadius: 0.54
   heightBlurRadius: 2
-  spawnRadius: 25.9
-  cullRadius: 27.2
+  spawnRadius: 28.8
+  cullRadius: 31.5
   globalRepelStrength: 1
   rocksRepel: 1
   rockRepelRadius: 1.27
@@ -93,11 +93,11 @@ MonoBehaviour:
   boatMaskFeather: 0.4
   fogMaterial: {fileID: 2100000, guid: 46e2e25193da1f44e8078d278e21e7f9, type: 2}
   overrideLook: 1
-  threshold: 0.155
-  edgeSoftness: 0.092
+  threshold: 0.102
+  edgeSoftness: 0.125
   undulationAmount: 0
   undulationScale: 0.05
-  lipWidth: 0.132
+  lipWidth: 0.147
   lipLighting: 1.92
   lipCurvature: 0.55
   heightScale: 0.1

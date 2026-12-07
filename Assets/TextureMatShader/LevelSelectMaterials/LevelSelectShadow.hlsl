@@ -275,12 +275,33 @@ float3 LSLight_Mapped(float4 key, float3 colour)
 // Colour, Normal, WorldPos as LevelSelectShadow; Key the Shadow Key above. The light's gradient
 // goes on where it is lit, then the shadow's where it is not — both looked up from the colour as
 // it came in.
+// ── Lighting Zone Gradients ──
+// While the boat is in a Lighting Zone: its Light Gradient over the lit areas and its Dark Gradient
+// over the shadowed ones, on top of each material's own, at the zone's opacities (× how far in).
+// Row 0 light, row 1 dark; pushed by LevelSelectLightingZone every frame (0 opacities = none).
+// Guarded: LevelSelectReflection.hlsl reads them too, and both can sit in one graph.
+#ifndef LIGHTING_ZONE_GRADIENTS_DECLARED
+#define LIGHTING_ZONE_GRADIENTS_DECLARED
+TEXTURE2D(_LightingZoneGradients);
+float4 _LightingZoneGradientParams;   // x light opacity, y dark opacity
+#endif
+
+float3 LSZone_Mapped(float row, float3 colour)
+{
+    float t = LSShadow_Brightness(colour);
+    float u = (0.5 + t * (LSSHADOW_GRADIENT_W - 1.0)) / LSSHADOW_GRADIENT_W;
+    return SAMPLE_TEXTURE2D_LOD(_LightingZoneGradients, sampler_LSShadowGradient_Linear_Clamp,
+                                float2(u, (row + 0.5) * 0.5), 0).rgb;
+}
+
 void LevelSelectShadowMapped_float(float3 Colour, float3 Normal, float3 WorldPos, float4 Key, out float3 Out)
 {
     float darkness = saturate(_LevelSelectShadowParams.x);
     bool  light    = LSLight_Has(Key);
     bool  shadow   = _LevelSelectShadowFrom.w >= 1.0 && darkness > 0.0;
-    if (!light && !shadow)
+    float2 zone   = saturate(_LightingZoneGradientParams.xy);
+    bool   zoned  = zone.x > 0.0 || zone.y > 0.0;
+    if (!light && !shadow && !zoned)
     {
         Out = Colour;
         return;
@@ -294,6 +315,10 @@ void LevelSelectShadowMapped_float(float3 Colour, float3 Normal, float3 WorldPos
 
     float mask = shadow ? (1.0 - lit) * darkness : 0.0;
     if (mask > 0.0) c = lerp(c, LSShadow_Mapped(Key, Colour), mask);
+
+    // The Lighting Zone the boat is in, on top.
+    if (zone.x > 0.0 && lit > 0.0)  c = lerp(c, LSZone_Mapped(0.0, c), lit * zone.x);
+    if (zone.y > 0.0 && lit < 1.0)  c = lerp(c, LSZone_Mapped(1.0, c), (1.0 - lit) * zone.y);
 
     Out = c;
 }

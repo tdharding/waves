@@ -12,7 +12,7 @@ using UnityEngine.Splines;
 public partial class LevelDesigner : DesignerCore
 {
     // ── Modes ─────────────────────────────────────────────────────
-    private enum DesignerMode { Draw, Select, Junction, Obstacle, Landscape, SoulRoute, Pipe, Perch, Wall, Spike, FogZone, Structure, RiverSelect, PipeSelect, NomKabarTree, BlobStructure, StructureSphere, Lake, OrbOfOmalon, Cameras }
+    private enum DesignerMode { Draw, Select, Junction, Obstacle, Landscape, SoulRoute, Pipe, Perch, Wall, Spike, FogZone, Structure, RiverSelect, NomKabarTree, BlobStructure, StructureSphere, Lake, OrbOfOmalon, Cameras, LightingZone }
 
     // ── Data ──────────────────────────────────────────────────────
     private LevelSelectDesignerData _sourceData; // The actual asset on disk
@@ -144,7 +144,7 @@ public partial class LevelDesigner : DesignerCore
         // Matches the GameTesterTool "Fresh Save" button: wipe progress, then launch.
         if (freshSave) GameProgressData.ClearAll();
 
-        GameTesterTool.Open();
+        if (LevelSelectDesignerSettings.PlaytestOpensGameTester) GameTesterTool.Open();
         GameTesterTool.LaunchScene(sceneName, null, null);
     }
 
@@ -269,8 +269,8 @@ public partial class LevelDesigner : DesignerCore
 
         var  label = new GUIContent(_sourceData != null ? _sourceData.name : "(no level)",
                                     _sourceData != null ? AssetDatabase.GetAssetPath(_sourceData) : "Pick a level to edit.");
-        Rect rect  = GUILayoutUtility.GetRect(label, EditorStyles.toolbarDropDown, GUILayout.Width(220));
-        if (!EditorGUI.DropdownButton(rect, label, FocusType.Passive, EditorStyles.toolbarDropDown)) return;
+        Rect rect  = GUILayoutUtility.GetRect(label, EditorStyles.popup, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+        if (!EditorGUI.DropdownButton(rect, label, FocusType.Passive, EditorStyles.popup)) return;
 
         var menu = new GenericMenu();
         if (_levelOptions.Length == 0) menu.AddDisabledItem(new GUIContent("(no levels found)"));
@@ -281,6 +281,46 @@ public partial class LevelDesigner : DesignerCore
                          () => { if (pick != _sourceData) { _pendingLevel = pick; Repaint(); } });
         }
         menu.DropDown(rect);
+    }
+
+    /// <summary>
+    /// Top of the left panel: the Levels drop down, the linked scene and Open Scene, then
+    /// Save (while there are changes), New, Load and Save As. Was the top bar's left end.
+    /// </summary>
+    private void DrawLevelBlock()
+    {
+        EditorGUILayout.Space(4);
+        DrawLevelsDropDown();
+
+        // Scene picker — stored on the data asset — and Open Scene: the designers' shared scene link
+        if (_data != null)
+        {
+            EditorGUILayout.BeginHorizontal();
+            DrawSceneLinkControls(inPanel: true);
+            EditorGUILayout.EndHorizontal();
+        }
+
+        using (var row = BeginPanelRow())
+        {
+            if (hasUnsavedChanges)
+            {
+                var prev = GUI.backgroundColor;
+                GUI.backgroundColor = new Color(0.7f, 1f, 0.7f);
+                if (row.Button("Save")) SaveChanges();
+                GUI.backgroundColor = prev;
+            }
+
+            if (row.Button("New"))  CreateNewDataAsset();
+            if (row.Button("Load")) LoadDataAsset();
+
+            GUI.enabled = _data != null;
+            if (row.Button("Save As")) SaveAsDataAsset();
+            GUI.enabled = true;
+        }
+
+        var sep = GUILayoutUtility.GetRect(0f, 1f, GUILayout.ExpandWidth(true));
+        if (Event.current.type == EventType.Repaint)
+            EditorGUI.DrawRect(sep, new Color(0.12f, 0.12f, 0.12f, 1f));
     }
 
     // ── Shop item prefab cache ────────────────────────────────────
@@ -614,51 +654,14 @@ public partial class LevelDesigner : DesignerCore
             // holding unsaved changes asks first.
             if (_sourceData == picked) EditorApplication.delayCall += () => TunerFreshLoad.FollowLevel(picked);
         }
-        DrawLevelsDropDown();
-
-        // Scene picker — stored on the data asset — and Open Scene: the designers' shared scene link
-        if (_data != null)
-        {
-            DrawSceneLinkControls();
-
-            if (!string.IsNullOrEmpty(_data.targetScenePath))
-            {
-                if (GUILayout.Button(new GUIContent("Playtest",
-                        "Open the GameTesterTool and enter play mode in this world's scene"),
-                        EditorStyles.toolbarButton, GUILayout.Width(64)))
-                    PlaytestLinkedScene();
-            }
-        }
-
-        if (hasUnsavedChanges)
-        {
-            GUI.backgroundColor = new Color(0.7f, 1f, 0.7f);
-            if (GUILayout.Button("Save", EditorStyles.toolbarButton, GUILayout.Width(40)))
-                SaveChanges();
-            GUI.backgroundColor = Color.white;
-        }
-        if (hasUnsavedChanges)
-        {
-            if (GUILayout.Button("Discard", EditorStyles.toolbarButton, GUILayout.Width(55)))
-                DiscardChangesWithPrompt();
-        }
-
-        GUILayout.Space(6);
-
-        if (GUILayout.Button("New", EditorStyles.toolbarButton, GUILayout.Width(36)))
-            CreateNewDataAsset();
-
-        if (GUILayout.Button("Load", EditorStyles.toolbarButton, GUILayout.Width(38)))
-            LoadDataAsset();
-
-        GUI.enabled = _data != null;
-        if (GUILayout.Button("Save As", EditorStyles.toolbarButton, GUILayout.Width(54)))
-            SaveAsDataAsset();
-        GUI.enabled = true;
+        // The level, its scene, Save, New, Load and Save As are at the top of the left panel
+        // (DrawLevelBlock).
 
         GUILayout.FlexibleSpace();
 
         DrawScriptsLockButton(EditorStyles.toolbarButton);
+
+        DrawMapDockButton();   // Undock Map / Dock Map (DesignerCore/MapWindowCoreModule.cs)
 
         if (GUILayout.Button("Frame All", EditorStyles.toolbarButton, GUILayout.Width(64)))
             FrameAll();
@@ -670,13 +673,15 @@ public partial class LevelDesigner : DesignerCore
     // The working modes sit on the bar itself; everything that places scenery is under Add.
     // Obstacles are no longer a toolbar mode — they become a per-node / per-path feature.
     private static readonly DesignerMode[] BarModes =
-        { DesignerMode.Draw, DesignerMode.Select, DesignerMode.Junction,
+        { DesignerMode.Select, DesignerMode.Junction,
           DesignerMode.Landscape, DesignerMode.SoulRoute, DesignerMode.FogZone, DesignerMode.Cameras };
     private static readonly string[] BarModeLabels =
-        { "Draw", "Select", "Junction", "Landscape", "Souls", "Fog Zones", "Cameras" };
+        { "Select", "Junction", "Landscape", "Souls", "Fog Zones", "Cameras" };
 
+    // Drawing river runs (DesignerMode.Draw) lives here too — it used to be a bar button.
     private static readonly (DesignerMode mode, string label, string shortLabel)[] AddModes =
     {
+        (DesignerMode.Draw,      "River Run",               "River Run"),
         (DesignerMode.Lake,      "Lake",                    "Lake"),
         (DesignerMode.Structure, "Freestanding Structures", "Structures"),
         (DesignerMode.Wall,      "Walls",                   "Walls"),
@@ -686,6 +691,7 @@ public partial class LevelDesigner : DesignerCore
         (DesignerMode.StructureSphere, "Structure Spheres", "Spheres"),
         (DesignerMode.Perch,     "Perches",                 "Perches"),
         (DesignerMode.OrbOfOmalon, "Orbs of Omalon",        "Orbs"),
+        (DesignerMode.LightingZone, "Lighting Zones",       "Lighting"),
         (DesignerMode.Pipe,      "Pipes",                   "Pipes"),
     };
 
@@ -696,6 +702,13 @@ public partial class LevelDesigner : DesignerCore
 
     // The tools bar can be undocked into its own floating window (DesignerCore/ToolsBarCoreModule.cs).
     protected override bool CanFloatToolsBar => true;
+
+    // The map can be undocked into its own dockable window (DesignerCore/MapWindowCoreModule.cs).
+    // That window runs what OnGUI runs around the frame: the playtest pick's watch, and Mark Dirty.
+    protected override bool CanFloatMap => true;
+    protected override void BeforeFloatingMap()  => WatchPlaytestPick();
+    protected override void AfterFloatingMap()   => RememberPlaytestCanvasRect();
+    protected override void FloatingMapChanged() => MarkDirty();
 
     // A mode picked from a bar drop down, switched to on a Layout pass of the designer's own GUI —
     // DrawFrame calls this, so it lands while the bar floats in its own window too.
@@ -752,7 +765,7 @@ public partial class LevelDesigner : DesignerCore
         bool addRipple = _mode == DesignerMode.Lake && _addingRippleArea;
         var  label     = new GUIContent(addIsland ? "Add: Island" : addRipple ? "Add: Ripple Area"
                                         : active >= 0 ? $"Add: {AddModes[active].shortLabel}" : "Add",
-                                        "Place scenery on the map — lakes, islands, ripple areas, structures, walls, spikes, perches, orbs of omalon, pipes.");
+                                        "Place scenery on the map — river runs, lakes, islands, ripple areas, structures, walls, spikes, perches, orbs of omalon, pipes.");
 
         Rect rect = GUILayoutUtility.GetRect(label, EditorStyles.toolbarDropDown, GUILayout.MinWidth(70f));
         var  prev = GUI.backgroundColor;
@@ -975,6 +988,12 @@ public partial class LevelDesigner : DesignerCore
         float extentZ = bounds.extents.z + 5f;
         float canvasW = position.width - _leftPanelWidth - RightPanelShownWidth - SCROLLBAR_W;
         float canvasH = position.height - EditorGUIUtility.singleLineHeight - 4f - SCROLLBAR_W;
+        // An undocked map frames to its own window's size.
+        if (FloatingMapSize() is Vector2 mapSize)
+        {
+            canvasW = mapSize.x - SCROLLBAR_W;
+            canvasH = mapSize.y - SCROLLBAR_W;
+        }
         _zoom = Mathf.Min(canvasW / (2f * extentX + 1f), canvasH / (2f * extentZ + 1f));
         _zoom = Mathf.Clamp(_zoom, 1f, 200f);
         SaveViewPrefs();
@@ -987,6 +1006,9 @@ public partial class LevelDesigner : DesignerCore
     protected override void DrawLeftPanel()
     {
         BeginPanel(_leftPanelWidth);
+
+        // The level, its scene, Save / New / Load / Save As — pinned at the very top.
+        DrawLevelBlock();
 
         if (_data == null)
         {
@@ -1013,19 +1035,19 @@ public partial class LevelDesigner : DesignerCore
             return;
         }
 
-        // Pipe Select shows only the pipes it has picked.
-        if (_mode == DesignerMode.PipeSelect)
-        {
-            DrawPipeSelectList();
-            EndSelectionScroll(_leftScroll);
-            EditorGUILayout.EndVertical();
-            return;
-        }
 
         // Orbs of Omalon shows only its own panel (OrbsOfOmalon.cs).
         if (_mode == DesignerMode.OrbOfOmalon)
         {
             DrawOrbsOfOmalonPanel();
+            EndSelectionScroll(_leftScroll);
+            EditorGUILayout.EndVertical();
+            return;
+        }
+
+        // Lighting Zones mode, or a zone picked with Select, shows only its own panel (LightingZones.cs).
+        if (DrawLightingZonePanelExclusive())
+        {
             EndSelectionScroll(_leftScroll);
             EditorGUILayout.EndVertical();
             return;
@@ -3483,6 +3505,7 @@ public partial class LevelDesigner : DesignerCore
             HandLandscapeMapsPresetToScene(_data.landscapeMapsPreset);
 
         HandBoatControlPresetToScene();
+        HandSonarPresetToScene();
 
         int tuners = TunerFreshLoad.FollowLevel(_data, reloadSame: true);
 
@@ -3673,6 +3696,12 @@ public partial class LevelDesigner : DesignerCore
         // How the boat drives and leans — put in the scene's boat control Preset slot
         // (LevelDesigner.BoatControlPreset.cs).
         DrawBoatControlPresetRow();
+
+        EditorGUILayout.Space();
+
+        // The sonar's key and see-through circle — put on the boat's sonar
+        // (LevelDesigner.SonarPreset.cs).
+        DrawSonarPresetRow();
 
         EditorGUILayout.Space();
 
@@ -5020,6 +5049,7 @@ public partial class LevelDesigner : DesignerCore
             DrawLayer(true, arenas, DrawArenaEntrances);
             DrawBoatStart();
             DrawLayer(LevelSelectDesignerSettings.ShowPlaytestBoat, LevelSelectDesignerSettings.PlaytestBoatOpacity, DrawPlaytestBoat);
+            DrawLayer(LevelSelectDesignerSettings.ShowLiveBoat, LevelSelectDesignerSettings.LiveBoatOpacity, DrawLiveBoat);
             DrawBoatExits();
             DrawLayer(LevelSelectDesignerSettings.ShowSpikes, LevelSelectDesignerSettings.SpikesOpacity * spikes, DrawSpikes);
             DrawLayer(!landscape && LevelSelectDesignerSettings.ShowNomKabarTrees,    LevelSelectDesignerSettings.NomKabarTreesOpacity,    DrawNomKabarTrees);
@@ -5029,6 +5059,7 @@ public partial class LevelDesigner : DesignerCore
             if (LevelSelectDesignerSettings.ShowFogZones)                         DrawFogZones();   // its own opacity, inside
             DrawLayer(LevelSelectDesignerSettings.ShowPerches, LevelSelectDesignerSettings.PerchesOpacity, DrawPerchMarkers);
             if (_mode == DesignerMode.OrbOfOmalon)                                DrawOrbsOfOmalon();   // only while placing them
+            DrawLayer(LevelSelectDesignerSettings.ShowLightingZones, LevelSelectDesignerSettings.LightingZonesOpacity, DrawLightingZones);
             DrawLayer(LevelSelectDesignerSettings.ShowCameras && LevelSelectDesignerSettings.ShotCameras,
                       LevelSelectDesignerSettings.CamerasOpacity * LevelSelectDesignerSettings.ShotCamerasOpacity, DrawShotCameras);
             DrawCanvasPings();   // the Cameras tab's Map buttons (CamerasTab.cs)
@@ -5050,13 +5081,14 @@ public partial class LevelDesigner : DesignerCore
             string hint = _mode switch
             {
                 DesignerMode.Draw     => _isDrawing ? "Click to place knot — Enter/double-click to finish — Esc to cancel" : "Click to start drawing a path",
-                DesignerMode.Select or DesignerMode.RiverSelect or DesignerMode.PipeSelect => ActiveSelectTool?.Hint ?? "",
+                DesignerMode.Select or DesignerMode.RiverSelect => ActiveSelectTool?.Hint ?? "",
                 DesignerMode.Junction => "Click a node to toggle JunctionSplit",
                 DesignerMode.Obstacle => "Click along a path to place an obstacle gate",
                 DesignerMode.Landscape => "Landscape mode — set tile prefab & counts in left panel, then GENERATE",
                 DesignerMode.SoulRoute => "Click points in travel order — arenas included — Shift+click sets the origin pool",
                 DesignerMode.Perch     => "Click to drop an angel perch — click one to select — Delete to remove",
                 DesignerMode.OrbOfOmalon => "Click to drop an Orb of Omalon — click one to select, drag to move — Delete to remove",
+                DesignerMode.LightingZone => "Click to drop a lighting zone — click one to select, drag to move — Delete to remove",
                 DesignerMode.Spike     => "Click to drop a spike — click one to select, drag to move — Delete to remove",
                 DesignerMode.NomKabarTree => "Click to drop a NomKabar tree — click one to select, drag to move — D to duplicate — Delete to remove",
                 DesignerMode.BlobStructure => "Click to drop a blob structure — click one to select, drag to move — D to duplicate — Delete to remove",
@@ -5122,7 +5154,7 @@ public partial class LevelDesigner : DesignerCore
         // Track Space key — consume it so it doesn't trigger Unity shortcuts (shared core)
         HandleSpaceKey(e, inCanvas);
 
-        if (!inCanvas && !_canvasFocused && !_isDraggingNode && !_isSlidingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree && !_isDraggingBlobStructure && !_isDraggingStructureSphere && !_isDraggingOrbOfOmalon &&!_isDraggingStructure && !_isDraggingLakePoint && !IsSelectDragging && !_isPanning) return;
+        if (!inCanvas && !_canvasFocused && !_isDraggingNode && !_isSlidingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree && !_isDraggingBlobStructure && !_isDraggingStructureSphere && !_isDraggingOrbOfOmalon && !_isDraggingLightingZone &&!_isDraggingStructure && !_isDraggingLakePoint && !IsSelectDragging && !_isPanning) return;
 
         // Space + left-drag or middle-mouse pans, the scroll wheel zooms, and the hand cursor
         // shows while Space is held (shared core)
@@ -5132,7 +5164,7 @@ public partial class LevelDesigner : DesignerCore
         // Don't dispatch to mode handlers while space-panning
         if (_spaceHeld || _isPanning) return;
 
-        if (!inCanvas && !_isDraggingNode && !_isSlidingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree && !_isDraggingBlobStructure && !_isDraggingStructureSphere && !_isDraggingOrbOfOmalon &&!_isDraggingStructure && !_isDraggingFogZone && !_isDraggingLakePoint && !IsSelectDragging) return;
+        if (!inCanvas && !_isDraggingNode && !_isSlidingNode && !_isDraggingPipe && !_isDraggingWall && !_isDraggingPerch && !_isDraggingSpike && !_isDraggingNomKabarTree && !_isDraggingBlobStructure && !_isDraggingStructureSphere && !_isDraggingOrbOfOmalon && !_isDraggingLightingZone &&!_isDraggingStructure && !_isDraggingFogZone && !_isDraggingLakePoint && !IsSelectDragging) return;
 
         // Picking the boat's start node takes the click before anything else.
         if (HandleBoatStartPick(e)) return;
@@ -5146,7 +5178,6 @@ public partial class LevelDesigner : DesignerCore
             case DesignerMode.Draw:     HandleDrawMode(e);     break;
             case DesignerMode.Select:   HandleSelectMode(e);   break;
             case DesignerMode.RiverSelect: HandleRiverSelectMode(e); break;
-            case DesignerMode.PipeSelect:  HandleSelectTool(e);      break;
             case DesignerMode.Junction: HandleJunctionMode(e); break;
             case DesignerMode.Obstacle: HandleObstacleMode(e); break;
             case DesignerMode.Landscape: HandleLandscapeMode(e); break;
@@ -5154,6 +5185,7 @@ public partial class LevelDesigner : DesignerCore
             case DesignerMode.Pipe:      HandlePipeMode(e);      break;
             case DesignerMode.Perch:     HandlePerchMode(e);     break;
             case DesignerMode.OrbOfOmalon: HandleOrbOfOmalonMode(e); break;
+            case DesignerMode.LightingZone: HandleLightingZoneMode(e); break;
             case DesignerMode.Wall:      HandleWallMode(e);      break;
             case DesignerMode.Spike:     HandleSpikeMode(e);     break;
             case DesignerMode.NomKabarTree: HandleNomKabarTreeMode(e); break;
@@ -5164,6 +5196,9 @@ public partial class LevelDesigner : DesignerCore
             case DesignerMode.Structure: HandleStructureMode(e); break;
             case DesignerMode.Cameras:   HandleShotCameraInput(e); break;   // only a clamp's Pick on Map
         }
+
+        // A right-click no tool took: Edit Preset for whatever is under the mouse (NodeMenuCoreModule.cs).
+        if (inCanvas) HandleEditPresetMenu(e);
     }
 
     // ── Draw mode ─────────────────────────────────────────────────
@@ -5398,6 +5433,7 @@ public partial class LevelDesigner : DesignerCore
         _selectedNomKabarTreeId = null;
         _selectedBlobStructureId = null;
         _selectedStructureSphereId = null;
+        _selectedLightingZoneId = null;
         _selectedStructureId    = null;
         _selectedShotCamera     = null;
         _clampPicking           = false;
@@ -8166,6 +8202,8 @@ public partial class LevelDesigner : DesignerCore
         genTiming.Step("Perch markers");
         RebuildOrbsOfOmalon();
         genTiming.Step("Orbs of Omalon");
+        RebuildLightingZones();
+        genTiming.Step("Lighting zones");
         RebuildSpikes();
         genTiming.Step("Spikes");
         RebuildNomKabarTrees();
@@ -8835,8 +8873,9 @@ public partial class LevelDesigner : DesignerCore
         // A crossroads side river too narrow for the hub's openings closes against the hub.
         capStart |= CappedAtHub(path);
 
+        var holes = new List<RiverMeshBuilder.BuiltPorthole>();
         var built = RiverMeshBuilder.BuildRun(profile, centres, forwards, notches, step, capStart, capEnd,
-                                              StoneShadingForBuild);
+                                              StoneShadingForBuild, builtPortholes: holes);
         if (IsNaturalRun(path)) ShadeAsNaturalRun(built, segmentGO.transform.localToWorldMatrix, true, centres, mouths);
 
         var mesh = SaveGeneratedMesh(runName, built);
@@ -8875,6 +8914,7 @@ public partial class LevelDesigner : DesignerCore
         RefreshWalkways(record, profile, centres, forwards);
         RefreshBanks(record, profile, centres, forwards, notches, capStart, capEnd);
         ApplyRunCarvings(record, undo: false);
+        RefreshRiverPortholeLightRays(runGO, holes);
     }
 
     /// <summary>
@@ -8967,10 +9007,11 @@ public partial class LevelDesigner : DesignerCore
 
             // A crossroads hub keeps its own Designation and stones through a rebuild.
             bool hub   = !string.IsNullOrEmpty(record.crossroadsNodeId);
+            var  holes = new List<RiverMeshBuilder.BuiltPorthole>();
             var  built = RiverMeshBuilder.BuildRun(profile, centres, forwards, notches, MeshEdge,
                                                    record.capStart, record.capEnd, StoneShadingForBuild,
                                                    hub ? StoneDesignation.CrossroadsHubs : StoneDesignation.RiverRuns,
-                                                   hub ? CrossroadsHubKinds : null);
+                                                   hub ? CrossroadsHubKinds : null, holes);
             if (IsNaturalRun(path)) ShadeAsNaturalRun(built, record.transform.localToWorldMatrix, true, centres, record.mouths);
 
             var mesh = SaveGeneratedMesh(record.meshAssetName, built);
@@ -8995,6 +9036,7 @@ public partial class LevelDesigner : DesignerCore
             RefreshBanks(record, profile, centres, forwards, notches,
                          record.capStart, record.capEnd);
             ApplyRunCarvings(record, undo: false);
+            RefreshRiverPortholeLightRays(record.gameObject, holes);
 
             // The fog chain is strung along this curve, so a shape edit leaves it standing
             // where the run used to be. Runs generated before the chain existed carry no

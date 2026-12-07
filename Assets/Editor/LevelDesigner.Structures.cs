@@ -950,14 +950,19 @@ public partial class LevelDesigner
         if (go == null) return;
 
         var rot = StructureRotation(s);
+        var pos = new Vector3(s.positionXZ.x, StructureGroundY(s.positionXZ), s.positionXZ.y)
+                - rot * StructureLocalCentre(s);
+        bool moved = (go.transform.localPosition - pos).sqrMagnitude > 1e-8f
+                  || Quaternion.Angle(go.transform.localRotation, rot) > 1e-3f;
+
         if (recordUndo) Undo.RecordObject(go.transform, "Place Structure");
-        go.transform.localPosition = new Vector3(s.positionXZ.x, StructureGroundY(s.positionXZ), s.positionXZ.y)
-                                   - rot * StructureLocalCentre(s);
+        go.transform.localPosition = pos;
         go.transform.localRotation = rot;
         go.transform.localScale    = Vector3.one;
 
-        // Moved without a rebuild: pipes linked into its lollipop's sockets follow it.
-        var sockets = go.GetComponent<PipeSockets>();
+        // Moved without a rebuild: pipes linked into its lollipop's sockets follow it. Re-seated
+        // where it already stood (Load All Presets, a ground settle), the pipes are left alone.
+        var sockets = moved ? go.GetComponent<PipeSockets>() : null;
         if (sockets != null) PipesFollowSockets(sockets);
     }
 
@@ -969,7 +974,7 @@ public partial class LevelDesigner
     /// </summary>
     private float StructureGroundY(Vector2 positionXZ)
     {
-        if (LakeIslandGroundY(positionXZ, out float islandY)) return islandY;
+        if (LakeIslandGroundY(positionXZ, out float islandY)) return IslandGroundOverLand(positionXZ, islandY);
 
         float land = LandscapeSurfaceY()(positionXZ);
         var   lake = _data?.LakeAt(new Vector3(positionXZ.x, 0f, positionXZ.y));

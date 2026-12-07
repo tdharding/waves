@@ -90,6 +90,7 @@ public class StreetLightController : MonoBehaviour, IInstancedLight, IFogRepelle
         }
     }
     public float   InstLightRadius   => lightRadius;
+    public float   InstLightBrightness => 1f;
     public bool    InstLightActive   => IsLit;
 
     /// <summary>True when the cone's tip has been given its own anchor rather than riding on the core point.</summary>

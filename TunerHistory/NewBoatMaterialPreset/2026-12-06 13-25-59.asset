@@ -1,0 +1,141 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 958d0abdadf1fec478d92f6613f29b56, type: 3}
+  m_Name: NewBoatMaterialPreset
+  m_EditorClassIdentifier: Assembly-CSharp::BoatMaterialPreset
+  stone:
+    colour: {r: 0.4433962, g: 0.4282329, b: 0.38274294, a: 1}
+    grainSize: 2.31
+    grainStrength: 0.27
+    useGradient: 0
+    gradient:
+      serializedVersion: 2
+      key0: {r: 0.2735849, g: 0.2735849, b: 0.2735849, a: 1}
+      key1: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 1}
+      key2: {r: 0.6792453, g: 0.6792453, b: 0.6792453, a: 0}
+      key3: {r: 0, g: 0, b: 0, a: 0}
+      key4: {r: 0, g: 0, b: 0, a: 0}
+      key5: {r: 0, g: 0, b: 0, a: 0}
+      key6: {r: 0, g: 0, b: 0, a: 0}
+      key7: {r: 0, g: 0, b: 0, a: 0}
+      ctime0: 34135
+      ctime1: 44491
+      ctime2: 61227
+      ctime3: 0
+      ctime4: 0
+      ctime5: 0
+      ctime6: 0
+      ctime7: 0
+      atime0: 0
+      atime1: 65535
+      atime2: 0
+      atime3: 0
+      atime4: 0
+      atime5: 0
+      atime6: 0
+      atime7: 0
+      m_Mode: 0
+      m_ColorSpace: -1
+      m_NumColorKeys: 3
+      m_NumAlphaKeys: 2
+    gradientDirection: 0
+    seamColour: {r: 0.13207549, g: 0.12524964, b: 0.09282664, a: 1}
+    seamStrength: 0.65
+    seamExtentPercent: 24
+    seamsSet: 1
+    shadowGradient:
+      serializedVersion: 2
+      key0: {r: 0.12762547, g: 0.13184404, b: 0.16981131, a: 1}
+      key1: {r: 0.20598969, g: 0.21378753, b: 0.26073602, a: 1}
+      key2: {r: 0.2069164, g: 0.21473688, b: 0.26174054, a: 0}
+      key3: {r: 0.20784314, g: 0.21568628, b: 0.2627451, a: 0}
+      key4: {r: 0, g: 0, b: 0, a: 0}
+      key5: {r: 0, g: 0, b: 0, a: 0}
+      key6: {r: 0, g: 0, b: 0, a: 0}
+      key7: {r: 0, g: 0, b: 0, a: 0}
+      ctime0: 0
+      ctime1: 44604
+      ctime2: 55069
+      ctime3: 65535
+      ctime4: 0
+      ctime5: 0
+      ctime6: 0
+      ctime7: 0
+      atime0: 0
+      atime1: 65535
+      atime2: 0
+      atime3: 0
+      atime4: 0
+      atime5: 0
+      atime6: 0
+      atime7: 0
+      m_Mode: 0
+      m_ColorSpace: -1
+      m_NumColorKeys: 4
+      m_NumAlphaKeys: 2
+    shadowGradientSet: 1
+    lightGradient:
+      serializedVersion: 2
+      key0: {r: 0.20784315, g: 0.21568629, b: 0.2627451, a: 1}
+      key1: {r: 0.6886792, g: 0.66872424, b: 0.5489943, a: 1}
+      key2: {r: 0.90614545, g: 0.9150943, b: 0.7985493, a: 0}
+      key3: {r: 0, g: 0, b: 0, a: 0}
+      key4: {r: 0, g: 0, b: 0, a: 0}
+      key5: {r: 0, g: 0, b: 0, a: 0}
+      key6: {r: 0, g: 0, b: 0, a: 0}
+      key7: {r: 0, g: 0, b: 0, a: 0}
+      ctime0: 13041
+      ctime1: 24046
+      ctime2: 65535
+      ctime3: 0
+      ctime4: 0
+      ctime5: 0
+      ctime6: 0
+      ctime7: 0
+      atime0: 0
+      atime1: 65535
+      atime2: 0
+      atime3: 0
+      atime4: 0
+      atime5: 0
+      atime6: 0
+      atime7: 0
+      m_Mode: 0
+      m_ColorSpace: -1
+      m_NumColorKeys: 3
+      m_NumAlphaKeys: 2
+    lightGradientSet: 1
+    decalGroups:
+    - 09a9f890d35c41efa0cb8bba3cd4a887
+    - 0a11898cde5c4bf8951d1165755520d4
+    - d80c053fa8594f4e81904beb63d306c2
+    - 3ea6dfc439d4491b923251709f2a1faa
+    - 88a8dcbc7ebb43a49b34674e09c42444
+    decalGroupIntensities:
+    - 2.674
+    - 0.383
+    - 1
+    - 0.673
+    - 1
+    normalDecalGroups:
+    - 13d23c659e7f4d32b2a15ecff594bc87
+    decalAmount: 0.943
+    decalOpacity: 0.406
+    decalSpacing: 3.27
+    decalScaleMin: 0.68
+    decalScaleMax: 1.16
+    decalRotate: 0
+    decalRotateAmount: 0.5
+    decalsSet: 1
+  soulLightRadius: 0.69
+  soulLightStrength: 0.73
+  soulLightColour: {r: 1, g: 1, b: 1, a: 1}

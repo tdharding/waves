@@ -78,7 +78,8 @@ public class RendererPresetFeature : ScriptableRendererFeature
 
                 case RendererPresetKind.GlowFX:
                     if (e.material == null) break;
-                    slot.glow.Setup(e.material, slot.glowSilhouette, e.glowLayer, e.boatGlowLayer);
+                    slot.glow.Setup(e.material, slot.glowSilhouette, e.glowLayer, e.boatGlowLayer,
+                                    e.soulFishGlowLayer);
                     renderer.EnqueuePass(slot.glow);
                     break;
 

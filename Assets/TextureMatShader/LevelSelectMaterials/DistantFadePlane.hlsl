@@ -21,7 +21,8 @@
 // running up the sphere that push the grain round it, from side to side.
 //
 // Over each plane, as far as that plane reaches, its own Vertical Overlay: a gradient read from
-// the bottom of the screen to the top (white to clear by default), at its own Opacity.
+// the bottom of the screen to the top (white to clear by default), at its own Opacity. Its Horizon
+// Lock reads that height from a steady camera instead, so it does not rock with the waves.
 //
 // Then, AFTER both planes and their saturation, the height fade: its own Rising Picture ADDED
 // below Gradient Bottom, easing to nothing by world Y = 1 — separate from the planes, as the old
@@ -86,6 +87,12 @@ TEXTURE2D(_DistantFadeOverlays);
 SAMPLER(sampler_DistantFadeOverlays);
 float  _DistantFadeOverlayOpacity1;
 float  _DistantFadeOverlayOpacity2;
+
+// Each overlay's Horizon Lock: 0 reads it by height on the real screen, 1 by height on the steady
+// camera's screen (DistantFadeSteadyView), the waves' bob and tilt taken out, blended between.
+float  _DistantFadeHorizonLock1;
+float  _DistantFadeHorizonLock2;
+float4x4 _DistantFadeSteadyViewProj; // the steady camera's (non-GPU) view-projection
 
 // One corner's direction for the gradient noise, from an integer hash — no sin, so it holds still
 // at any grain size.
@@ -236,11 +243,18 @@ float4 DistantFadeRisingPicture(float3 worldPos)
 }
 
 // A plane's Vertical Overlay at this pixel: its row read by the pixel's height on screen, bottom
-// to top. rgb the colour, a how strongly.
-float4 DistantFadeOverlay(float3 worldPos, float row)
+// to top: on the real screen at Horizon Lock 0, on the steady camera's at 1. rgb the colour, a how
+// strongly.
+float4 DistantFadeOverlay(float3 worldPos, float row, float horizonLock)
 {
     float4 screen = ComputeScreenPos(TransformWorldToHClip(worldPos));
-    float  v      = saturate(screen.y / max(screen.w, 1e-5));
+    float  vReal  = screen.y / max(screen.w, 1e-5);
+
+    // Plain (non-GPU) projection, so y is up whatever the platform: bottom 0, top 1.
+    float4 steady  = mul(_DistantFadeSteadyViewProj, float4(worldPos, 1.0));
+    float  vSteady = steady.y / max(steady.w, 1e-5) * 0.5 + 0.5;
+
+    float  v = saturate(lerp(vReal, vSteady, saturate(horizonLock)));
     return SAMPLE_TEXTURE2D_LOD(_DistantFadeOverlays, sampler_DistantFadeOverlays, float2(v, row), 0);
 }
 
@@ -274,10 +288,10 @@ void DistantFadePlane_float(float3 In, float3 WorldPos, out float3 Out)
     // Plane 1 with its Vertical Overlay on top, then Plane 2 and its overlay over that —
     // overriding it as far as Plane 2 reaches. Each overlay at its own Opacity, not the plane's.
     float3 c = DistantFadeBlend(In, mapped1, reach1 * _DistantFadeOpacity1);
-    c        = DistantFadeBlend(c,  DistantFadeOverlay(WorldPos, DISTANT_FADE_ROW_1),
+    c        = DistantFadeBlend(c,  DistantFadeOverlay(WorldPos, DISTANT_FADE_ROW_1, _DistantFadeHorizonLock1),
                                 reach1 * _DistantFadeOverlayOpacity1);
     c        = DistantFadeBlend(c,  mapped2, reach2 * _DistantFadeOpacity2);
-    c        = DistantFadeBlend(c,  DistantFadeOverlay(WorldPos, DISTANT_FADE_ROW_2),
+    c        = DistantFadeBlend(c,  DistantFadeOverlay(WorldPos, DISTANT_FADE_ROW_2, _DistantFadeHorizonLock2),
                                 reach2 * _DistantFadeOverlayOpacity2);
 
     // Each plane's saturation over its own distance — not scaled by Opacity.

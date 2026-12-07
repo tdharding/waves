@@ -186,8 +186,11 @@ public static partial class RiverMeshBuilder
         RiverProfile profile, IList<Vector3> centres, IList<Vector3> forwards,
         IList<RiverNotch> notches, float edge, bool capStart = true, bool capEnd = true,
         RiverRunShadingSettings shading = null,
-        StoneDesignation designation = StoneDesignation.RiverRuns, Vector3? ownKinds = null)
+        StoneDesignation designation = StoneDesignation.RiverRuns, Vector3? ownKinds = null,
+        List<BuiltPorthole> builtPortholes = null)
     {
+        builtPortholes?.Clear();
+
         // A crossroads hub is swept exactly as a run is, but is a piece of its own: its faces
         // carry its Designation, and the stones it is given for its outer, rim and channel.
         var b = new MeshBuild { NextDesignation = designation, OwnKinds = ownKinds };
@@ -243,6 +246,7 @@ public static partial class RiverMeshBuilder
 
         // A porthole builds both outer walls across its own stretch, with the hole cut out.
         var holes = RunPortholes(profile, grid, mouths, ring, loop.Count);
+        ReportPortholes(profile, holes, builtPortholes);
 
         for (int j = 0; j < grid.Rings - 1; j++)
         for (int i = 0; i < loop.Count; i++)
@@ -4990,6 +4994,28 @@ public static partial class RiverMeshBuilder
         // How far a face has to look up before the water can lie against it. A wall standing
         // straight up — a mouth's side carried down through the gap it opens — looks level.
         private const float ShoreFacesUp = 1e-3f;
+
+        /// <summary>
+        /// The lowest corner of any face the water could lie against — somewhere the water is
+        /// sure to be. A lake's middle is no such place: a bent lake's middle can fall outside
+        /// it, out on the rim's rounded outer edge where it dips under the water's height.
+        /// </summary>
+        public Vector3 DeepestWater()
+        {
+            Vector3 deepest = Vector3.zero;
+            float   lowest  = float.MaxValue;
+            for (int f = 0; f < _tris.Count / 3; f++)
+            {
+                int t = f * 3;
+                if (UnderGround(_labels[f]) || _norms[_tris[t]].y <= ShoreFacesUp) continue;
+                for (int k = 0; k < 3; k++)
+                {
+                    Vector3 p = _verts[_tris[t + k]];
+                    if (p.y < lowest) { lowest = p.y; deepest = p; }
+                }
+            }
+            return deepest;
+        }
 
         /// <summary>
         /// Where the faces built so far cross the height <paramref name="y"/>, as the water

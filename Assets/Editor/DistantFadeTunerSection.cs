@@ -3,13 +3,17 @@ using UnityEngine;
 
 /// <summary>
 /// The Distant Fade Planes section (once White Fade) of the Level Select Lighting window. The
-/// lighting owns the fade outright: these are the scene's <see cref="LevelSelectLight"/>'s own
-/// numbers, live like the rest of the light, and the window's Load / Save keeps them in the
-/// lighting preset with everything else. No light in the scene, no fade.
+/// lighting owns the fade outright: they are drawn from the window's working copy, which Apply Live
+/// puts on the scene's <see cref="LevelSelectLight"/> with the rest of the light, and the window's
+/// Load / Save keeps them in the lighting preset with everything else. No light in the scene, no fade.
 /// </summary>
 public static class DistantFadeTunerSection
 {
-    public static void Draw(LevelSelectLight light)
+    /// <summary>
+    /// Draws <paramref name="target"/>'s distantFade (the window's working copy). True when an
+    /// edit was made, so the window can put it on the light.
+    /// </summary>
+    public static bool Draw(Object target)
     {
         EditorGUILayout.LabelField(
             "Two fades out from the boat, each washing everything towards its own Gradient Map " +
@@ -22,7 +26,7 @@ public static class DistantFadeTunerSection
             "preset with the light's other numbers.",
             EditorStyles.wordWrappedMiniLabel);
 
-        var so = new SerializedObject(light);
+        var so = new SerializedObject(target);
         so.Update();
 
         EditorGUI.BeginChangeCheck();
@@ -45,13 +49,11 @@ public static class DistantFadeTunerSection
 
         EditorGUILayout.Space(4);
         EditorGUILayout.PropertyField(settings.FindPropertyRelative("fadeSky"));
+        EditorGUILayout.PropertyField(settings.FindPropertyRelative("horizonCatchUp"), new GUIContent("Horizon Catch Up"));
 
-        if (EditorGUI.EndChangeCheck())
-        {
-            so.ApplyModifiedProperties();
-            LevelSelectLight.Push();
-            SceneView.RepaintAll();
-        }
+        if (!EditorGUI.EndChangeCheck()) return false;
+        so.ApplyModifiedProperties();
+        return true;
     }
 
     // Each plane's fold out remembers whether it was left open, for this editor session.

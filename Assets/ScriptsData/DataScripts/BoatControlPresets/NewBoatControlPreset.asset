@@ -33,3 +33,5 @@ MonoBehaviour:
   slopeLeanTime: 0.2
   turnLeanAngle: 6
   turnLeanTime: 0.15
+  knockOffSpeed: 1.5
+  knockOffChance: 58

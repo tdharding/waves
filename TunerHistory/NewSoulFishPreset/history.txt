@@ -1,0 +1,61 @@
+=== 2026-12-02 20:06:53  ·  SoulFishMaterialTuner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/ScriptsData/DataScripts/SoulFishPresets/NewSoulFishPreset.asset
+No changes listed.
+
+=== 2026-12-02 20:21:23  ·  SoulFishMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/SoulFishPresets/NewSoulFishPreset.asset
+Previous file kept as: 2026-12-02 20-21-22.asset
+7 changes (old → new):
+  • Crease Map: None → Decals - SoulFishCreases1
+  • Crease Strength: 0.5 → 0.53
+  • Crease Depth: 0.3 → 0.05
+  • Crease Softness: 0.2 → 0.27
+  • Face Radius: 0.5 → 0.54
+  • Face Decal: None → AngelFacePNG
+  • Face Scale: 1 → 0.73
+
+=== 2026-12-02 20:24:27  ·  SoulFishMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/SoulFishPresets/NewSoulFishPreset.asset
+Previous file kept as: 2026-12-02 20-24-27.asset
+4 changes (old → new):
+  • Face Colour: grey 1 → (0.5, 0.5, 0.569)
+  • Face Radius: 0.54 → 0.99
+  • Face Decal: AngelFacePNG → Characters - NomKabarFace1
+  • Face Edge Softness: 0.1 → 0.12
+
+=== 2026-12-02 20:26:37  ·  SoulFishMaterialTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/SoulFishPresets/NewSoulFishPreset.asset
+Previous file kept as: 2026-12-02 20-26-36.asset
+3 changes (old → new):
+  • Face Colour: (0.5, 0.5, 0.569) → grey 0.358
+  • Face Radius: 0.99 → 0.93
+  • Face Light: 1 → 0.48
+
+=== 2026-12-02 20:32:43  ·  SoulFishMaterialTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/SoulFishPresets/NewSoulFishPreset.asset
+Previous file kept as: 2026-12-02 20-32-43.asset
+3 changes (old → new):
+  • Shadow Gradient: edited
+  • Normal Strength: 1 → 1.46
+  • Crease Strength: 0.53 → 2.71
+
+=== 2026-12-02 20:33:01  ·  SoulFishMaterialTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/SoulFishPresets/NewSoulFishPreset.asset
+Previous file kept as: 2026-12-02 20-33-01.asset
+2 changes (old → new):
+  • Shadow Gradient: edited
+  • Light Gradient: edited
+
+=== 2026-12-02 20:33:08  ·  SoulFishMaterialTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/SoulFishPresets/NewSoulFishPreset.asset
+Previous file kept as: 2026-12-02 20-33-08.asset
+1 change (old → new):
+  • Crease Strength: 2.71 → 3.5
+
+=== 2026-12-06 13:25:07  ·  SoulFishMaterialTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/SoulFishPresets/NewSoulFishPreset.asset
+Previous file kept as: 2026-12-06 13-25-07.asset
+2 changes (old → new):
+  • Crease Depth: 0.05 → 0.17
+  • Crease Softness: 0.27 → 0.79
+

@@ -112,83 +112,26 @@ public class BrightnessGlowController : MonoBehaviour
              "point. Set its Opacity to 0 to switch the halo off and go back to one point per lamp.")]
     [SerializeField] GlowSettings streetLightHalo = new() { radius = 0.22f, softness = 0.12f, opacity = 0.22f };
 
-    [Header("Angel Glow")]
-    [Tooltip("Master fade for the outer glow around everything on the Glow rendering layer. 0 = off " +
-             "(and nothing extra is drawn). Settable from code as AngelGlowOpacity for cinematics.")]
-    [SerializeField, Range(0f, 1f)] float angelGlowOpacity = 0f;
-
-    [Tooltip("The angel the glow is sized against. With it set, the glow keeps the same size in the " +
-             "world — bigger as the camera comes in or zooms, smaller as it pulls away — using Size In " +
-             "World. Left empty, Angel Glow Size is used as a fixed fraction of screen height.")]
+    // Every Angel / Boat / Soul Fish Glow setting lives in the world's Effects Preset now (Level
+    // Designer › ScenePresets › Effects Preset). Only what a preset cannot hold — the scene objects
+    // each glow is sized against — stays here. The old inline settings are in
+    // Archive/BrightnessGlowOnController.
+    [Header("Angel / Boat / Soul Fish Glow")]
+    [Tooltip("The angel the Angel Glow is sized against. With it set, the glow keeps its World Size and " +
+             "fades with camera distance; left empty, its Size is a fixed fraction of screen height. " +
+             "Every other Angel Glow setting is in the world's Effects Preset.")]
     [SerializeField] Transform angelGlowTarget;
 
-    [Tooltip("How far the glow reaches out from the angel, in world units. Used while Angel Glow " +
-             "Target is set.")]
-    [SerializeField, Range(0f, 3f)] float angelGlowWorldSize = 0.3f;
-
-    [Tooltip("Camera distance from the angel where the glow starts to fade. Nearer than this it is at " +
-             "full Opacity. Used while Angel Glow Target is set.")]
-    [SerializeField, Min(0f)] float angelGlowFadeStart = 15f;
-
-    [Tooltip("Camera distance from the angel where the glow has faded out completely. Used while " +
-             "Angel Glow Target is set.")]
-    [SerializeField, Min(0f)] float angelGlowFadeEnd = 40f;
-
-    [Tooltip("How far the glow reaches out from the angel, as a fraction of screen height. Used while " +
-             "Angel Glow Target is empty.")]
-    [SerializeField, Range(0f, 0.15f)] float angelGlowSize = 0.04f;
-
-    [Tooltip("How bright and full the glow is. Higher keeps it solid further out before it fades.")]
-    [SerializeField, Range(0f, 4f)] float angelGlowStrength = 1.5f;
-
-    [Tooltip("How the glow meets the picture. Lift rides the brightness lift with the glow points " +
-             "(Brightness Intensity scales it). The others lay it on as a white layer: Add brightens " +
-             "everything evenly, Screen brightens darks most and never clips, Overlay doubles darks " +
-             "and whites out lights, Soft Light is a gentle lift strongest in the mid-tones.")]
-    [SerializeField] OuterGlowBlend angelGlowBlend = OuterGlowBlend.Lift;
-
-    [Tooltip("Scales the picture's saturation under the glow, as far as the glow reaches. 1 = " +
-             "unchanged, 0 = grey, above 1 = richer colour. Works with every Blend.")]
-    [SerializeField, Range(0f, 3f)] float angelGlowSaturation = 1f;
-
-    [Header("Boat Glow")]
-    [Tooltip("Master fade for the outer glow around everything on the Boat Glow rendering layer. 0 = " +
-             "off (and nothing extra is drawn). Settable from code as BoatGlowOpacity for cinematics.")]
-    [SerializeField, Range(0f, 1f)] float boatGlowOpacity = 0f;
-
-    [Tooltip("The boat the glow is sized against. With it set, the glow keeps the same size in the " +
-             "world — bigger as the camera comes in or zooms, smaller as it pulls away — using Size In " +
-             "World. Left empty, Boat Glow Size is used as a fixed fraction of screen height.")]
+    [Tooltip("The boat the Boat Glow is sized against. With it set, the glow keeps its World Size and " +
+             "fades with camera distance; left empty, its Size is a fixed fraction of screen height. " +
+             "Every other Boat Glow setting is in the world's Effects Preset.")]
     [SerializeField] Transform boatGlowTarget;
 
-    [Tooltip("How far the glow reaches out from the boat, in world units. Used while Boat Glow " +
-             "Target is set.")]
-    [SerializeField, Range(0f, 3f)] float boatGlowWorldSize = 0.3f;
-
-    [Tooltip("Camera distance from the boat where the glow starts to fade. Nearer than this it is at " +
-             "full Opacity. Used while Boat Glow Target is set.")]
-    [SerializeField, Min(0f)] float boatGlowFadeStart = 15f;
-
-    [Tooltip("Camera distance from the boat where the glow has faded out completely. Used while " +
-             "Boat Glow Target is set.")]
-    [SerializeField, Min(0f)] float boatGlowFadeEnd = 40f;
-
-    [Tooltip("How far the glow reaches out from the boat, as a fraction of screen height. Used while " +
-             "Boat Glow Target is empty.")]
-    [SerializeField, Range(0f, 0.15f)] float boatGlowSize = 0.04f;
-
-    [Tooltip("How bright and full the glow is. Higher keeps it solid further out before it fades.")]
-    [SerializeField, Range(0f, 4f)] float boatGlowStrength = 1.5f;
-
-    [Tooltip("How the glow meets the picture. Lift rides the brightness lift with the glow points " +
-             "(Brightness Intensity scales it). The others lay it on as a white layer: Add brightens " +
-             "everything evenly, Screen brightens darks most and never clips, Overlay doubles darks " +
-             "and whites out lights, Soft Light is a gentle lift strongest in the mid-tones.")]
-    [SerializeField] OuterGlowBlend boatGlowBlend = OuterGlowBlend.Lift;
-
-    [Tooltip("Scales the picture's saturation under the glow, as far as the glow reaches. 1 = " +
-             "unchanged, 0 = grey, above 1 = richer colour. Works with every Blend.")]
-    [SerializeField, Range(0f, 3f)] float boatGlowSaturation = 1f;
+    [Tooltip("The soul fish the Soul Fish Glow is sized against — the boat's Soul Fish part, or the boat " +
+             "itself. With it set, the glow keeps its World Size and fades with camera distance; left " +
+             "empty, its Size is a fixed fraction of screen height. Every other Soul Fish Glow setting " +
+             "is in the world's Effects Preset.")]
+    [SerializeField] Transform soulFishGlowTarget;
 
     // Triggered glow (fish catch, events etc.)
     class TriggerEntry
@@ -227,6 +170,11 @@ public class BrightnessGlowController : MonoBehaviour
     static readonly int BoatGlowBlendPID       = Shader.PropertyToID("_BoatGlowBlend");
     static readonly int AngelGlowSaturationPID = Shader.PropertyToID("_AngelGlowSaturation");
     static readonly int BoatGlowSaturationPID  = Shader.PropertyToID("_BoatGlowSaturation");
+    static readonly int SoulFishGlowOpacityPID    = Shader.PropertyToID("_SoulFishGlowOpacity");
+    static readonly int SoulFishGlowSizePID       = Shader.PropertyToID("_SoulFishGlowSize");
+    static readonly int SoulFishGlowStrengthPID   = Shader.PropertyToID("_SoulFishGlowStrength");
+    static readonly int SoulFishGlowBlendPID      = Shader.PropertyToID("_SoulFishGlowBlend");
+    static readonly int SoulFishGlowSaturationPID = Shader.PropertyToID("_SoulFishGlowSaturation");
 
     readonly Vector4[] pointBuffer = new Vector4[MAX_POINTS];   // xy = uv, z = radius, w = softness
     readonly Vector4[] paramBuffer = new Vector4[MAX_POINTS];   // x  = per-point opacity
@@ -252,19 +200,37 @@ public class BrightnessGlowController : MonoBehaviour
         set { if (instance != null) instance.opacity = Mathf.Clamp01(value); }
     }
 
-    /// <summary>Angel glow fade, 0-1. Settable from code for cinematics; mirrors the inspector slider.</summary>
+    // Code's say over each outer glow's Opacity, for cinematics. Null = the Effects Preset's Opacity.
+    // Held here rather than written into the preset, so a cinematic never changes a saved asset.
+    static float? angelOpacityOverride, boatOpacityOverride, soulFishOpacityOverride;
+
+    /// <summary>Angel glow fade, 0-1. Settable from code for cinematics; reads the Effects Preset's
+    /// Opacity until set. <see cref="ClearGlowOpacityOverrides"/> hands it back to the preset.</summary>
     public static float AngelGlowOpacity
     {
-        get => instance != null ? instance.angelGlowOpacity : 0f;
-        set { if (instance != null) instance.angelGlowOpacity = Mathf.Clamp01(value); }
+        get => angelOpacityOverride ?? (WorldGlow(p => p.angelGlow)?.opacity ?? 0f);
+        set => angelOpacityOverride = Mathf.Clamp01(value);
     }
 
-    /// <summary>Boat glow fade, 0-1. Settable from code for cinematics; mirrors the inspector slider.</summary>
+    /// <summary>Boat glow fade, 0-1. Settable from code for cinematics; reads the Effects Preset's
+    /// Opacity until set. <see cref="ClearGlowOpacityOverrides"/> hands it back to the preset.</summary>
     public static float BoatGlowOpacity
     {
-        get => instance != null ? instance.boatGlowOpacity : 0f;
-        set { if (instance != null) instance.boatGlowOpacity = Mathf.Clamp01(value); }
+        get => boatOpacityOverride ?? (WorldGlow(p => p.boatGlow)?.opacity ?? 0f);
+        set => boatOpacityOverride = Mathf.Clamp01(value);
     }
+
+    /// <summary>Soul fish glow fade, 0-1. Settable from code for cinematics; reads the Effects Preset's
+    /// Opacity until set. <see cref="ClearGlowOpacityOverrides"/> hands it back to the preset.</summary>
+    public static float SoulFishGlowOpacity
+    {
+        get => soulFishOpacityOverride ?? (WorldGlow(p => p.soulFishGlow)?.opacity ?? 0f);
+        set => soulFishOpacityOverride = Mathf.Clamp01(value);
+    }
+
+    /// <summary>The three outer glows go back to the Effects Preset's Opacity.</summary>
+    public static void ClearGlowOpacityOverrides()
+        => angelOpacityOverride = boatOpacityOverride = soulFishOpacityOverride = null;
 
     // Domain-reload-safe: statics survive play-mode exit when "Reload Domain" is off.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -272,6 +238,37 @@ public class BrightnessGlowController : MonoBehaviour
     {
         triggers.Clear();
         instance = null;
+        ClearGlowOpacityOverrides();
+    }
+
+    // ============================================================
+    // THE WORLD'S EFFECTS PRESET
+    // ============================================================
+
+    // The world's data is found through the scene's LevelSelectDataController, probed rather than
+    // cached for good (a level loading in replaces it) and throttled because it is a scene search.
+    LevelSelectDataController worldController;
+    float nextWorldProbe;
+
+    /// <summary>What this world's Effects Preset shows now — the Preset Editor's copy while Apply
+    /// Live is on. Null with no LevelSelectDataController, no data, or no Effects Preset: then the
+    /// three outer glows are off.</summary>
+    EffectsPreset WorldEffects()
+    {
+        if (worldController == null && Time.unscaledTime >= nextWorldProbe)
+        {
+            nextWorldProbe  = Time.unscaledTime + 2f;
+            worldController = FindFirstObjectByType<LevelSelectDataController>();
+        }
+
+        var data = worldController != null ? worldController.DesignerData : null;
+        return data != null ? EffectsPreset.Showing(data.effectsPreset) : null;
+    }
+
+    static EffectsPreset.OuterGlow WorldGlow(System.Func<EffectsPreset, EffectsPreset.OuterGlow> pick)
+    {
+        var effects = instance != null ? instance.WorldEffects() : null;
+        return effects != null ? pick(effects) : null;
     }
 
     void Awake()
@@ -485,23 +482,38 @@ public class BrightnessGlowController : MonoBehaviour
         Shader.SetGlobalVectorArray(GlowPointParamsPID, paramBuffer);
         Shader.SetGlobalFloat(GlowPointCountPID, count);
         Shader.SetGlobalFloat(GlowOpacityPID, opacity);
-        float glowSize    = OuterGlowScreenSize(cam, angelGlowTarget, angelGlowWorldSize, angelGlowSize);
-        float glowOpacity = angelGlowOpacity *
-                            OuterGlowDistanceFade(cam, angelGlowTarget, angelGlowFadeStart, angelGlowFadeEnd);
+        // The three outer glows, from the world's Effects Preset. With none, all three are off.
+        var effects  = WorldEffects();
+        var angel    = effects != null ? effects.angelGlow    : null;
+        var boat     = effects != null ? effects.boatGlow     : null;
+        var soulFish = effects != null ? effects.soulFishGlow : null;
+
+        OuterGlowValues(cam, angel, angelOpacityOverride, angelGlowTarget,
+                        out float glowOpacity, out float glowSize, out float angelGlowStrength,
+                        out float angelGlowBlend, out float angelGlowSaturation);
         Shader.SetGlobalFloat(AngelGlowOpacityPID, glowOpacity);
         Shader.SetGlobalFloat(AngelGlowSizePID, glowSize);
         Shader.SetGlobalFloat(AngelGlowStrengthPID, angelGlowStrength);
-        Shader.SetGlobalFloat(AngelGlowBlendPID, (float)angelGlowBlend);
+        Shader.SetGlobalFloat(AngelGlowBlendPID, angelGlowBlend);
         Shader.SetGlobalFloat(AngelGlowSaturationPID, angelGlowSaturation);
 
-        float boatSize   = OuterGlowScreenSize(cam, boatGlowTarget, boatGlowWorldSize, boatGlowSize);
-        float boatOpacity = boatGlowOpacity *
-                            OuterGlowDistanceFade(cam, boatGlowTarget, boatGlowFadeStart, boatGlowFadeEnd);
+        OuterGlowValues(cam, boat, boatOpacityOverride, boatGlowTarget,
+                        out float boatOpacity, out float boatSize, out float boatGlowStrength,
+                        out float boatGlowBlend, out float boatGlowSaturation);
         Shader.SetGlobalFloat(BoatGlowOpacityPID, boatOpacity);
         Shader.SetGlobalFloat(BoatGlowSizePID, boatSize);
         Shader.SetGlobalFloat(BoatGlowStrengthPID, boatGlowStrength);
-        Shader.SetGlobalFloat(BoatGlowBlendPID, (float)boatGlowBlend);
+        Shader.SetGlobalFloat(BoatGlowBlendPID, boatGlowBlend);
         Shader.SetGlobalFloat(BoatGlowSaturationPID, boatGlowSaturation);
+
+        OuterGlowValues(cam, soulFish, soulFishOpacityOverride, soulFishGlowTarget,
+                        out float soulFishOpacity, out float soulFishSize, out float soulFishGlowStrength,
+                        out float soulFishGlowBlend, out float soulFishGlowSaturation);
+        Shader.SetGlobalFloat(SoulFishGlowOpacityPID, soulFishOpacity);
+        Shader.SetGlobalFloat(SoulFishGlowSizePID, soulFishSize);
+        Shader.SetGlobalFloat(SoulFishGlowStrengthPID, soulFishGlowStrength);
+        Shader.SetGlobalFloat(SoulFishGlowBlendPID, soulFishGlowBlend);
+        Shader.SetGlobalFloat(SoulFishGlowSaturationPID, soulFishGlowSaturation);
 
         if (logThisFrame)
             Debug.Log($"[Glow] pushed _GlowPointCount {count}, _GlowOpacity {opacity:0.00}, " +
@@ -521,12 +533,35 @@ public class BrightnessGlowController : MonoBehaviour
             glowMaterial.SetFloat(BoatGlowOpacityPID, boatOpacity);
             glowMaterial.SetFloat(BoatGlowSizePID, boatSize);
             glowMaterial.SetFloat(BoatGlowStrengthPID, boatGlowStrength);
-            glowMaterial.SetFloat(AngelGlowBlendPID, (float)angelGlowBlend);
-            glowMaterial.SetFloat(BoatGlowBlendPID, (float)boatGlowBlend);
+            glowMaterial.SetFloat(AngelGlowBlendPID, angelGlowBlend);
+            glowMaterial.SetFloat(BoatGlowBlendPID, boatGlowBlend);
             glowMaterial.SetFloat(AngelGlowSaturationPID, angelGlowSaturation);
             glowMaterial.SetFloat(BoatGlowSaturationPID, boatGlowSaturation);
+            glowMaterial.SetFloat(SoulFishGlowOpacityPID, soulFishOpacity);
+            glowMaterial.SetFloat(SoulFishGlowSizePID, soulFishSize);
+            glowMaterial.SetFloat(SoulFishGlowStrengthPID, soulFishGlowStrength);
+            glowMaterial.SetFloat(SoulFishGlowBlendPID, soulFishGlowBlend);
+            glowMaterial.SetFloat(SoulFishGlowSaturationPID, soulFishGlowSaturation);
         }
     }
+
+    // One outer glow's shader values this frame. No settings (no Effects Preset) = off, the rest at
+    // the field defaults. A code override, when set, stands in for the preset's Opacity.
+    static void OuterGlowValues(Camera cam, EffectsPreset.OuterGlow g, float? opacityOverride, Transform target,
+                                out float opacity, out float size, out float strength,
+                                out float blend, out float saturation)
+    {
+        bool none = g == null;
+        g ??= OffGlow;
+        float baseOpacity = opacityOverride ?? (none ? 0f : g.opacity);
+        opacity    = baseOpacity * OuterGlowDistanceFade(cam, target, g.fadeStart, g.fadeEnd);
+        size       = OuterGlowScreenSize(cam, target, g.worldSize, g.size);
+        strength   = g.strength;
+        blend      = (float)g.blend;
+        saturation = g.saturation;
+    }
+
+    static readonly EffectsPreset.OuterGlow OffGlow = new EffectsPreset.OuterGlow();
 
     // Past this the 32-tap blur spreads too thin and turns to grain, so a camera right up against
     // the angel or boat holds the glow here rather than letting it fill the screen.
@@ -749,10 +784,12 @@ public class BrightnessGlowController : MonoBehaviour
         Shader.SetGlobalFloat(GlowOpacityPID, 0f);
         Shader.SetGlobalFloat(AngelGlowOpacityPID, 0f);
         Shader.SetGlobalFloat(BoatGlowOpacityPID, 0f);
+        Shader.SetGlobalFloat(SoulFishGlowOpacityPID, 0f);
         if (glowMaterial != null)
         {
             glowMaterial.SetFloat(AngelGlowOpacityPID, 0f);
             glowMaterial.SetFloat(BoatGlowOpacityPID, 0f);
+            glowMaterial.SetFloat(SoulFishGlowOpacityPID, 0f);
         }
     }
 }

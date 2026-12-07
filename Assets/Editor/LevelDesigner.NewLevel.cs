@@ -120,6 +120,7 @@ public partial class LevelDesigner
         var sky       = Copy(template.skyboxPreset,    SkyboxGeneratorWindow.Folder);
         var effects   = Copy(template.effectsPreset,   LevelSelectRiverPresetLibrary.EffectsFolder);
         var boat      = Copy(template.boatControlPreset, LevelSelectBoatControlTuner.Folder);
+        var sonar     = Copy(template.sonarPreset,     LevelSelectSonarTuner.Folder);
         var fog       = Copy(template.fogMap,          FogMapPicker.Folder);
 
         // ── Data: World2's settings, nothing drawn ──
@@ -132,6 +133,7 @@ public partial class LevelDesigner
         data.skyboxPreset    = sky;
         data.effectsPreset   = effects;
         data.boatControlPreset = boat;
+        data.sonarPreset     = sonar;
         data.fogMap          = fog;
         data.lightingPreset  = null;   // made from the scene's light below
         data.targetScenePath = scenePath;
@@ -161,6 +163,12 @@ public partial class LevelDesigner
             if (templateLighting != null) remap[templateLighting] = lighting;
             EditorUtility.SetDirty(data);
             AssetDatabase.SaveAssetIfDirty(data);
+
+            // World2's bakes are World2's geometry — and holding them loaded (an 8192 shadow map plus
+            // the reflection maps) is what ran the first bake here out of memory. The new level starts
+            // unbaked; every slot below falls back to "nothing baked" in LevelSelectLight.
+            ClearBakedMaps(light);
+            Debug.Log($"{NewLevelLog} Light's baked maps cleared (shadows, reflections, river glow, soul path glow) — bake them for {levelName}.");
         }
         else Debug.LogWarning($"{NewLevelLog} No LevelSelectLight came across from World2 — no lighting preset made.");
 
@@ -322,6 +330,39 @@ public partial class LevelDesigner
     }
 
     /// <summary>Every reference in the scene's components to a key of <paramref name="map"/> swapped for its value.</summary>
+    /// <summary>Empties every slot a Lighting-window or reflection bake writes on <paramref name="light"/>.</summary>
+    private static void ClearBakedMaps(LevelSelectLight light)
+    {
+        light.shadowMap       = null;
+        light.shadowBakedFrom = Vector3.zero;
+
+        light.reflectionHeightMap      = null;
+        light.reflectionShadeMap       = null;
+        light.reflectionColourMap      = null;
+        light.reflectionGapMap         = null;
+        light.reflectionUnderShadeMap  = null;
+        light.reflectionBelowColourMap = null;
+        light.reflectionSideMap        = null;
+        light.reflectionSideParams     = Vector4.zero;
+        light.reflectionBakedFrom      = Vector3.zero;
+
+        light.riverGlowAtlas      = null;
+        light.riverGlowBricks     = null;
+        light.riverGlowFarBricks  = null;
+        light.riverGlowOrigin     = Vector4.zero;
+        light.riverGlowFarOrigin  = Vector4.zero;
+        light.riverGlowBakedReach = 0f;
+
+        light.soulGlowAtlas      = null;
+        light.soulGlowRoutes     = null;
+        light.soulGlowBricks     = null;
+        light.soulGlowOrigin     = Vector4.zero;
+        light.soulGlowBakedReach = 0f;
+        light.soulGlowRouteIds.Clear();
+
+        EditorUtility.SetDirty(light);
+    }
+
     private static int RemapReferences(Scene scene, Dictionary<Object, Object> map)
     {
         int count = 0;

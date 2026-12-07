@@ -17819,10 +17819,10 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 1025
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: df48e831018dc444dbc6635b9fe63f5c, type: 2}
+  - {fileID: 2100000, guid: fbcfb29604c7428597ae5e7a6fd18dca, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -34791,39 +34791,9 @@ MonoBehaviour:
   reflectionBlur: 3.01
   reflectionWaveWobble: 1.035
   reflectionSteps: 24
-  reflectionGradient:
-    serializedVersion: 2
-    key0: {r: 0.08522205, g: 0.19496846, b: 0.16470589, a: 1}
-    key1: {r: 0.14783043, g: 0.25006568, b: 0.2218743, a: 1}
-    key2: {r: 0.64200383, g: 0.87764, b: 0.899371, a: 0}
-    key3: {r: 0, g: 0, b: 0, a: 0}
-    key4: {r: 0, g: 0, b: 0, a: 0}
-    key5: {r: 0, g: 0, b: 0, a: 0}
-    key6: {r: 0, g: 0, b: 0, a: 0}
-    key7: {r: 0, g: 0, b: 0, a: 0}
-    ctime0: 0
-    ctime1: 4485
-    ctime2: 65535
-    ctime3: 0
-    ctime4: 0
-    ctime5: 0
-    ctime6: 0
-    ctime7: 0
-    atime0: 0
-    atime1: 65535
-    atime2: 0
-    atime3: 0
-    atime4: 0
-    atime5: 0
-    atime6: 0
-    atime7: 0
-    m_Mode: 0
-    m_ColorSpace: -1
-    m_NumColorKeys: 3
-    m_NumAlphaKeys: 2
-  reflectionGradientSet: 1
   reflectionHeightMap: {fileID: 2800000, guid: 18787403d7960394da5ab71d9c45aeb9, type: 2}
   reflectionShadeMap: {fileID: 2800000, guid: d80bcb368e6605f47abcd43fb5b6999b, type: 2}
+  reflectionColourMap: {fileID: 0}
   reflectionRect: {x: -259.3, y: -355.2, z: 774, w: 2048}
   reflectionBakedFrom: {x: 213.8, y: 123.8, z: 394.9}
   litAreas: []
@@ -37839,6 +37809,15 @@ MonoBehaviour:
   boatGlowStrength: 0.88
   boatGlowBlend: 1
   boatGlowSaturation: 2.424
+  soulFishGlowOpacity: 1
+  soulFishGlowTarget: {fileID: 0}
+  soulFishGlowWorldSize: 0.05
+  soulFishGlowFadeStart: 15
+  soulFishGlowFadeEnd: 40
+  soulFishGlowSize: 0.02
+  soulFishGlowStrength: 1.5
+  soulFishGlowBlend: 0
+  soulFishGlowSaturation: 1
 --- !u!1 &2123137791
 GameObject:
   m_ObjectHideFlags: 0

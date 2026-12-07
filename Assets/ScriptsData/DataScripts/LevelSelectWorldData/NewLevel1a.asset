@@ -2560,8 +2560,11 @@ MonoBehaviour:
   - pipeId: 77e2e489-28a7-4eb5-a669-d72855d42741
     nodes:
     - positionXZ: {x: 185.63116, y: -205.24162}
+      support: 0
       overrideHeight: 0
       height: 0.5
+      overrideHeightAboveWater: 0
+      heightAboveWater: 0.5
       socketKey: 
       overrideThickness: 0
       thickness: 0.2
@@ -2575,8 +2578,11 @@ MonoBehaviour:
       hubRingThickness: 0.05
       hubFlip: 0
     - positionXZ: {x: 119.37356, y: -152.23553}
+      support: 0
       overrideHeight: 0
       height: 0.5
+      overrideHeightAboveWater: 0
+      heightAboveWater: 0.5
       socketKey: 
       overrideThickness: 0
       thickness: 0.2
@@ -2590,8 +2596,11 @@ MonoBehaviour:
       hubRingThickness: 0.05
       hubFlip: 0
     - positionXZ: {x: 93.107635, y: -70.546326}
+      support: 0
       overrideHeight: 0
       height: 0.5
+      overrideHeightAboveWater: 0
+      heightAboveWater: 0.5
       socketKey: 
       overrideThickness: 0
       thickness: 0.2
@@ -2605,8 +2614,11 @@ MonoBehaviour:
       hubRingThickness: 0.05
       hubFlip: 0
     - positionXZ: {x: 93.84047, y: -57.037613}
+      support: 0
       overrideHeight: 0
       height: 0.5
+      overrideHeightAboveWater: 0
+      heightAboveWater: 0.5
       socketKey: 
       overrideThickness: 0
       thickness: 0.2
@@ -2620,8 +2632,11 @@ MonoBehaviour:
       hubRingThickness: 0.05
       hubFlip: 0
     - positionXZ: {x: 104.11934, y: -44.902737}
+      support: 0
       overrideHeight: 0
       height: 0.5
+      overrideHeightAboveWater: 0
+      heightAboveWater: 0.5
       socketKey: 
       overrideThickness: 0
       thickness: 0.2
@@ -2635,8 +2650,11 @@ MonoBehaviour:
       hubRingThickness: 0.05
       hubFlip: 0
     - positionXZ: {x: 131.11028, y: -28.258392}
+      support: 0
       overrideHeight: 0
       height: 0.5
+      overrideHeightAboveWater: 0
+      heightAboveWater: 0.5
       socketKey: 
       overrideThickness: 0
       thickness: 0.2
@@ -2650,8 +2668,11 @@ MonoBehaviour:
       hubRingThickness: 0.05
       hubFlip: 0
     - positionXZ: {x: 151.73138, y: -17.96277}
+      support: 0
       overrideHeight: 0
       height: 0.5
+      overrideHeightAboveWater: 0
+      heightAboveWater: 0.5
       socketKey: 
       overrideThickness: 0
       thickness: 0.2
@@ -2665,8 +2686,11 @@ MonoBehaviour:
       hubRingThickness: 0.05
       hubFlip: 0
     - positionXZ: {x: 171.77875, y: -18.461767}
+      support: 0
       overrideHeight: 0
       height: 0.5
+      overrideHeightAboveWater: 0
+      heightAboveWater: 0.5
       socketKey: 
       overrideThickness: 0
       thickness: 0.2
@@ -2692,6 +2716,9 @@ MonoBehaviour:
       along: 0.81324977
     pipePreset: {fileID: 0}
     height: 40
+    followLandscape: 1
+    useHeightAboveWater: 0
+    heightAboveWater: 0.5
     pipeThickness: 3
     wallThickness: 0.03
     supportThickness: 3
@@ -2699,6 +2726,8 @@ MonoBehaviour:
     occlusion: 1
     occlusionStyle: 0
     soulJuicePipe: 1
+    textureScaleOverride: 0
+    textureScale: 1
   walls:
   - wallId: 3296077b-6d32-45db-bc42-a5ae62c047dc
     nodes:
@@ -6904,6 +6933,131 @@ MonoBehaviour:
       stop: 0
       needsEvent: 
       triggersEvent: 
+    - kind: 0
+      nodeId: b403d801-0e19-4936-8c93-5617cda38c5e
+      lakePositionXZ: {x: 0, y: 0}
+      lakeId: 
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+    - kind: 2
+      nodeId: '@lakept:dbf29101'
+      lakePositionXZ: {x: 247.49503, y: 67.67554}
+      lakeId: 0887c430-f4b2-4c6f-8bbf-46935367bf1d
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+    - kind: 2
+      nodeId: '@lakept:e11c6bcf'
+      lakePositionXZ: {x: 250.08794, y: 67.243385}
+      lakeId: 0887c430-f4b2-4c6f-8bbf-46935367bf1d
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+    - kind: 2
+      nodeId: '@lakept:aa7bce08'
+      lakePositionXZ: {x: 257.65057, y: 59.680717}
+      lakeId: 0887c430-f4b2-4c6f-8bbf-46935367bf1d
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+    - kind: 2
+      nodeId: '@lakept:3abefec7'
+      lakePositionXZ: {x: 268.02225, y: 42.61071}
+      lakeId: 0887c430-f4b2-4c6f-8bbf-46935367bf1d
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+    - kind: 2
+      nodeId: '@lakept:2f092bbf'
+      lakePositionXZ: {x: 274.30936, y: 43.01674}
+      lakeId: 0887c430-f4b2-4c6f-8bbf-46935367bf1d
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+    - kind: 2
+      nodeId: '@lakept:536f7714'
+      lakePositionXZ: {x: 288.3299, y: 42.082035}
+      lakeId: 0887c430-f4b2-4c6f-8bbf-46935367bf1d
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+    - kind: 2
+      nodeId: '@lakept:6f934e88'
+      lakePositionXZ: {x: 300.2176, y: 44.12324}
+      lakeId: 0887c430-f4b2-4c6f-8bbf-46935367bf1d
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+    - kind: 2
+      nodeId: '@lakept:94a10f0d'
+      lakePositionXZ: {x: 315.3429, y: 45.419697}
+      lakeId: 0887c430-f4b2-4c6f-8bbf-46935367bf1d
+      curve: 1
+      structureId: 
+      ringRadius: 1.5
+      entranceIn: -1
+      entranceOut: -1
+      gateCondition: 
+      stop: 0
+      needsEvent: 
+      triggersEvent: 
+  - routeId: a82ca8cf
+    displayName: Route 3
+    originNodeId: 23459a80-879b-4efc-9c8c-54f2f8ac1539
+    originRadius: 2
+    bandWidth: 0.6
+    editorColor: {r: 0.45, g: 0.85, b: 1, a: 1}
+    souls: []
+    points: []
   references:
     version: 2
     RefIds:

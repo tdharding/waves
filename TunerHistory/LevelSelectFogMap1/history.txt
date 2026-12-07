@@ -12,3 +12,21 @@ Previous file kept as: 2026-11-22 20-32-45.asset
   • Shadow Gradient: edited
   • Light Gradient: edited
 
+=== 2026-12-02 20:50:48  ·  FogMapWindow  ·  Save button, during play mode
+Preset: Assets/Resources/FogMaps/LevelSelectFogMap1.asset
+Previous file kept as: 2026-12-02 20-50-48.asset
+5 changes (old → new):
+  • Mask Radius: 26.7 → 36
+  • Mask Feather: 0.75 → 0.34
+  • Spawn Radius: 25.9 → 28.8
+  • Cull Radius: 27.2 → 31.5
+  • Edge Softness: 0.092 → 0.125
+
+=== 2026-12-02 23:34:54  ·  FogMapWindow  ·  Save button, during play mode
+Preset: Assets/Resources/FogMaps/LevelSelectFogMap1.asset
+Previous file kept as: 2026-12-02 23-34-54.asset
+3 changes (old → new):
+  • Blur Radius: 0.002 → 0.54
+  • Threshold: 0.155 → 0.102
+  • Lip Width: 0.132 → 0.147
+

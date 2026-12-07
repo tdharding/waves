@@ -897,7 +897,8 @@ public abstract partial class DesignerCore
     internal const string WallPresetFolder = "Assets/ScriptsData/DataScripts/WallPresets";
 
     /// <summary>
-    /// The wall's preset and the settings it carries — height, thickness and lip. Pick a preset
+    /// The wall's Height (its own, never in the preset), then its preset and the settings it
+    /// carries — thickness and lip. Pick a preset
     /// from the dropdown to put its settings on this wall, Edit to open it in the preset editor
     /// (every wall using it changes with it), or New to save this wall's settings as one. Linked,
     /// the settings show here but are changed in the preset; with no preset they're edited here.
@@ -906,7 +907,7 @@ public abstract partial class DesignerCore
     {
         var picked = LevelSelectPresetEditorWindow.DrawPresetLink(
             new GUIContent("Wall Preset", "The wall presets kept in " + WallPresetFolder +
-                                          ". Picking one puts its height, thickness and lip on this wall; Edit changes them."),
+                                          ". Picking one puts its thickness and lip on this wall; Edit changes them."),
             wall.wallPreset, WallPresetFolder, "Wall",
             () =>
             {
@@ -933,6 +934,19 @@ public abstract partial class DesignerCore
             RebuildWall(wall);
         }
 
+        // Height is the wall's own — never in the preset, so it stays editable while linked.
+        EditorGUI.BeginChangeCheck();
+        float height = Mathf.Max(0f, EditorGUILayout.FloatField(
+            new GUIContent("Height", "How far the wall's top stands above the water, at every node " +
+                                     "that doesn't override it. The wall's own — not in the preset."), wall.height));
+        if (EditorGUI.EndChangeCheck())
+        {
+            Undo.RecordObject(DesignData, "Edit Wall Height");
+            wall.height = height;
+            MarkDirty();
+            RebuildAfterEdit(wall, () => RebuildWall(wall));
+        }
+
         if (wall.wallPreset != null)
         {
             using (new EditorGUI.DisabledScope(true))
@@ -954,15 +968,12 @@ public abstract partial class DesignerCore
     }
 
     /// <summary>
-    /// A wall's height, thickness and lip fields. Hands back an edited copy, so the caller writes
-    /// it only inside its own change check.
+    /// A wall's thickness and lip fields. Hands back an edited copy, so the caller writes it only
+    /// inside its own change check.
     /// </summary>
     internal static WallSettings DrawWallSettingsFields(WallSettings settings)
     {
         var edited = (settings ?? new WallSettings()).Clone();
-        edited.height = Mathf.Max(0f, EditorGUILayout.FloatField(
-            new GUIContent("Height", "How far the wall's top stands above the water, at every node " +
-                                     "that doesn't override it."), edited.height));
         edited.thickness = Mathf.Max(0.001f, EditorGUILayout.FloatField(
             new GUIContent("Thickness", "The wall's thickness, across."), edited.thickness));
         edited.hasLip = EditorGUILayout.Toggle(
@@ -1301,6 +1312,21 @@ public abstract partial class DesignerCore
                 new GUIContent("Height", $"How high the porthole's centre is, above {WallOpeningsFrom}. " +
                                          "Reaching past the base or the top opens the wall there."),
                 node.portholeHeight);
+
+            // Its own change check: the tick builds or takes away the beam (a rebuild); the preset
+            // alone goes straight to the built one.
+            bool rays       = node.portholeLightRays;
+            var  raysPreset = node.portholeLightRaysPreset;
+            if (DrawPortholeLightRaysTick(WallPortholeRayKey(wall, index), ref rays, ref raysPreset))
+            {
+                bool tickChanged = rays != node.portholeLightRays;
+                Undo.RecordObject(DesignData, "Edit Porthole Light Rays");
+                node.portholeLightRays       = rays;
+                node.portholeLightRaysPreset = raysPreset;
+                MarkDirty();
+                if (tickChanged) RebuildAfterTowerEdit(wall, () => RebuildWall(wall));
+                else             ApplyPortholeLightRaysLive(WallPortholeRayKey(wall, index), raysPreset);
+            }
             EditorGUI.indentLevel--;
         }
 
@@ -1718,6 +1744,38 @@ public abstract partial class DesignerCore
 
         // The chunks collide already; its towers are given camera-only colliders when ticked.
         ApplyOcclusion(go, wall.occlusion, wall.occlusionStyle);
+
+        // After the occlusion colliders, so a beam never gets one.
+        RefreshWallPortholeLightRays(wall, go, nodes);
+    }
+
+    // What a wall porthole's built beam is found by.
+    protected static string WallPortholeRayKey(LevelSelectDesignerData.DesignerWall wall, int index)
+        => $"WallPorthole|{wall?.wallId}|{index}";
+
+    /// <summary>
+    /// A beam at every porthole node whose Porthole Light Rays is ticked, standing at the middle
+    /// of the hole on the wall's centre line — cleared and built afresh with the wall.
+    /// </summary>
+    protected void RefreshWallPortholeLightRays(LevelSelectDesignerData.DesignerWall wall, GameObject go,
+                                                List<WallMesh.Node> nodes)
+    {
+        ClearPortholeLightRays(go);
+        if (wall == null || go == null || nodes == null) return;
+
+        // The wall's base, in its own frame (y up from the rim top) — what the builder measures a
+        // porthole's centre up from.
+        float bottomY = -WallBaseDepth;
+        for (int i = 0; i < wall.nodes.Count && i < nodes.Count; i++)
+        {
+            var node = wall.nodes[i];
+            if (!node.hasPorthole || !node.portholeLightRays || node.portholeRadius <= 1e-4f) continue;
+            if (!WallMesh.PlaceAlong(nodes, wall.closed, i, 0f, out Vector3 point, out _)) continue;
+
+            var centre = new Vector3(point.x, bottomY + nodes[i].portholeHeight, point.z);
+            PlacePortholeLightRay(go, $"LightRays_{i + 1}", WallPortholeRayKey(wall, i), centre,
+                                  node.portholeRadius, node.portholeLightRaysPreset);
+        }
     }
 
     /// <summary>

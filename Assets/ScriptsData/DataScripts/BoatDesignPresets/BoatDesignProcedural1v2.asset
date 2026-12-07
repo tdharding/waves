@@ -41,10 +41,13 @@ MonoBehaviour:
     soulFishTailRadius: 0.009
     soulFishHeight: 0
     soulFishFacing: 0
+    soulFishPreset: {fileID: 11400000, guid: 95ed585b8bdcff145ba6942e62ff67c4, type: 2}
     soulFishMaterial: {fileID: 2100000, guid: fbcfb29604c7428597ae5e7a6fd18dca, type: 2}
     soulFishLightRadius: 0.12
+    soulFishSoul: {fileID: 0}
     boatStoneType: 4
     boatStoneScale: 0.01
+    boatMaterialPreset: {fileID: 11400000, guid: 5ef518a7fb035a441a781c34940a6f77, type: 2}
     hullStepsAlong: 24
     hullStepsDown: 7
     mastSides: 24

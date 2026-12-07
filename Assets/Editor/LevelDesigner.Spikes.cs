@@ -53,7 +53,7 @@ public partial class LevelDesigner
     private float LandscapeGroundY(Vector2 positionXZ)
     {
         // On a lake's island, the island's ground — whatever the landscape under the lake does.
-        if (LakeIslandGroundY(positionXZ, out float islandY)) return islandY;
+        if (LakeIslandGroundY(positionXZ, out float islandY)) return IslandGroundOverLand(positionXZ, islandY);
 
         return LandscapeSurfaceY()(positionXZ);
     }

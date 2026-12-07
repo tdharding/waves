@@ -130,6 +130,7 @@ public partial class LevelSelectPresetEditorWindow : EditorWindow, ITunerFreshLo
             DrawOutpostPortholeHandles(outpost);
             DrawOutpostCarvingHandles(outpost);
         }
+        if (_working is RimWallPreset rimWall) DrawRimWallHandles(rimWall);
     }
 
     private void OnGUI()
@@ -212,12 +213,15 @@ public partial class LevelSelectPresetEditorWindow : EditorWindow, ITunerFreshLo
             case PipePreset p:                DrawPipe(p);      break;
             case BridgePreset p:              DrawBridge(p);    break;
             case ArchwayPreset p:             DrawArchway(p);   break;
+            case RimWallPreset p:             DrawRimWall(p);   break;
             case RimNodePreset p:             DrawRimNode(p);   break;
             case ArenaDoorPreset p:           DrawArenaDoor(p); break;
             case RippleAreaPreset p:          DrawRippleArea(p); break;
             case BoatDesignPreset p:          DrawBoatDesign(p); break;
             case PowerWarpPreset p:           DrawPowerWarp(p); break;
             case EffectsPreset p:             DrawEffects(p);   break;
+            case LightingZonePreset p:        DrawLightingZone(p); break;
+            case PortholeLightRayPreset p:    DrawPortholeLightRay(p); break;
         }
 
         EditorGUILayout.EndScrollView();
@@ -238,12 +242,15 @@ public partial class LevelSelectPresetEditorWindow : EditorWindow, ITunerFreshLo
         PipePreset                => "Pipe",
         BridgePreset              => "Bridge",
         ArchwayPreset             => "Archway",
+        RimWallPreset             => "Rim Wall",
         RimNodePreset             => "Rim Node",
         ArenaDoorPreset           => "Arena Door",
         RippleAreaPreset          => "Ripple Area",
         BoatDesignPreset          => "Boat Design",
         PowerWarpPreset           => "Power Warp",
         EffectsPreset             => "Effects",
+        LightingZonePreset        => "Lighting Zone",
+        PortholeLightRayPreset    => "Porthole Light Ray",
         _                         => preset.GetType().Name,
     };
 
@@ -1670,6 +1677,7 @@ public partial class LevelSelectPresetEditorWindow : EditorWindow, ITunerFreshLo
     internal static bool Edits(ScriptableObject preset) => preset is InstallationOutpostPreset
         or LollipopTowerPreset or TurretTowerPreset or SoulJuiceTankPreset or SoulFishBowlPreset
         or NomKabarTreePreset or BlobStructurePreset or FreestandingStructurePreset or LakeIslandPreset
-        or WallPreset or PipePreset or BridgePreset or ArchwayPreset or RimNodePreset or ArenaDoorPreset
-        or RippleAreaPreset or BoatDesignPreset or PowerWarpPreset or EffectsPreset;
+        or WallPreset or PipePreset or BridgePreset or ArchwayPreset or RimWallPreset or RimNodePreset or ArenaDoorPreset
+        or RippleAreaPreset or BoatDesignPreset or PowerWarpPreset or EffectsPreset or LightingZonePreset
+        or PortholeLightRayPreset;
 }

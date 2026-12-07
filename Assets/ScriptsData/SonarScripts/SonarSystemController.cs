@@ -139,6 +139,11 @@ public class SonarSystemController : MonoBehaviour
     private void OnDisable()
     {
         RenderPipelineManager.beginCameraRendering -= PushSonarFadeGlobals;
+
+        // Globals outlive this object: leaving Play mid-sonar would keep every SonarFade material
+        // (Level Select stone included) dissolved for the rest of the editor session.
+        Shader.SetGlobalFloat(FadeStrengthId, 0f);
+        Shader.SetGlobalFloat(FadeRadiusId,   0f);
     }
 
     // The sonar centre is screen space, so it has to be projected with the camera the frame is about

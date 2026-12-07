@@ -55,12 +55,15 @@ public abstract partial class DesignerCore
     /// In the toolbar: the linked scene's field — picking a scene links it and opens it — and
     /// Open Scene, which reads Scene Open while it already is.
     /// </summary>
-    protected void DrawSceneLinkControls()
+    /// <paramref name="inPanel"/>: drawn in a side panel's row instead — the field stretches and
+    /// Open Scene is a normal button.
+    protected void DrawSceneLinkControls(bool inPanel = false)
     {
         var linked = HasLinkedScene ? AssetDatabase.LoadAssetAtPath<SceneAsset>(LinkedScenePath) : null;
 
         EditorGUI.BeginChangeCheck();
-        var picked = (SceneAsset)EditorGUILayout.ObjectField(linked, typeof(SceneAsset), false, GUILayout.Width(160));
+        var picked = (SceneAsset)EditorGUILayout.ObjectField(linked, typeof(SceneAsset), false,
+            inPanel ? GUILayout.MinWidth(0f) : GUILayout.Width(160));
         if (EditorGUI.EndChangeCheck())
         {
             LinkedScenePath = picked != null ? AssetDatabase.GetAssetPath(picked) : "";
@@ -71,7 +74,8 @@ public abstract partial class DesignerCore
 
         bool isOpen = LinkedSceneIsOpen;
         GUI.enabled = !isOpen;
-        if (GUILayout.Button(isOpen ? "Scene Open" : "Open Scene", EditorStyles.toolbarButton, GUILayout.Width(80)))
+        if (GUILayout.Button(isOpen ? "Scene Open" : "Open Scene",
+                inPanel ? GUI.skin.button : EditorStyles.toolbarButton, GUILayout.Width(80)))
             OpenLinkedScene();
         GUI.enabled = true;
     }

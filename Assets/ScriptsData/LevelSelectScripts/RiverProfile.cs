@@ -150,6 +150,7 @@ public class RiverProfile
     /// </summary>
     public struct PortholeKey
     {
+        public string  nodeId;       // the node it is set on, so what is built at the hole can find it
         public Vector3 at;           // the node
         public float   radius;
         public float   height;       // the run's underside up to the hole's centre

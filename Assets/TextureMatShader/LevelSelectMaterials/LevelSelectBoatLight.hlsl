@@ -33,37 +33,33 @@
 float _RiverRunLampLight;
 #endif
 
-// xyz where the boat is drawn.
-float4 _LevelSelectBoatPosition;
-
-// x Radius, y Softness, z Strength, w Facing Strength.
-float4 _LevelSelectBoatLight;
-
-// rgb the light's colour.
-float4 _LevelSelectBoatLightColour;
+// The boat's position, the light's numbers and LevelSelectBoatLightPool — shared with
+// LevelSelectReflection.hlsl, so in a file of their own.
+#include "Assets/TextureMatShader/LevelSelectMaterials/LevelSelectBoatLightPool.hlsl"
 
 // How much brighter the water's wave bands and edge ripples come out inside the pool: 0 leaves
 // them as they are, 1 doubles them at full pool. Read by RiverEdgeRipples.hlsl.
 float _LevelSelectBoatLightWaterLines;
 
-// The pool's shape alone: 1 within Radius of the boat, fading to 0 over Softness past it.
-float LevelSelectBoatLightPool(float3 worldPos)
-{
-    float dist   = length(_LevelSelectBoatPosition.xyz - worldPos);
-    float radius = max(_LevelSelectBoatLight.x, 0.0);
-    return 1.0 - smoothstep(radius, radius + max(_LevelSelectBoatLight.y, 1e-4), dist);
-}
+// The soft light round the same soul: x Radius, y Strength. Pushed by LevelSelectLight.Push().
+float4 _LevelSelectBoatSoftLight;
 
 // How much the boat lights this point, before its colour. Facing 0 leaves the facing part out.
 float LevelSelectBoatLightAmount(float3 n, float3 worldPos, float facing)
 {
-    float3 d      = _LevelSelectBoatPosition.xyz - worldPos;
+    float3 d      = _LevelSelectBoatLightCentre.xyz - worldPos;
     float  dist   = length(d);
     float  radial = LevelSelectBoatLightPool(worldPos);
 
     float ndl = saturate(dot(n, d / max(dist, 1e-4)));
 
-    return radial * (_LevelSelectBoatLight.z + ndl * _LevelSelectBoatLight.w * facing);
+    // The soft light (2026-12-06): a second pool round the same soul, brightest at the soul and
+    // fading all the way out to its own Radius. Faded with the soul like the pool above.
+    float softRadius = max(_LevelSelectBoatSoftLight.x, 1e-4);
+    float soft = (1.0 - smoothstep(0.0, softRadius, dist)) * saturate(_LevelSelectBoatLightCentre.w)
+               * _LevelSelectBoatSoftLight.y;
+
+    return radial * (_LevelSelectBoatLight.z + ndl * _LevelSelectBoatLight.w * facing) + soft;
 }
 
 // The boat's light added onto a colour. n must be unit length.

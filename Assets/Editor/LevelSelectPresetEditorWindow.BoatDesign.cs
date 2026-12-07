@@ -35,7 +35,10 @@ public partial class LevelSelectPresetEditorWindow
         {
             if (field.FieldType != typeof(float) && field.FieldType != typeof(int) &&
                 field.FieldType != typeof(StoneFaceKind) && field.FieldType != typeof(BoatTop) &&
-                field.FieldType != typeof(Material)) continue;
+                field.FieldType != typeof(Material) && field.FieldType != typeof(SoulFishPreset) &&
+                field.FieldType != typeof(BoatMaterialPreset) &&
+                field.FieldType != typeof(SoulData)) continue;
+            if (Attribute.IsDefined(field, typeof(HideInInspector))) continue;
 
             var header = (HeaderAttribute)Attribute.GetCustomAttribute(field, typeof(HeaderAttribute));
             var tip    = (TooltipAttribute)Attribute.GetCustomAttribute(field, typeof(TooltipAttribute));
@@ -56,6 +59,30 @@ public partial class LevelSelectPresetEditorWindow
             else if (field.FieldType == typeof(BoatTop))
             {
                 value = EditorGUILayout.EnumPopup(label, (BoatTop)field.GetValue(p.design));
+            }
+            else if (field.FieldType == typeof(SoulFishPreset))
+            {
+                // The core preset row: Edit opens the Soul Fish Material Tuner on it, New copies it.
+                var current = (SoulFishPreset)field.GetValue(p.design);
+                value = DesignerCore.DrawPresetRow(label, current, SoulFishPreset.AssetFolder, "Soul Fish",
+                                                   () => DesignerCore.CopyOfPreset(current),
+                                                   key: "BoatDesign|" + field.Name);
+            }
+            else if (field.FieldType == typeof(BoatMaterialPreset))
+            {
+                // The core preset row: Edit opens the Boat Material Tuner on it. New copies it — or, with
+                // none in the slot yet, starts from the stone type the boat wears now (its Boat Stone Type).
+                var current = (BoatMaterialPreset)field.GetValue(p.design);
+                var design  = p.design;
+                value = DesignerCore.DrawPresetRow(label, current, BoatMaterialPreset.AssetFolder, "Boat Material",
+                                                   () => NewBoatMaterial(current, design),
+                                                   key: "BoatDesign|" + field.Name);
+            }
+            else if (field.FieldType == typeof(SoulData))
+            {
+                // Claimed in this preset's name the moment it is picked, as a pool's slot does.
+                value = SoulClaim.Slot(new GUIContent("Soul", tip?.tooltip), (SoulData)field.GetValue(p.design),
+                                       "boatdesign:" + (_preset != null ? _preset.name : p.name));
             }
             else if (field.FieldType == typeof(Material))
             {
@@ -102,6 +129,18 @@ public partial class LevelSelectPresetEditorWindow
         int index  = missing ? count : value - 1;
         int picked = EditorGUILayout.Popup(label, index, labels);
         return picked == index ? current : (StoneFaceKind)(picked + 1);
+    }
+
+    // New on the Boat Material Preset row: a copy of the one in the slot, or a fresh one whose stone
+    // starts as the boat's Boat Stone Type in the world's NomKabar structure preset.
+    private static BoatMaterialPreset NewBoatMaterial(BoatMaterialPreset current, BoatDesign design)
+    {
+        if (current != null) return DesignerCore.CopyOfPreset(current);
+
+        var made  = ScriptableObject.CreateInstance<BoatMaterialPreset>();
+        var world = TunerMaterialLinks.WorldData();
+        made.TakeStoneFrom(design, world != null && world.structurePreset != null ? world.structurePreset.runShading : null);
+        return made;
     }
 
     // Opens the boat on its own, built from the copy edited here.

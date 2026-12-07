@@ -15,6 +15,9 @@ using UnityEngine.Rendering;
 /// base where it will stand, the face's box and the carving's outline. A designer adds its own on
 /// top (<see cref="AddOwnFeatureOverlay"/> — the Level Designer's river carvings).
 ///
+/// Whatever is picked on a designer's map with the Select tool also gets a white line round its
+/// generated object in the Scene view (each kind names its objects: <see cref="SelectKind.Objects"/>).
+///
 /// Goes on and off with the Gizmo Manager's Designer Overlay (<see cref="LevelSelectDesignerOverlay.Shown"/>)
 /// and thins with its Opacity slider. View only: nothing here can be dragged.
 /// </summary>
@@ -72,10 +75,66 @@ public abstract partial class DesignerCore
         foreach (var designer in OverlayDesigners())
             if (designer != null) designer.FeatureOverlaySignature(sb);
 
+        if (now >= s_outlineNextLook)
+        {
+            s_outlineNextLook = now + OutlineLookEvery;
+            LookForPickedObjects();
+        }
+
         string signature = sb.ToString();
         if (signature == s_overlaySignature) return;
         s_overlaySignature = signature;
         SceneView.RepaintAll();
+    }
+
+    // ─────────────────────────────────────────────
+    // THE WHITE LINE ROUND WHAT IS PICKED
+    // ─────────────────────────────────────────────
+
+    // Everything drawn under the scene objects of what is picked on a designer's map — looked for a
+    // few times a second, not every repaint, so a rebuild or a new pick shows within a moment.
+    private static Renderer[] s_outlined = new Renderer[0];
+    private static readonly List<GameObject> s_pickedObjects   = new List<GameObject>();
+    private static readonly List<Renderer>   s_pickedRenderers = new List<Renderer>();
+    private static double s_outlineNextLook;
+    private const double  OutlineLookEvery = 0.25;   // seconds
+
+    private static void LookForPickedObjects()
+    {
+        s_pickedObjects.Clear();
+        foreach (var designer in OverlayDesigners())
+            if (designer != null && designer.DesignerWalls != null)   // a world open in it
+                designer.CollectPickedObjects(s_pickedObjects);
+
+        s_pickedRenderers.Clear();
+        foreach (var go in s_pickedObjects)
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+                if (r != null && r.enabled && !s_pickedRenderers.Contains(r)) s_pickedRenderers.Add(r);
+
+        bool same = s_pickedRenderers.Count == s_outlined.Length;
+        for (int i = 0; same && i < s_outlined.Length; i++) same = s_pickedRenderers[i] == s_outlined[i];
+        if (same) return;
+
+        s_outlined = s_pickedRenderers.ToArray();
+        SceneView.RepaintAll();
+    }
+
+    private static void DrawPickedOutline(float opacity)
+    {
+        if (s_outlined.Length == 0 || opacity <= 0f) return;
+
+        // A piece rebuilt since the last look may have lost some — draw round those still there.
+        foreach (var r in s_outlined)
+            if (r == null)
+            {
+                s_pickedRenderers.Clear();
+                foreach (var kept in s_outlined) if (kept != null) s_pickedRenderers.Add(kept);
+                s_outlined = s_pickedRenderers.ToArray();
+                break;
+            }
+        if (s_outlined.Length == 0) return;
+
+        Handles.DrawOutline(s_outlined, new Color(1f, 1f, 1f, opacity), 0f);
     }
 
     private static readonly List<Vector3[]> s_overlayLines = new List<Vector3[]>();
@@ -85,12 +144,14 @@ public abstract partial class DesignerCore
         if (!LevelSelectDesignerOverlay.Shown || Event.current.type != EventType.Repaint) return;
         if (!CanDrawOverlayIn(view)) return;
 
+        float opacity = GizmoManagerWindow.GizmoOpacity;
+        DrawPickedOutline(opacity);
+
         s_overlayLines.Clear();
         foreach (var designer in OverlayDesigners())
             if (designer != null) designer.CollectFeatureOverlay(s_overlayLines);
         if (s_overlayLines.Count == 0) return;
 
-        float opacity = GizmoManagerWindow.GizmoOpacity;
         var   prevZ   = Handles.zTest;
         var   prevC   = Handles.color;
 

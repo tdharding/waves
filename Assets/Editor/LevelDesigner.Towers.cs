@@ -40,6 +40,12 @@ public partial class LevelDesigner
         // Only the map's crests need redrawing.
         if (preset is RippleAreaPreset) { Repaint(); return; }
 
+        // Nor from a Lighting Zone Preset: the zones read it every frame (LightingZones.cs).
+        if (preset is LightingZonePreset) { Repaint(); return; }
+
+        // Nor from a Porthole Light Ray Preset: each beam reads it every frame (PortholeLightRay.cs).
+        if (preset is PortholeLightRayPreset) { Repaint(); return; }
+
         Undo.RecordObject(_data, "Edit Preset");
         var rebuilds = new System.Collections.Generic.Dictionary<object, System.Action>();
 
@@ -140,6 +146,9 @@ public partial class LevelDesigner
                 string pathId = archway.pathId;
                 rebuilds["Archway:" + pathId] = () => RebuildWalkwaysOnPath(pathId, false);
             }
+
+        // Rim walls (river nodes and pools) wearing a Rim Wall preset.
+        TakeRimWallPreset(preset as RimWallPreset, rebuilds);
 
         // Rim nodes wearing a Rim Node preset, and arena doors wearing a door preset.
         TakeRimNodePreset(preset as RimNodePreset, rebuilds);

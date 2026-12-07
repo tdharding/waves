@@ -1,0 +1,58 @@
+// Slices of Assets/TextureMatShader/LevelSelectMaterials/LevelSelectReflection.hlsl as they were
+// before 2026-12-04, verbatim. See README.md.
+
+// ---- globals --------------------------------------------------------------------------------
+
+// x Strength, y Fade Distance (metres), z Blur (levels of the shade map's smaller copies), w Wave Wobble.
+float4 _LevelSelectReflectionParams;
+
+// x Steps, y Shadow Darkness, z Edge Softness (metres; 0 hard edges).
+float4 _LevelSelectReflectionMarch;
+
+// The most steps any pixel takes, whatever Steps says — a fixed loop length for the compiler.
+#define LSREFLECT_MAX_STEPS 64
+
+// Halvings that close in on the edge once a step has gone under something, so edges are sharp
+// however few the steps.
+#define LSREFLECT_REFINE 5
+
+// ---- in LSReflect_Core ----------------------------------------------------------------------
+
+    float reach = max(_LevelSelectReflectionParams.y, 1e-3);
+    int   steps = clamp((int)_LevelSelectReflectionMarch.x, 1, LSREFLECT_MAX_STEPS);
+
+    // The mirror: straight up, tilted by the waves as much as Wave Wobble says, and by the Wave
+    // Bands' ridges as much as Wave Band Bend says.
+    float3 n      = dot(Normal, Normal) > 1e-8 ? normalize(Normal) : float3(0.0, 1.0, 0.0);
+    float  wobble = _LevelSelectReflectionParams.w;
+    float3 mirror = normalize(float3(n.x * wobble + bandTilt.x, 1.0, n.z * wobble + bandTilt.y));
+
+    // ... (toEye, ray, the "under a roof" check: unchanged) ...
+
+    else
+    {
+        float stepLength = reach / steps;
+        float before     = 0.0;
+        [loop] for (int i = 1; i <= LSREFLECT_MAX_STEPS; i++)
+        {
+            if (i > steps) break;
+            float  along = stepLength * i;
+            float3 p     = WorldPos + ray * along;
+            if (LSReflect_Inside(p) != 0)
+            {
+                // Gone into something between the last step and this one: halve the gap to find the edge.
+                float lo = before, hi = along;
+                [unroll] for (int k = 0; k < LSREFLECT_REFINE; k++)
+                {
+                    float  mid = (lo + hi) * 0.5;
+                    float3 q   = WorldPos + ray * mid;
+                    if (LSReflect_Inside(q) != 0) hi = mid; else lo = mid;
+                }
+                met     = hi;
+                metFrom = lo;
+                metWhat = LSReflect_Inside(WorldPos + ray * hi);
+                break;
+            }
+            before = along;
+        }
+    }

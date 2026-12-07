@@ -156,6 +156,13 @@ public class LevelSelectCameraController : MonoBehaviour
 
     public bool IsControlEnabled { get; set; } = true;
 
+    /// <summary>
+    /// Something other than the boat for the camera to follow for a while — the soul knocked off
+    /// the boat (<see cref="BoatKnockOff"/>). The shot keeps the angles and distance it had and
+    /// simply follows this instead; null hands it back to the boat.
+    /// </summary>
+    public Transform FollowOverride { get; set; }
+
     private bool           _angelView;        // the Angel View Key has the camera on the angel
     private AngelCompanion _angel;
     private Vector3        _angelLine = Vector3.forward;   // angel to boat, flat; kept while she is overhead
@@ -577,6 +584,16 @@ public class LevelSelectCameraController : MonoBehaviour
             ReleaseInfluenceFog();
             SnapCut();
             FogFieldManager.ClearFixedView();
+            return;
+        }
+
+        if (FollowOverride != null)
+        {
+            // Following something off the boat: the angles and distance stay as they were, and
+            // only the point looked at moves.
+            _orbitPivot.position = FollowPoint(FollowOverride.position);
+            FogFieldManager.SetCameraDistance(_currentDistance, minDistance, maxDistance);
+            ApplyCameraState();
             return;
         }
 

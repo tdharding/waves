@@ -1333,6 +1333,40 @@ public partial class LevelSelectDesignerData : ScriptableObject
     }
 
     /// <summary>
+    /// A Lighting Zone dropped on the map (Add ▾ > Lighting Zones): while the boat is in it, the
+    /// Level Select Light's Strength and Shadow Darkness become the zone's — in full inside the Fade
+    /// Radius, blending back to the light's own out to the Outer Radius. Built as a
+    /// LevelSelectLightingZone under LIGHTINGZONES.
+    /// </summary>
+    [Serializable]
+    public class DesignerLightingZone
+    {
+        public string zoneId;
+
+        [Tooltip("Where its centre sits on the map.")]
+        public Vector2 positionXZ;
+
+        [Tooltip("Inside this distance from the centre the zone's values hold in full.")]
+        [Min(0f)] public float fadeRadius = 3f;
+
+        [Tooltip("The zone's edge. Between the Fade Radius and here the zone's values blend back into " +
+                 "the light's own; past it the zone does nothing.")]
+        [Min(0f)] public float outerRadius = 5f;
+
+        [Tooltip("The Level Select Light's Strength while the boat is inside the Fade Radius.")]
+        [Range(0f, 10f)] public float lightStrength = 2.02f;
+
+        [Tooltip("The Level Select Light's Shadow Darkness while the boat is inside the Fade Radius.")]
+        [Range(0f, 1f)] public float shadowDarkness = 0.5f;
+
+        [Tooltip("The zone's effects (Light Strength and Shadow Darkness) as a linked preset — edited in the " +
+                 "Preset Editor, every zone using it changes with it. Empty, the zone's own two above.")]
+        public LightingZonePreset preset;
+
+        public DesignerLightingZone Clone() => (DesignerLightingZone)MemberwiseClone();
+    }
+
+    /// <summary>
     /// A procedural spike standing in the landscape — the same generated rock the Grid Designer
     /// puts in a level (shape from a Spike Studio preset, size by a multiplier), but here it is
     /// part of the land rather than a rock in water: the preset's surface line (its y = 0) sits
@@ -1729,6 +1763,20 @@ public partial class LevelSelectDesignerData : ScriptableObject
                  "node to wherever the run stops at the end of the river.")]
         public bool toEnd;
 
+        [Tooltip("The Rim Wall Preset this node wears — its thickness, material, occlusion, portholes " +
+                 "and carvings. Linked: editing the preset changes every node wearing it. None: the " +
+                 "node's own settings.")]
+        public RimWallPreset rimWallPreset;
+
+        [Tooltip("The material the stretch starting here is drawn in. None: the river material.")]
+        public Material materialOverride;
+
+        [Tooltip("Round holes cut straight across the wall's thickness, placed from this node.")]
+        public List<DesignerRimWallPorthole> portholes = new();
+
+        [Tooltip("Carvings from the Wall Carving Library on the wall's faces, placed from this node.")]
+        public List<DesignerRimWallCarving> carvings = new();
+
         /// <summary>Whether it is on and stands on this side (+1 right, -1 left).</summary>
         public bool Covers(int bank) =>
             enabled && (side == WalkwaySide.Both || (bank > 0) == (side == WalkwaySide.Right));
@@ -1737,7 +1785,70 @@ public partial class LevelSelectDesignerData : ScriptableObject
         public bool SameBuild(DesignerRimWall other) =>
             other != null && Mathf.Approximately(height, other.height) &&
             Mathf.Approximately(thickness, other.thickness) && occlusion == other.occlusion &&
-            occlusionStyle == other.occlusionStyle;
+            occlusionStyle == other.occlusionStyle && rimWallPreset == other.rimWallPreset &&
+            materialOverride == other.materialOverride;
+    }
+
+    /// <summary>
+    /// A round hole cut straight across a rim wall's thickness, from the river's side to the far
+    /// side — the way a wall node's porthole is.
+    /// </summary>
+    [Serializable]
+    public class DesignerRimWallPorthole
+    {
+        [Tooltip("Whether the porthole is on. Kept when off, so its settings come back.")]
+        public bool enabled = true;
+
+        [Tooltip("The porthole's radius. Kept small enough to fit between the rim and the wall's top.")]
+        [Min(0f)] public float radius = 0.3f;
+
+        [Tooltip("How high the porthole's centre is above the rim top. Kept so the hole stays in the wall.")]
+        public float height = 0.8f;
+
+        [Tooltip("Moves the porthole along the wall. On a river: from its node, the way the path was " +
+                 "drawn when positive. On a pool: round the wall clockwise from its north point.")]
+        public float offsetAlong = 0f;
+
+        public DesignerRimWallPorthole Clone() => (DesignerRimWallPorthole)MemberwiseClone();
+    }
+
+    /// <summary>Which face of a rim wall a carving is on.</summary>
+    public enum RimWallCarvingFace { RiverFace, BackFace }
+
+    /// <summary>
+    /// A carving from the Wall Carving Library on one face of a rim wall, drawn by the stone shader
+    /// the way a wall node's carving is.
+    /// </summary>
+    [Serializable]
+    public class DesignerRimWallCarving
+    {
+        [Tooltip("Whether the carving is on. Kept when off, so its settings come back.")]
+        public bool enabled = true;
+
+        [Tooltip("Which carving, by its name in the Wall Carving Library.")]
+        public string carvingName = "";
+
+        [Tooltip("Which face it is on: the one toward the river, or the one away from it.")]
+        public RimWallCarvingFace face = RimWallCarvingFace.RiverFace;
+
+        [Tooltip("How high the carving's middle is above the rim top.")]
+        public float height = 0.8f;
+
+        [Tooltip("Moves the carving along the wall. On a river: from its node, the way the path was " +
+                 "drawn when positive. On a pool: round the wall clockwise from its north point.")]
+        public float offsetAlong = 0f;
+
+        [Tooltip("How wide the carving is. Its height follows from the picture's shape.")]
+        [Min(0.0001f)] public float scale = 0.3f;
+
+        [Tooltip("How far the carving is turned about its middle, in degrees: clockwise as seen " +
+                 "standing in front of the face, 0 upright.")]
+        public float rotation = 0f;
+
+        [Tooltip("How deep the carving's relief looks: 0 flat, 1 as the picture is drawn, above 1 deeper.")]
+        [Min(0f)] public float strength = 1f;
+
+        public DesignerRimWallCarving Clone() => (DesignerRimWallCarving)MemberwiseClone();
     }
 
     /// <summary>
@@ -1795,6 +1906,20 @@ public partial class LevelSelectDesignerData : ScriptableObject
                  "gate material's own look.")]
         public DoorwayPreset doorwayPreset;
 
+        [Tooltip("The Rim Wall Preset this pool's wall wears — its thickness, material, occlusion, " +
+                 "portholes and carvings. Linked: editing the preset changes every wall wearing it. " +
+                 "None: the pool's own settings.")]
+        public RimWallPreset rimWallPreset;
+
+        [Tooltip("The material the wall is drawn in. None: the pool's own material.")]
+        public Material materialOverride;
+
+        [Tooltip("Round holes cut straight across the wall's thickness.")]
+        public List<DesignerRimWallPorthole> portholes = new();
+
+        [Tooltip("Carvings from the Wall Carving Library on the wall's faces.")]
+        public List<DesignerRimWallCarving> carvings = new();
+
         /// <summary>Whether the mouth the river comes in by from <paramref name="neighbourId"/> has a doorway.</summary>
         public bool HasDoorway(string neighbourId) =>
             doorways != null && !string.IsNullOrEmpty(neighbourId) && doorways.Contains(neighbourId);
@@ -1840,6 +1965,15 @@ public partial class LevelSelectDesignerData : ScriptableObject
         [Tooltip("Moves the porthole along the river from its node — the way the path was drawn " +
                  "when positive, back when negative.")]
         public float offsetAlong = 0f;
+
+        [Tooltip("Porthole Light Rays: a round beam the size of the hole, leading out of it away from " +
+                 "the Level Select Light, and turning with it when the light moves. How it looks is its " +
+                 "Light Rays Preset.")]
+        public bool lightRays;
+
+        [Tooltip("How this porthole's light rays look — length, brightness, gradient ramp, opacity. " +
+                 "Shared: every porthole wearing it changes with it. None = no rays drawn.")]
+        public PortholeLightRayPreset lightRaysPreset;
     }
 
     /// <summary>
@@ -2633,6 +2767,15 @@ public partial class LevelSelectDesignerData : ScriptableObject
                  "never moves it.")]
         public float portholeHeight = 0.2f;
 
+        [Tooltip("Porthole Light Rays: a round beam the size of the hole, leading out of it away from " +
+                 "the Level Select Light, and turning with it when the light moves. How it looks is its " +
+                 "Light Rays Preset.")]
+        public bool portholeLightRays;
+
+        [Tooltip("How this porthole's light rays look — length, brightness, gradient ramp, opacity. " +
+                 "Shared: every porthole wearing it changes with it. None = no rays drawn.")]
+        public PortholeLightRayPreset portholeLightRaysPreset;
+
         [Tooltip("Draw a bespoke carving from the Wall Carving Library on one face of the wall here. " +
                  "Inside its shape it takes the place of the tiled grid normal map.")]
         public bool hasCarving;
@@ -2933,6 +3076,10 @@ public partial class LevelSelectDesignerData : ScriptableObject
     [Tooltip("What each Orb of Omalon is built from — the OrbOfOmalon collectable prefab.")]
     public GameObject orbOfOmalonPrefab;
 
+    [Tooltip("Lighting Zones dropped on the map — each changes the light's Strength and Shadow Darkness " +
+             "while the boat is in it.")]
+    public List<DesignerLightingZone> lightingZones = new();
+
     [Tooltip("Procedural spikes standing in the landscape, on its baseline.")]
     public List<DesignerSpike> spikes = new();
 
@@ -3214,6 +3361,11 @@ public partial class LevelSelectDesignerData : ScriptableObject
              "slot (saved with the scene). None leaves the boat control as it is.")]
     public LevelSelectBoatControlPreset boatControlPreset;
 
+    [Tooltip("This world's sonar — its key and the see-through circle it opens on the river water round " +
+             "the boat — authored in Tools > Level Design > Sonar Tuner. Picking one puts it in the boat's " +
+             "LevelSelectSonar Preset slot (saved with the scene). None leaves the sonar as it is.")]
+    public LevelSelectSonarPreset sonarPreset;
+
     [Tooltip("This world's sky — a gradient and drifting clouds, authored in Tools > Level Design " +
              "> Skybox Generator. Picking one in the designer puts its material on the scene's " +
              "skybox (saved with the scene). None leaves the scene's skybox as it is.")]
@@ -3283,6 +3435,10 @@ public partial class LevelSelectDesignerData : ScriptableObject
 
         // The one light the runs, the hills and the spikes are turned against — the scene's
         // LevelSelectLight object, its position and strength both — and the Distant Fade Planes.
+        // The wave bands' Boat Light Bump moved from the water preset onto the light (2026-12-06):
+        // a light from before then takes it off the water preset once.
+        if (waterPreset != null && LevelSelectLight.Current != null)
+            LevelSelectLight.Current.TakeBumpFromWaterOnce(waterPreset.edgeRipples);
         LevelSelectLight.Push();
 
         // Where the water lies, which is what places the waterline band on the stone. Pushed from

@@ -134,6 +134,9 @@ public abstract partial class DesignerCore : EditorWindow
         // Whatever this pass builds, it builds with this designer's Complexity counts.
         UseComplexity();
 
+        // With the map undocked, a click in the designer lets go of its keyboard focus.
+        LetGoOfFloatingMapFocus();
+
         DrawToolbar();
         // Picks from the tools bar's drop downs land here, wherever the bar is (ToolsBarCoreModule.cs).
         if (Event.current.type == EventType.Layout) ApplyBarPicks();
@@ -153,7 +156,9 @@ public abstract partial class DesignerCore : EditorWindow
         finally { EditorGUIUtility.labelWidth = labelWidth; }
         afterPart?.Invoke("left");
         DrawPanelHandle(ref _isResizingLeft,  ref _leftPanelWidth,  +1f);
-        DrawCanvas();
+        // An undocked map is in its own window, and its space here stays empty (MapWindowCoreModule.cs).
+        if (MapFloating) DrawMapAway();
+        else             DrawCanvas();
         afterPart?.Invoke("canvas");
         DrawRightPanelStrip();
         if (!RightPanelHidden)

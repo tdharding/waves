@@ -1,0 +1,4 @@
+=== 2026-12-04 19:55:00  ·  LevelDesigner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Structure/OpeningLevelEnvironment1_LevelSelectStructurePreset.asset
+No changes listed.
+

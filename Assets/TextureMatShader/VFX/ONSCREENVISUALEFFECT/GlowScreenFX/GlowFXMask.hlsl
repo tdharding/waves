@@ -31,16 +31,25 @@ float _BoatGlowSize;
 float _BoatGlowStrength;
 float _BoatGlowOpacity;
 
+// Soul fish glow: the same again on the Soul Fish Glow rendering layer, with its own three knobs.
+TEXTURE2D(_SoulFishGlowMask);
+SAMPLER(sampler_SoulFishGlowMask);
+float _SoulFishGlowSize;
+float _SoulFishGlowStrength;
+float _SoulFishGlowOpacity;
+
 // How each outer glow meets the picture. 0 = Lift: maxed into the point mask above and lifted by
 // _BrightnessIntensity, as it always was. 1 Add, 2 Screen, 3 Overlay, 4 Soft Light: left out of the
 // mask and blended as a white layer onto the finished colour by GlowFXBlend instead.
 float _AngelGlowBlend;
 float _BoatGlowBlend;
+float _SoulFishGlowBlend;
 
 // Scales the picture's saturation under each outer glow, by how much glow covers it. 1 = unchanged,
 // 0 = grey, above 1 = richer. Applied by GlowFXBlend in every blend mode, Lift included.
 float _AngelGlowSaturation;
 float _BoatGlowSaturation;
+float _SoulFishGlowSaturation;
 
 #define ANGEL_GLOW_TAPS 32
 
@@ -108,6 +117,10 @@ void GlowFXMask_float(float2 UV, float2 ScreenSize, out float Mask)
     if (_BoatGlowOpacity > 0.0 && (int)_BoatGlowBlend == 0)
         Mask = max(Mask, GlowFX_OuterGlow(TEXTURE2D_ARGS(_BoatGlowMask, sampler_BoatGlowMask), UV, ScreenSize,
                                           _BoatGlowSize, _BoatGlowStrength, _BoatGlowOpacity));
+
+    if (_SoulFishGlowOpacity > 0.0 && (int)_SoulFishGlowBlend == 0)
+        Mask = max(Mask, GlowFX_OuterGlow(TEXTURE2D_ARGS(_SoulFishGlowMask, sampler_SoulFishGlowMask), UV, ScreenSize,
+                                          _SoulFishGlowSize, _SoulFishGlowStrength, _SoulFishGlowOpacity));
 }
 
 void GlowFXMask_half(half2 UV, half2 ScreenSize, out half Mask)
@@ -157,6 +170,12 @@ void GlowFXBlend_float(float3 Colour, float2 UV, float2 ScreenSize, out float3 O
         Out = GlowFX_ApplyOuterGlow(Out, GlowFX_OuterGlow(TEXTURE2D_ARGS(_BoatGlowMask, sampler_BoatGlowMask), UV,
                                         ScreenSize, _BoatGlowSize, _BoatGlowStrength, _BoatGlowOpacity),
                                     boatMode, _BoatGlowSaturation);
+
+    int soulFishMode = (int)_SoulFishGlowBlend;
+    if (_SoulFishGlowOpacity > 0.0 && (soulFishMode != 0 || _SoulFishGlowSaturation != 1.0))
+        Out = GlowFX_ApplyOuterGlow(Out, GlowFX_OuterGlow(TEXTURE2D_ARGS(_SoulFishGlowMask, sampler_SoulFishGlowMask), UV,
+                                        ScreenSize, _SoulFishGlowSize, _SoulFishGlowStrength, _SoulFishGlowOpacity),
+                                    soulFishMode, _SoulFishGlowSaturation);
 }
 
 void GlowFXBlend_half(half3 Colour, half2 UV, half2 ScreenSize, out half3 Out)

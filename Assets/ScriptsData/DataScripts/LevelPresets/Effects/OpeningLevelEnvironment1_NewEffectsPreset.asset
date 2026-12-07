@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5254f1d80b8a2946a291790c06588af, type: 3}
+  m_Name: OpeningLevelEnvironment1_NewEffectsPreset
+  m_EditorClassIdentifier: Assembly-CSharp::EffectsPreset
+  drawDistance: 158.2
+  angelGlow:
+    opacity: 1
+    worldSize: 0.037
+    fadeStart: 12.6
+    fadeEnd: 33.6
+    size: 0.059
+    strength: 0.82
+    blend: 1
+    saturation: 3
+  boatGlow:
+    opacity: 0.686
+    worldSize: 0.13
+    fadeStart: 15.1
+    fadeEnd: 30
+    size: 0.0297
+    strength: 0.88
+    blend: 1
+    saturation: 2.424
+  soulFishGlow:
+    opacity: 0.496
+    worldSize: 0.05
+    fadeStart: 15
+    fadeEnd: 40
+    size: 0.02
+    strength: 1.5
+    blend: 0
+    saturation: 1

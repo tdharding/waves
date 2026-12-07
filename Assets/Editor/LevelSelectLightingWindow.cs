@@ -7,11 +7,13 @@ using UnityEngine;
 /// bake made from it — the shadows, the river glow and the soul path glow — each with how big its
 /// baked map is.
 ///
-/// It edits the light directly — the light is the working copy. The river runs, the hills and the
-/// spikes are all turned against that one light, and every material reads the same bakes off it.
-/// The aesthetics pump re-pushes it every tick, so an edit here, or moving the object in the scene
-/// view, is live at once. A <see cref="LevelSelectLightingPreset"/> keeps a copy of its values:
-/// Load puts them on the light, Save writes the light's back.
+/// The same arrangement as the other tuners: the window edits its own working copy (a
+/// <see cref="LevelSelectLightingPreset"/> held in memory), and while Apply Live is on that copy is
+/// put on the scene's light — the river runs, the hills and the spikes are all turned against that
+/// one light, and every material reads the same bakes off it — so an edit shows at once. Moving the
+/// light object in the scene view moves the copy's Position while Apply Live is on. Nothing reaches
+/// the preset asset until Save. Turning the toggle off or closing the window hands the light back
+/// the preset's saved values; Load puts them on both.
 /// </summary>
 public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLevel
 {
@@ -44,6 +46,15 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
         loadedPreset != null && loadedLight != null && loadedLight == LevelSelectLight.Current
             ? loadedPreset : null;
 
+    [SerializeField] private bool applyLive = true;
+    // The working copy every section edits. Only the preset's numbers — the bakes stay on the light.
+    [SerializeField] private LevelSelectLightingPreset working;
+
+    private SerializedObject _so;
+    // Where the light stood when the window last put the copy on it or looked, so a move made
+    // elsewhere (the scene view, or undoing one) can be told from an edit here.
+    private Vector3 _lightPosSeen;
+
     private Vector2 _scroll;
     private readonly TunerUnsavedReminder _saveReminder = new TunerUnsavedReminder(nameof(LevelSelectLightingWindow));
 
@@ -56,6 +67,28 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
                 activePreset = AssetDatabase.LoadAssetAtPath<LevelSelectLightingPreset>(path);
         }
 
+        if (working == null)
+        {
+            working = CreateInstance<LevelSelectLightingPreset>();
+            // Until now the scene's light was the working copy, so a window open across the change
+            // starts from it. Otherwise the copy holds defaults, not the preset: nothing is loaded.
+            // Otherwise it starts from the scene's light (for Save as New), but nothing is loaded.
+            if (loadedPreset != null && loadedLight != null) working.CopyFrom(loadedLight);
+            else
+            {
+                loadedPreset = null;
+                loadedLight  = null;
+                var sceneLight = Object.FindAnyObjectByType<LevelSelectLight>();
+                if (sceneLight != null) working.CopyFrom(sceneLight);
+            }
+        }
+        // DontSave, not HideAndDontSave — that one carries NotEditable, which greys out every
+        // field drawn from this copy.
+        working.hideFlags = HideFlags.DontSave;
+        _so = null;
+        if (loadedLight != null) _lightPosSeen = loadedLight.transform.position;
+
+        Undo.undoRedoPerformed += OnUndoRedo;
         EditorApplication.update += RemindToSave;
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
         EditorSceneManager.sceneOpened += OnSceneOpened;
@@ -66,10 +99,130 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
 
     private void OnDisable()
     {
+        Undo.undoRedoPerformed -= OnUndoRedo;
         EditorApplication.update -= RemindToSave;
         EditorApplication.playModeStateChanged -= OnPlayModeChanged;
         EditorSceneManager.sceneOpened -= OnSceneOpened;
         OnDisableLitAreas();
+    }
+
+    // Closing the window (not a compile, which also disables it) hands the light back the preset.
+    private void OnDestroy()
+    {
+        HandBack();
+        if (working != null) DestroyImmediate(working);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // APPLY LIVE
+    // ─────────────────────────────────────────────────────────────
+
+    /// <summary>The Apply Live switch — also flipped by the Editor Load Monitor.</summary>
+    public bool ApplyLive
+    {
+        get => applyLive;
+        set
+        {
+            if (value == applyLive) return;
+            applyLive = value;
+            Sync();
+            Repaint();
+        }
+    }
+
+    // The scene light the copy may be put on: the one the preset was loaded onto, while it is the
+    // scene's light and the row's preset is the loaded one. Null otherwise — another level's light,
+    // or a scene opened since, never takes it.
+    private LevelSelectLight LiveLight =>
+        TunerLoadedPreset.IsLoaded(activePreset, LoadedNow) ? loadedLight : null;
+
+    /// <summary>
+    /// Puts on the light what it should show: the working copy while Apply Live is on, the preset's
+    /// saved values while it is off.
+    /// </summary>
+    private void Sync()
+    {
+        var light = LiveLight;
+        if (light != null) PutOnLight(applyLive ? working : activePreset, light);
+    }
+
+    /// <summary>Hands the light back the preset's saved values.</summary>
+    private void HandBack()
+    {
+        var light = LiveLight;
+        if (light != null) PutOnLight(activePreset, light);
+    }
+
+    // An edit to the copy reaches the light only while Apply Live is on.
+    private void Edited()
+    {
+        if (applyLive) Sync();
+        SceneView.RepaintAll();
+    }
+
+    private static LevelSelectLightingPreset _scratch;
+
+    /// <summary>
+    /// Puts <paramref name="from"/>'s values on <paramref name="light"/>. Nothing changed, nothing
+    /// marked — a compile, a play-mode change or an undo elsewhere must not dirty the scene.
+    /// </summary>
+    private void PutOnLight(LevelSelectLightingPreset from, LevelSelectLight light)
+    {
+        if (from == null || light == null) return;
+
+        if (_scratch == null)
+        {
+            _scratch = CreateInstance<LevelSelectLightingPreset>();
+            _scratch.hideFlags = HideFlags.HideAndDontSave;
+        }
+        _scratch.CopyFrom(light);
+        string before = JsonUtility.ToJson(_scratch);
+
+        // The reflection map's size is set on the light from the Level Select River Tuner, so the
+        // light keeps its own and the copy takes it (Load still puts the preset's on).
+        int reflectionSize = light.reflectionMapSize;
+        from.ApplyTo(light);
+        light.reflectionMapSize = reflectionSize;
+        if (working != null) working.reflectionMapSize = reflectionSize;
+        _lightPosSeen = light.transform.position;
+
+        _scratch.CopyFrom(light);
+        if (JsonUtility.ToJson(_scratch) == before) return;
+
+        EditorUtility.SetDirty(light);
+        if (!EditorApplication.isPlaying) EditorSceneManager.MarkSceneDirty(light.gameObject.scene);
+        Refresh();
+    }
+
+    /// <summary>
+    /// What is set on the light from outside this window, taken into the copy: a move of the light
+    /// object (the scene view) while Apply Live is on, and the reflection map's size (River Tuner).
+    /// </summary>
+    private void TakeFromLight()
+    {
+        var light = LiveLight;
+        if (light == null || working == null) return;
+
+        if (working.reflectionMapSize != light.reflectionMapSize)
+            working.reflectionMapSize = light.reflectionMapSize;
+
+        var at = light.transform.position;
+        if (at == _lightPosSeen) return;
+        _lightPosSeen = at;
+        if (!applyLive) return;
+        working.position = at;
+        _so?.Update();
+        Repaint();
+    }
+
+    private void OnUndoRedo()
+    {
+        if (working == null) return;
+        // An undone move of the light object is the light's to keep; anything else was the copy's.
+        TakeFromLight();
+        _so?.Update();
+        if (applyLive) Sync();
+        Repaint();
     }
 
     // A scene opened: its light holds what its scene file was saved with, not the preset, so the
@@ -86,38 +239,21 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
         Repaint();
     }
 
-    // The scene's light is the working copy, and leaving play mode puts it back as it was before
-    // play — so a Save made during play left the light on the old values, and the "unsaved
-    // changes" prompt then offered to save those old values over the preset (2026-11-22, lost
-    // the user's Distant Fade Planes tuning). A Save, Save as New or Load during play is
-    // remembered here, and the Active Preset goes back onto the scene light once play ends.
-    private const string SavedInPlayKey = "LevelSelectLightingWindow_SavedInPlay";
-
-    private static void MarkIfPlaying()
-    {
-        if (EditorApplication.isPlayingOrWillChangePlaymode) SessionState.SetBool(SavedInPlayKey, true);
-    }
-
+    // Leaving play mode puts the scene's light back as it was before play. The working copy keeps
+    // every edit made in play (and the preset any Save made then), so the light is given what it
+    // should show again: the copy with Apply Live on, the preset's saved values with it off. Straight
+    // away, not on a delayCall (the 10-min reminder runs on the very next editor update).
     private void OnPlayModeChanged(PlayModeStateChange state)
     {
-        DbgState($"Play mode changed: {state} (savedInPlay flag={SessionState.GetBool(SavedInPlayKey, false)})");
+        DbgState($"Play mode changed: {state}");
         if (state != PlayModeStateChange.EnteredEditMode) return;
-        if (!SessionState.GetBool(SavedInPlayKey, false)) return;
-        SessionState.EraseBool(SavedInPlayKey);
 
-        // Straight away, not on a delayCall: the 10-min reminder runs on the very next editor
-        // update, saw the reverted light as "changes" and offered to save them over the preset
-        // before a delayed load had run (log, 2026-11-22).
-        var light = LevelSelectLight.Current;
-        if (light == null || activePreset == null)
-        {
-            Debug.LogWarning("[LevelSelectLightingWindow] Play mode ended after a Save, but there is " +
-                             "no light or Active Preset to put the saved values back on.");
-            return;
-        }
-        LoadFromPreset(light);
-        Debug.Log($"[LevelSelectLightingWindow] Play mode ended: put '{activePreset.name}' " +
-                  "(saved during play) back on the scene light.");
+        var light = LiveLight;
+        if (light == null) return;
+        _lightPosSeen = light.transform.position;
+        Sync();
+        Debug.Log($"[LevelSelectLightingWindow] Play mode ended: put " +
+                  $"{(applyLive ? "the tuner's values" : $"'{activePreset.name}'")} back on the scene light.");
     }
 
     private void OnGUI()
@@ -176,12 +312,21 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
             $"isLoaded={TunerLoadedPreset.IsLoaded(activePreset, LoadedNow)} " +
             $"presetDirty={(activePreset != null && EditorUtility.IsDirty(activePreset))} fileWritten={fileTime}\n" +
             $"  light={(light != null ? $"{light.name} id={light.GetEntityId()} scene={light.gameObject.scene.name}" : "null")}\n" +
+            $"  applyLive={applyLive}\n" +
             $"  LIGHT  {(light != null ? DbgFade(light.distantFade) : "-")}\n" +
+            $"  COPY   {(working != null ? DbgFade(working.distantFade) : "-")}\n" +
             $"  PRESET {(activePreset != null ? DbgFade(activePreset.distantFade) : "-")}");
     }
 
     private void DrawTuner()
     {
+        using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+        {
+            GUILayout.FlexibleSpace();
+            ApplyLive = GUILayout.Toggle(applyLive, "Apply Live",
+                                         EditorStyles.toolbarButton, GUILayout.Width(80));
+        }
+
         _scroll = EditorGUILayout.BeginScrollView(_scroll);
 
         // First, so the light can be found in the scene quickly.
@@ -208,7 +353,7 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
 
             // This one doesn't need the light: the outer glow is on the scene's
             // BrightnessGlowController. The Distant Fade Planes live on the light, so none here.
-            Section("Angel / Boat Glow", DrawOuterGlow);
+            Section("Angel / Boat / Soul Fish Glow", DrawOuterGlow);
 
             EditorGUILayout.EndScrollView();
             return;
@@ -233,8 +378,8 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
         Section("River Glow",          () => DrawRiverGlow(light));
         Section("Soul Path Glow",      () => DrawSoulPathGlow(light));
         Section("Lit Areas",           () => DrawLitAreas(light));
-        Section("Angel / Boat Glow",   DrawOuterGlow);
-        Section("Distant Fade Planes", () => DistantFadeTunerSection.Draw(light));
+        Section("Angel / Boat / Soul Fish Glow", DrawOuterGlow);
+        Section("Distant Fade Planes", () => { if (DistantFadeTunerSection.Draw(working)) Edited(); });
 
         EditorGUILayout.EndScrollView();
     }
@@ -307,90 +452,113 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
     // The scene view moving the light, or a bake finishing, should show here without a hover.
     private void OnInspectorUpdate()
     {
+        TakeFromLight();
         TickLitAreas();
         Repaint();
     }
 
-    private static void DrawLight(LevelSelectLight light)
+    // ─────────────────────────────────────────────────────────────
+    // SECTIONS — every field is the working copy's
+    // ─────────────────────────────────────────────────────────────
+
+    private SerializedObject Working()
+    {
+        if (_so == null || _so.targetObject != working) _so = new SerializedObject(working);
+        _so.Update();
+        return _so;
+    }
+
+    // A field of the working copy, with the light's own tooltip (the preset carries none).
+    private static void Field(SerializedObject so, string name, string label = null,
+                              params GUILayoutOption[] options)
+    {
+        var p = so.FindProperty(name);
+        EditorGUILayout.PropertyField(p, new GUIContent(label ?? p.displayName, Tip(name)), options);
+    }
+
+    private static string Tip(string field) =>
+        (typeof(LevelSelectLight).GetField(field)?
+            .GetCustomAttributes(typeof(TooltipAttribute), true) is object[] a && a.Length > 0)
+            ? ((TooltipAttribute)a[0]).tooltip : null;
+
+    // The edits made since BeginChangeCheck written into the copy, and on to the light (Apply Live).
+    private void Apply(SerializedObject so)
+    {
+        if (!EditorGUI.EndChangeCheck()) return;
+        so.ApplyModifiedProperties();
+        Edited();
+    }
+
+    private void DrawLight(LevelSelectLight light)
     {
         using (new EditorGUI.DisabledScope(true))
             EditorGUILayout.ObjectField("Light", light, typeof(LevelSelectLight), true);
 
+        var so = Working();
         EditorGUI.BeginChangeCheck();
-        Vector3 position = EditorGUILayout.Vector3Field(
+        EditorGUILayout.PropertyField(so.FindProperty("position"),
             new GUIContent("Position", "Where the light stands, in world space — the object's " +
-                                       "position."),
-            light.transform.position);
-        if (EditorGUI.EndChangeCheck())
-        {
-            Undo.RecordObject(light.transform, "Move Level Select Light");
-            light.transform.position = position;
-            Refresh();
-        }
-
-        var so = new SerializedObject(light);
-        so.Update();
-        EditorGUI.BeginChangeCheck();
-        EditorGUILayout.PropertyField(so.FindProperty("strength"));
-        if (EditorGUI.EndChangeCheck())
-        {
-            so.ApplyModifiedProperties();
-            Refresh();
-        }
+                                       "position."));
+        Field(so, "strength");
+        Apply(so);
     }
 
     /// <summary>
     /// The light the boat carries round the map, added over the world's light on the river runs,
     /// the hills and the river water. Live — it follows the boat.
     /// </summary>
-    private static void DrawBoatLight(LevelSelectLight light)
+    private void DrawBoatLight(LevelSelectLight light)
     {
         EditorGUILayout.LabelField(
             "A pool of light round the boat on the river runs, the landscape hills and the river " +
             "water, with the faces turned towards the boat brightening more. Not on the spikes " +
-            "or the trees. Facing Strength leaves the water out — it faces straight up. Wave " +
-            "Bands & Ripples brightens the water's lines inside the pool.",
+            "or the trees. Soft Radius + Soft Strength add a second, softer pool round the same " +
+            "soul, fading from the soul all the way out to its Radius. Facing Strength leaves " +
+            "the water out — it faces straight up. Wave " +
+            "Bands & Ripples brightens the water's lines inside the pool. Reflection Fill lays the " +
+            "light's Colour over the reflections inside it, broken up the way they are (a Lighting " +
+            "Zone's preset sets its own in play). Wave Band Bump raises the water's wave bands so Facing " +
+            "Strength lights the side facing the boat and shades the side away.",
             EditorStyles.wordWrappedMiniLabel);
 
-        var so = new SerializedObject(light);
-        so.Update();
+        var so = Working();
         EditorGUI.BeginChangeCheck();
-        EditorGUILayout.PropertyField(so.FindProperty("boatLightRadius"), new GUIContent("Radius"));
-        EditorGUILayout.PropertyField(so.FindProperty("boatLightSoftness"), new GUIContent("Softness"));
-        EditorGUILayout.PropertyField(so.FindProperty("boatLightStrength"), new GUIContent("Strength"));
-        EditorGUILayout.PropertyField(so.FindProperty("boatLightFacing"), new GUIContent("Facing Strength"));
-        EditorGUILayout.PropertyField(so.FindProperty("boatLightColour"), new GUIContent("Colour"));
-        EditorGUILayout.PropertyField(so.FindProperty("boatLightWaterLines"), new GUIContent("Wave Bands & Ripples"));
-        if (EditorGUI.EndChangeCheck())
-        {
-            so.ApplyModifiedProperties();
-            Refresh();
-        }
+        Field(so, "boatLightRadius", "Radius");
+        Field(so, "boatLightSoftness", "Softness");
+        Field(so, "boatLightStrength", "Strength");
+        Field(so, "boatLightFacing", "Facing Strength");
+        Field(so, "boatSoftLightRadius", "Soft Radius");
+        Field(so, "boatSoftLightStrength", "Soft Strength");
+        Field(so, "boatLightColour", "Colour");
+        Field(so, "boatLightWaterLines", "Wave Bands & Ripples");
+        Field(so, "boatLightReflectionFill", "Reflection Fill");
+        Field(so, "boatLightBumpStrength", "Wave Band Bump");
+        // Room to read as a graph rather than a one-line swatch, as in the River Tuner. Click it for
+        // Unity's curve editor.
+        Field(so, "boatLightBumpShape", "Wave Band Bump Shape", GUILayout.Height(64f));
+        Apply(so);
     }
 
     /// <summary>
     /// The shadows are baked, not live — the map's size, the button, and whether the bake still
     /// matches where the light stands and how big the map is meant to be.
     /// </summary>
-    private static void DrawShadowBake(LevelSelectLight light)
+    private void DrawShadowBake(LevelSelectLight light)
     {
-        var so = new SerializedObject(light);
-        so.Update();
+        var so = Working();
         EditorGUI.BeginChangeCheck();
-        EditorGUILayout.PropertyField(so.FindProperty("shadowDarkness"),
-                                      new GUIContent("Shadow Darkness"));
-        EditorGUILayout.PropertyField(so.FindProperty("shadowEdgeSoftness"),
-                                      new GUIContent("Shadow Edge Softness"));
+        Field(so, "shadowDarkness", "Shadow Darkness");
+        Field(so, "shadowEdgeSoftness", "Shadow Edge Softness");
 
+        // The nearest of the sizes the baker makes, as LevelSelectShadowBaker.SizeOf picks it.
         var sizeProp = so.FindProperty("shadowMapSize");
-        int index = System.Array.IndexOf(LevelSelectShadowBaker.Sizes, LevelSelectShadowBaker.SizeOf(light));
-        int picked = EditorGUILayout.Popup(new GUIContent("Shadow Map Size", sizeProp.tooltip), index, SizeNames);
-        if (picked != index) sizeProp.intValue = LevelSelectShadowBaker.Sizes[picked];
-        if (EditorGUI.EndChangeCheck())
-        {
-            so.ApplyModifiedProperties();
-            Refresh();
-        }
+        var sizes = LevelSelectShadowBaker.Sizes;
+        int index = 0;
+        for (int i = 1; i < sizes.Length; i++)
+            if (Mathf.Abs(sizes[i] - sizeProp.intValue) < Mathf.Abs(sizes[index] - sizeProp.intValue)) index = i;
+        int picked = EditorGUILayout.Popup(new GUIContent("Shadow Map Size", Tip("shadowMapSize")), index, SizeNames);
+        if (picked != index) sizeProp.intValue = sizes[picked];
+        Apply(so);
 
         int size = LevelSelectShadowBaker.SizeOf(light);
         if (light.shadowMap == null)
@@ -419,21 +587,16 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
     /// live; Reach and Resolution are baked, so the section says when the bake no longer matches
     /// them.
     /// </summary>
-    private static void DrawRiverGlow(LevelSelectLight light)
+    private void DrawRiverGlow(LevelSelectLight light)
     {
-        var so = new SerializedObject(light);
-        so.Update();
+        var so = Working();
         EditorGUI.BeginChangeCheck();
-        EditorGUILayout.PropertyField(so.FindProperty("glowStrength"), new GUIContent("Glow Strength"));
-        EditorGUILayout.PropertyField(so.FindProperty("glowKeepColour"), new GUIContent("Keep Bank Colour"));
-        EditorGUILayout.PropertyField(so.FindProperty("glowFacing"), new GUIContent("Glow Facing"));
-        EditorGUILayout.PropertyField(so.FindProperty("glowReach"), new GUIContent("Glow Reach"));
-        EditorGUILayout.PropertyField(so.FindProperty("riverGlowResolution"), new GUIContent("Resolution"));
-        if (EditorGUI.EndChangeCheck())
-        {
-            so.ApplyModifiedProperties();
-            Refresh();
-        }
+        Field(so, "glowStrength", "Glow Strength");
+        Field(so, "glowKeepColour", "Keep Bank Colour");
+        Field(so, "glowFacing", "Glow Facing");
+        Field(so, "glowReach", "Glow Reach");
+        Field(so, "riverGlowResolution", "Resolution");
+        Apply(so);
 
         if (light.riverGlowAtlas == null || light.riverGlowBricks == null)
             EditorGUILayout.HelpBox("No river glow baked yet, so there is none.", MessageType.Info);
@@ -458,7 +621,7 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
     /// Tuner's, while it is applying live) and this light's Resolution, and says when what is
     /// baked no longer matches them or the routes.
     /// </summary>
-    private static void DrawSoulPathGlow(LevelSelectLight light)
+    private void DrawSoulPathGlow(LevelSelectLight light)
     {
         EditorGUILayout.LabelField(
             "The soul path glow is baked round every soul route's band and comes up behind the " +
@@ -467,16 +630,11 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
             "after changing them, the Resolution, the routes or the rivers.",
             EditorStyles.wordWrappedMiniLabel);
 
-        var so = new SerializedObject(light);
-        so.Update();
+        var so = Working();
         EditorGUI.BeginChangeCheck();
-        EditorGUILayout.PropertyField(so.FindProperty("soulGlowResolution"), new GUIContent("Resolution"));
-        EditorGUILayout.PropertyField(so.FindProperty("soulPoolGlowStrength"), new GUIContent("Pool Glow Strength"));
-        if (EditorGUI.EndChangeCheck())
-        {
-            so.ApplyModifiedProperties();
-            Refresh();
-        }
+        Field(so, "soulGlowResolution", "Resolution");
+        Field(so, "soulPoolGlowStrength", "Pool Glow Strength");
+        Apply(so);
 
         var data = TunerMaterialLinks.WorldData();
         if (data == null)
@@ -511,37 +669,15 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
     }
 
     /// <summary>
-    /// How the angel's and the boat's outer glow meet the picture. These live on the scene's
-    /// BrightnessGlowController, not the light, so they are not part of a lighting preset.
+    /// The angel's, the boat's and the soul fish's outer glow moved to the world's Effects Preset
+    /// (the old rows here are in Archive/BrightnessGlowOnController), so this only says where.
     /// </summary>
     private static void DrawOuterGlow()
     {
-        var glow = Object.FindFirstObjectByType<BrightnessGlowController>();
-        if (glow == null)
-        {
-            EditorGUILayout.HelpBox("No BrightnessGlowController in the scene, so there is no angel " +
-                                    "or boat glow.", MessageType.Info);
-            return;
-        }
-
         EditorGUILayout.LabelField(
-            "Set on the scene's BrightnessGlowController, so a lighting preset does not keep them.",
+            "In the world's Effects Preset now: Level Designer › ScenePresets › Effects Preset › Edit. " +
+            "The Target each glow is sized against stays on the scene's BrightnessGlowController.",
             EditorStyles.wordWrappedMiniLabel);
-
-        var so = new SerializedObject(glow);
-        so.Update();
-        DrawGlowField(so, "angelGlowBlend", "Angel Glow Blend");
-        DrawGlowField(so, "angelGlowSaturation", "Angel Glow Saturation");
-        DrawGlowField(so, "boatGlowBlend", "Boat Glow Blend");
-        DrawGlowField(so, "boatGlowSaturation", "Boat Glow Saturation");
-        so.ApplyModifiedProperties();
-    }
-
-    // Own label, the controller's tooltip.
-    private static void DrawGlowField(SerializedObject so, string field, string label)
-    {
-        var prop = so.FindProperty(field);
-        EditorGUILayout.PropertyField(prop, new GUIContent(label, prop.tooltip));
     }
 
     private static void Refresh()
@@ -573,6 +709,7 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
             if (chosen != activePreset)
             {
                 Debug.Log($"[LightingDebug] Active Preset picked: {(activePreset != null ? activePreset.name : "null")} → {(chosen != null ? chosen.name : "null")}");
+                HandBack();
                 activePreset = chosen;
                 RememberPreset();
                 if (activePreset != null) LoadFromPreset(light);
@@ -586,7 +723,7 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
             {
                 if (GUILayout.Button("Load")) { DbgState("Load button clicked", light); LoadFromPreset(light); }
                 using (new EditorGUI.DisabledScope(!TunerLoadedPreset.IsLoaded(activePreset, LoadedNow)))
-                    if (GUILayout.Button("Save")) { DbgState("Save button clicked", light); SaveToPreset(light); }
+                    if (GUILayout.Button("Save")) { DbgState("Save button clicked", light); SaveToPreset(); }
             }
             if (GUILayout.Button("Save as New")) { DbgState("Save as New clicked", light); SaveAsNewPreset(light); }
         }
@@ -600,7 +737,8 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
         if (activePreset == null)
         {
             EditorGUILayout.HelpBox(
-                "Assign a preset to enable Load and Save, or tune first and Save as New.",
+                "Assign a preset to enable Load and Save, or tune first and Save as New. Apply Live " +
+                "puts the tuner's values on the light once a preset is loaded.",
                 MessageType.Info);
         }
     }
@@ -694,6 +832,7 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
         if (preset == null || preset == w.activePreset) return;
         if (!PresetEditing.ConfirmLeave(w)) return;
 
+        w.HandBack();
         w.activePreset = preset;
         w.RememberPreset();
         var light = LevelSelectLight.Current;
@@ -712,29 +851,35 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
         if (activePreset == null) { Debug.Log("[LightingDebug] LoadFromPreset: no Active Preset — nothing loaded."); return; }
 
         DbgState("LoadFromPreset BEFORE apply", light);
-        Undo.RecordObjects(new Object[] { light, light.transform }, "Load Level Select Lighting");
+        // The preset onto the light, as Load always did, then the working copy off the light — so
+        // a preset from before the boat light's bump keeps the light's (taken off the water preset).
+        // The copy is in the same undo, so undoing a Load leaves the two matching.
+        Undo.RecordObjects(new Object[] { light, light.transform, working }, "Load Level Select Lighting");
         activePreset.ApplyTo(light);
         EditorUtility.SetDirty(light);
+        working.CopyFrom(light);
+        _so = null;
+        _lightPosSeen = light.transform.position;
         loadedPreset = activePreset;
         loadedLight  = light;
-        MarkIfPlaying();
         Refresh();
         Repaint();
         DbgState("LoadFromPreset AFTER apply", light);
     }
 
-    private void SaveToPreset(LevelSelectLight light, string reminder = null, bool ask = true)
+    private void SaveToPreset(string reminder = null, bool ask = true)
     {
-        DbgState($"SaveToPreset entered (ask={ask}, reminder={(reminder != null)})", light);
+        DbgState($"SaveToPreset entered (ask={ask}, reminder={(reminder != null)})");
         if (!TunerLoadedPreset.IsLoaded(activePreset, LoadedNow))
         {
             Debug.Log("[LightingDebug] SaveToPreset RETURNED EARLY: values not loaded (activePreset != loadedPreset, or the scene's light is not the one it was loaded onto).");
             return;
         }
+        TakeFromLight();
 
         bool saved = TunerSave.Save(nameof(LevelSelectLightingWindow), "Save Lighting",
-            $"Overwrite '{activePreset.name}' with the current light values?",
-            activePreset, p => p.CopyFrom(light),
+            $"Overwrite '{activePreset.name}' with the current tuner values?",
+            activePreset, p => p.CopyFrom(working),
             reminder != null ? TunerSave.Route.Reminder
                 : ask ? TunerSave.Route.SaveButton : TunerSave.Route.ClosePrompt,
             reminder, ask);
@@ -744,29 +889,27 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
             return;
         }
 
-        MarkIfPlaying();
-        DbgState("SaveToPreset after save", light);
+        // With Apply Live off the light shows the preset, which has just changed.
+        if (!applyLive) Sync();
+        DbgState("SaveToPreset after save");
     }
 
     // Ten minutes of changes the preset hasn't got, and Save asks for itself; closing asks too.
     private void RemindToSave()
     {
-        var light = LevelSelectLight.Current;
-
         _saveReminder.Tick(this, activePreset,
-            () => light != null && TunerLoadedPreset.IsLoaded(activePreset, LoadedNow)
-                ? TunerSaveChanges.List(activePreset, p => p.CopyFrom(light))
+            () => working != null && TunerLoadedPreset.IsLoaded(activePreset, LoadedNow)
+                ? TunerSaveChanges.List(activePreset, p => p.CopyFrom(working))
                 : null,
             (unsaved, message) => (hasUnsavedChanges, saveChangesMessage) = (unsaved, message),
-            reminder => { DbgState("10-min reminder Save", light); SaveToPreset(light, reminder); });
+            reminder => { DbgState("10-min reminder Save"); SaveToPreset(reminder); });
     }
 
     // Save on the "unsaved changes" prompt when closing — that prompt has listed them already.
     public override void SaveChanges()
     {
-        var light = LevelSelectLight.Current;
-        DbgState("SaveChanges (window closing / unsaved-changes prompt)", light);
-        if (light != null) SaveToPreset(light, ask: false);
+        DbgState("SaveChanges (window closing / unsaved-changes prompt)");
+        SaveToPreset(ask: false);
         base.SaveChanges();
     }
 
@@ -777,8 +920,11 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
             "Choose save location", LevelSelectRiverPresetLibrary.EnsureFolder(LevelSelectRiverPresetLibrary.LightingFolder));
         if (string.IsNullOrEmpty(path)) return;
 
+        HandBack();
+        TakeFromLight();
+
         var preset = CreateInstance<LevelSelectLightingPreset>();
-        preset.CopyFrom(light);
+        preset.CopyFrom(working);
 
         AssetDatabase.CreateAsset(preset, path);
         AssetDatabase.SaveAssets();
@@ -786,8 +932,9 @@ public partial class LevelSelectLightingWindow : EditorWindow, ITunerFollowsLeve
         activePreset = preset;
         loadedPreset = preset;
         loadedLight  = light;
-        MarkIfPlaying();
         RememberPreset();
+        // The new preset is the copy, so the light shows it either way.
+        Sync();
 
         TunerSave.RecordNew(preset, nameof(LevelSelectLightingWindow));
         Debug.Log($"[LevelSelectLightingWindow] Saved new preset at {path}");

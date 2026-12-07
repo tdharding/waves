@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: ThinPipeLineOverLakeConnecting1
   m_EditorClassIdentifier: Assembly-CSharp::PipePreset
   pipe:
-    height: 0
+    followLandscape: 1
     useHeightAboveWater: 1
-    heightAboveWater: -9
+    heightAboveWater: -3
     pipeThickness: 0.1
     wallThickness: 0.005
     supportThickness: 0.15

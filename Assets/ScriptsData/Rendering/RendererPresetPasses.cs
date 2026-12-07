@@ -241,7 +241,7 @@ public class RendererPresetPowerWarpPass : ScriptableRenderPass
     }
 }
 
-/// <summary>The angel and boat outer glows. Was GlowFXRendererFeature's pass.</summary>
+/// <summary>The angel, boat and soul fish outer glows. Was GlowFXRendererFeature's pass.</summary>
 public class RendererPresetGlowPass : ScriptableRenderPass
 {
     const string PassName = "GlowFXPass";
@@ -249,15 +249,18 @@ public class RendererPresetGlowPass : ScriptableRenderPass
 
     // Angel glow: everything on glowLayer drawn white into a silhouette, which GlowFXMask.hlsl
     // blurs into the outer glow. Only drawn while BrightnessGlowController has the glow up.
-    // Boat glow is the same again on its own layer, mask and knobs.
+    // Boat glow and soul fish glow are the same again, each on its own layer, mask and knobs.
     Material silhouetteMaterial;
     uint glowLayer;
     uint boatGlowLayer;
+    uint soulFishGlowLayer;
 
-    static readonly int AngelGlowMaskPID    = Shader.PropertyToID("_AngelGlowMask");
-    static readonly int AngelGlowOpacityPID = Shader.PropertyToID("_AngelGlowOpacity");
-    static readonly int BoatGlowMaskPID     = Shader.PropertyToID("_BoatGlowMask");
-    static readonly int BoatGlowOpacityPID  = Shader.PropertyToID("_BoatGlowOpacity");
+    static readonly int AngelGlowMaskPID       = Shader.PropertyToID("_AngelGlowMask");
+    static readonly int AngelGlowOpacityPID    = Shader.PropertyToID("_AngelGlowOpacity");
+    static readonly int BoatGlowMaskPID        = Shader.PropertyToID("_BoatGlowMask");
+    static readonly int BoatGlowOpacityPID     = Shader.PropertyToID("_BoatGlowOpacity");
+    static readonly int SoulFishGlowMaskPID    = Shader.PropertyToID("_SoulFishGlowMask");
+    static readonly int SoulFishGlowOpacityPID = Shader.PropertyToID("_SoulFishGlowOpacity");
 
     static readonly List<ShaderTagId> ShaderTags = new()
     {
@@ -271,12 +274,13 @@ public class RendererPresetGlowPass : ScriptableRenderPass
         public RendererListHandle renderers;
     }
 
-    public void Setup(Material mat, Material silhouette, uint layer, uint boatLayer)
+    public void Setup(Material mat, Material silhouette, uint layer, uint boatLayer, uint soulFishLayer)
     {
         blitMaterial = mat;
         silhouetteMaterial = silhouette;
         glowLayer = layer;
         boatGlowLayer = boatLayer;
+        soulFishGlowLayer = soulFishLayer;
         requiresIntermediateTexture = true;
     }
 
@@ -301,6 +305,8 @@ public class RendererPresetGlowPass : ScriptableRenderPass
             glowLayer, AngelGlowOpacityPID, AngelGlowMaskPID, "AngelGlowSilhouette");
         TextureHandle boatSilhouette = RecordSilhouette(renderGraph, frameData, resourceData, desc,
             boatGlowLayer, BoatGlowOpacityPID, BoatGlowMaskPID, "BoatGlowSilhouette");
+        TextureHandle soulFishSilhouette = RecordSilhouette(renderGraph, frameData, resourceData, desc,
+            soulFishGlowLayer, SoulFishGlowOpacityPID, SoulFishGlowMaskPID, "SoulFishGlowSilhouette");
 
         RenderGraphUtils.BlitMaterialParameters p = new(source, destination, blitMaterial, 0);
         using (var builder = renderGraph.AddBlitPass(p, passName: PassName, returnBuilder: true))
@@ -309,6 +315,8 @@ public class RendererPresetGlowPass : ScriptableRenderPass
                 builder.UseGlobalTexture(AngelGlowMaskPID);
             if (boatSilhouette.IsValid())
                 builder.UseGlobalTexture(BoatGlowMaskPID);
+            if (soulFishSilhouette.IsValid())
+                builder.UseGlobalTexture(SoulFishGlowMaskPID);
         }
 
         resourceData.cameraColor = destination;

@@ -39,6 +39,12 @@ public partial class LevelDesigner
         public int to;
         public int side;   // +1 right, -1 left, looking down the path the way it was drawn
         public LevelSelectDesignerData.DesignerRimWall settings;
+
+        /// <summary>
+        /// The nodes along it ticked with a wall of their own — each places its own portholes and
+        /// carvings. Not the nodes Run to End of River carries it on past.
+        /// </summary>
+        public List<int> owners;
     }
 
     /// <summary>
@@ -85,7 +91,15 @@ public partial class LevelDesigner
                 int end = at + 1;
                 while (end < n - 1 && On(end + 1) && on[end].SameBuild(settings)) end++;
 
-                stretches.Add(new RimWallStretch { from = at, to = end, side = side, settings = settings });
+                var owners = new List<int>();
+                for (int i = at; i < end; i++)
+                    if (held[i] != null && held[i].Covers(side)) owners.Add(i);
+                // The node it stops at, when no stretch carries on from there, places its own here.
+                if (held[end] != null && held[end].Covers(side) && (end == n - 1 || !On(end + 1)))
+                    owners.Add(end);
+
+                stretches.Add(new RimWallStretch { from = at, to = end, side = side, settings = settings,
+                                                   owners = owners });
                 at = end;
             }
         }
@@ -132,23 +146,40 @@ public partial class LevelDesigner
 
         var   side      = wall?.side ?? LevelSelectDesignerData.WalkwaySide.Both;
         float height    = wall?.height ?? 2f;
-        float thickness = wall?.thickness ?? 1f;
-        bool  occlusion = wall?.occlusion ?? false;
-        var   occlusionStyle = wall?.occlusionStyle ?? OcclusionStyle.WholeObject;
         bool  toEnd     = wall?.toEnd ?? false;
+        RimWallSettings settings = wall != null ? RimWallSettings.Of(wall) : null;
+        bool  settingsEdited = false;
+        string pathIdForRow = path.pathId;
 
         if (on && wall != null)
         {
             side = (LevelSelectDesignerData.WalkwaySide)EditorGUILayout.EnumPopup(
                 new GUIContent("Side", "Which rim it stands on, looking down the path the way it was " +
-                                       "drawn — or both."), side);
+                                       "drawn — or both. This node's own — not in the preset."), side);
             height = Mathf.Max(RiverMeshBuilder.RimWallMinHeight, EditorGUILayout.FloatField(
-                new GUIContent("Height", "How far its top stands above the rim."), height));
-            thickness = EditorGUILayout.Slider(
-                new GUIContent("Thickness", "How much of the rim's width it takes, in the middle of the " +
-                                            "rim — 1 is the whole rim."),
-                thickness, RiverMeshBuilder.RimWallMinThickness, 1f);
-            OcclusionField(ref occlusion, ref occlusionStyle);
+                new GUIContent("Height", "How far its top stands above the rim. This node's own — not in " +
+                                         "the preset."), height));
+
+            // The preset row, then the settings it carries: greyed while linked, edited here without one.
+            DrawRimWallPresetRow(wall, () => RebuildAfterTowerEdit("Walkway:" + pathIdForRow,
+                                                                   () => RebuildWalkwaysOnPath(pathIdForRow, false)));
+            if (wall.rimWallPreset != null)
+            {
+                bool was = GUI.changed;
+                using (new EditorGUI.DisabledScope(true))
+                    DrawRimWallSettingsFields(RimWallSettings.Of(wall), false);
+                GUI.changed = was;
+                EditorGUILayout.LabelField("Set in the preset — Edit changes every rim wall using it.",
+                                           EditorStyles.wordWrappedMiniLabel);
+            }
+            else
+            {
+                bool was = GUI.changed;
+                GUI.changed = false;
+                var edited = DrawRimWallSettingsFields(settings, false);
+                if (GUI.changed) { settings = edited; settingsEdited = true; }
+                GUI.changed |= was;
+            }
 
             // Only the last node ticked on the river can carry it on to the end.
             if (!LaterRimWallOnPath(path, _selectedNodeId))
@@ -159,7 +190,8 @@ public partial class LevelDesigner
                     toEnd);
 
             EditorGUILayout.LabelField("Runs on to the next node with Rim Wall ticked. A stretch takes " +
-                                       "the settings of the node it starts at.",
+                                       "the settings of the node it starts at; each node places its own " +
+                                       "portholes and carvings.",
                                        EditorStyles.wordWrappedMiniLabel);
         }
 
@@ -175,10 +207,8 @@ public partial class LevelDesigner
         wall.enabled   = on;
         wall.side      = side;
         wall.height    = height;
-        wall.thickness = thickness;
-        wall.occlusion = occlusion;
-        wall.occlusionStyle = occlusionStyle;
         wall.toEnd     = toEnd;
+        if (settingsEdited && wall.rimWallPreset == null) settings.ApplyTo(wall);
 
         MarkDirty();
         string pathId = path.pathId;
@@ -252,21 +282,37 @@ public partial class LevelDesigner
             wall.enabled);
 
         float height    = wall.height;
-        float thickness = wall.thickness;
-        bool  occlusion = wall.occlusion;
-        var   occlusionStyle = wall.occlusionStyle;
+        var   settings  = RimWallSettings.Of(wall);
+        bool  settingsEdited = false;
         var   preset    = wall.doorwayPreset;
         var   doorways  = new List<string>(wall.doorways ?? new List<string>());
         if (on)
         {
             height = Mathf.Max(RiverMeshBuilder.RimWallMinHeight, EditorGUILayout.FloatField(
-                new GUIContent("Height", "How far its top stands above the rim."), height));
-            thickness = EditorGUILayout.Slider(
-                new GUIContent("Thickness", "How much of the rim's width it takes, in the middle of the " +
-                                            "rim — 1 is the whole rim. Each opening is cut along the same " +
-                                            "share of the arriving river's rim."),
-                thickness, RiverMeshBuilder.RimWallMinThickness, 1f);
-            OcclusionField(ref occlusion, ref occlusionStyle);
+                new GUIContent("Height", "How far its top stands above the rim. The pool's own — not in " +
+                                         "the preset."), height));
+
+            // The preset row, then the settings it carries: greyed while linked, edited here without one.
+            var thisPool = pool;
+            DrawRimWallPresetRow(wall, () => RebuildAfterTowerEdit("PoolRimWall:" + thisPool.nodeId,
+                                                                   () => RebuildPoolRimWall(thisPool)));
+            if (wall.rimWallPreset != null)
+            {
+                bool was = GUI.changed;
+                using (new EditorGUI.DisabledScope(true))
+                    DrawRimWallSettingsFields(RimWallSettings.Of(wall), true);
+                GUI.changed = was;
+                EditorGUILayout.LabelField("Set in the preset — Edit changes every rim wall using it.",
+                                           EditorStyles.wordWrappedMiniLabel);
+            }
+            else
+            {
+                bool was = GUI.changed;
+                GUI.changed = false;
+                var edited = DrawRimWallSettingsFields(settings, true);
+                if (GUI.changed) { settings = edited; settingsEdited = true; }
+                GUI.changed |= was;
+            }
 
             // A tick per river mouth: closing it with the wall, a keyhole cut through.
             EditorGUILayout.Space(2);
@@ -316,9 +362,7 @@ public partial class LevelDesigner
         Undo.RecordObject(_data, "Edit Pool Rim Wall");
         wall.enabled        = on;
         wall.height         = height;
-        wall.thickness      = thickness;
-        wall.occlusion      = occlusion;
-        wall.occlusionStyle = occlusionStyle;
+        if (settingsEdited && wall.rimWallPreset == null) settings.ApplyTo(wall);
         wall.doorways       = doorways;
         wall.doorwayPreset  = preset;
 
@@ -512,35 +556,8 @@ public partial class LevelDesigner
     // BUILDING
     // ─────────────────────────────────────────────
 
-    /// <summary>
-    /// The rim walls along a run, as the builder takes them — in the run's own space. With
-    /// <paramref name="occluded"/>, one entry per wall: a name for each ticked for Occlusion (the
-    /// node its stretch starts at), null for the rest.
-    /// </summary>
-    private List<RiverMeshBuilder.RimWall> RimWallsFor(RiverRunMesh record, List<string> occluded = null,
-        List<OcclusionStyle> occludedStyles = null)
-    {
-        var walls = new List<RiverMeshBuilder.RimWall>();
-        if (record?.pathNodes == null || record.pathNodes.Count < 2) return walls;
-
-        var ids = record.pathNodes.Select(n => n.nodeId).ToList();
-        foreach (var s in RimWallStretches(ids))
-        {
-            walls.Add(new RiverMeshBuilder.RimWall
-            {
-                from      = record.pathNodes[s.from].position,
-                to        = record.pathNodes[s.to].position,
-                side      = s.side,
-                height    = s.settings.height,
-                thickness = s.settings.thickness,
-            });
-            occluded?.Add(s.settings.occlusion
-                ? $"RimWall_{SanitiseAssetName(ids[s.from])}_{(s.side > 0 ? "R" : "L")}"
-                : null);
-            occludedStyles?.Add(s.settings.occlusionStyle);
-        }
-        return walls;
-    }
+    // A run's rim walls are built as pieces of their own: RimWallPiecesFor / RefreshRimWallPieces
+    // (LevelDesigner.RimWallPresets.cs).
 
     /// <summary>
     /// The pool the start (or <paramref name="end"/>) of a run meets, in the run's own space — so
@@ -595,17 +612,19 @@ public partial class LevelDesigner
         var built = RiverMeshBuilder.BuildPoolRimWall(
             profile, record.poolRadius, ToPoolMouths(record.mouths, pool),
             wall.height, wall.thickness, MeshEdge, StoneShadingForBuild,
-            DoorwaysAtMouths(record, pool), DoorwayShapeFor(wall));
+            DoorwaysAtMouths(record, pool), DoorwayShapeFor(wall), PoolRimWallHoles(wall));
 
         // A natural pool's wall wears the landscape material, as the pool does (RunMaterialFor),
         // so it is marked as the pool is. It stands at identity on the pool.
         if (IsNaturalRun(PoolPath(pool))) ShadeAsNaturalRun(built, record.transform.localToWorldMatrix);
 
-        // Its Doorway preset named for the Designer Overlay, when a doorway is cut through it.
+        // Its Rim Wall preset named for the Designer Overlay, and its Doorway preset when a doorway
+        // is cut through it.
         var  doorways = DoorwaysAtMouths(record, pool);
         bool anyDoor  = doorways != null && doorways.Contains(true);
-        var mesh = SaveGeneratedMesh(name, built, anyDoor ? wall.doorwayPreset : null);
+        var mesh = SaveGeneratedMesh(name, built, wall.rimWallPreset, anyDoor ? wall.doorwayPreset : null);
         if (mesh == null) return;
+        _rimWallBuilds++;
 
         GameObject go;
         if (existing != null)
@@ -623,7 +642,8 @@ public partial class LevelDesigner
 
         var renderer = go.GetComponent<MeshRenderer>();
         if (renderer == null) renderer = go.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = RunMaterialFor(PoolPath(pool));
+        renderer.sharedMaterial = wall.materialOverride != null ? wall.materialOverride
+                                                                : RunMaterialFor(PoolPath(pool));
         EditorUtility.SetDirty(renderer);
 
         go.transform.localPosition = Vector3.zero;
@@ -631,6 +651,17 @@ public partial class LevelDesigner
         go.transform.localScale    = Vector3.one;
 
         ApplyOcclusion(go, wall.occlusion, wall.occlusionStyle);
+
+        // Its carvings, on whichever stretch between the rivers' mouths each one's middle falls.
+        var placements = new List<WallCarvings.Placed>();
+        foreach (var line in RiverMeshBuilder.PoolRimWallLines(profile, record.poolRadius,
+                     ToPoolMouths(record.mouths, pool), wall.height, wall.thickness, MeshEdge, PoolRimWallHoles(wall)))
+            placements.AddRange(RimWallCarvingPlacements(line, go.transform,
+                new[] { (Vector3.zero, wall.carvings) }, true));
+        CarvingCore.HandOut(go, placements, true, "Rim Wall Carvings", out int dropped);
+        if (dropped > 0)
+            _consoleStatusMsg = $"Pool rim wall '{name}': {dropped} carving(s) left off — a wall can draw " +
+                                $"{WallCarvings.MaxPerChunk} at most.";
 
         RefreshSoulFishGate(go, record, pool, profile);
     }

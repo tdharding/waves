@@ -14,52 +14,72 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelectLightingPreset
   position: {x: 213.8, y: 123.8, z: 394.9}
   strength: 0.25
-  boatLightRadius: 0.1
-  boatLightSoftness: 1.21
+  boatLightRadius: 0.01
+  boatLightSoftness: 0.8
   boatLightStrength: 0.08
   boatLightFacing: 0.44
+  boatSoftLightRadius: 4.27
+  boatSoftLightStrength: 0.059
   boatLightColour: {r: 0.9098039, g: 0.95281965, b: 0.98039216, a: 1}
   boatLightWaterLines: 0.956
+  boatLightReflectionFill: 0.667
+  boatLightBumpStrength: 11.87
+  boatLightBumpShape:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.110604376
+      value: 0.61508095
+      inSlope: 2.8821087
+      outSlope: 2.8821087
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.4976349
+      value: 0.9141197
+      inSlope: 0.052629307
+      outSlope: 0.052629307
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.58628273
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.9446506
+      value: 0.41517305
+      inSlope: -2.6597664
+      outSlope: -2.6597664
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.10465296
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  hasBoatLightBump: 1
   shadowDarkness: 0.88
   shadowEdgeSoftness: 0.41
   shadowMapSize: 8192
-  reflectionStrength: 0.5
-  reflectionFadeDistance: 6
-  reflectionBlur: 1
-  reflectionWaveWobble: 1
-  reflectionSteps: 24
-  reflectionGradient:
-    serializedVersion: 2
-    key0: {r: 0, g: 0, b: 0, a: 1}
-    key1: {r: 1, g: 1, b: 1, a: 1}
-    key2: {r: 0, g: 0, b: 0, a: 0}
-    key3: {r: 0, g: 0, b: 0, a: 0}
-    key4: {r: 0, g: 0, b: 0, a: 0}
-    key5: {r: 0, g: 0, b: 0, a: 0}
-    key6: {r: 0, g: 0, b: 0, a: 0}
-    key7: {r: 0, g: 0, b: 0, a: 0}
-    ctime0: 0
-    ctime1: 65535
-    ctime2: 0
-    ctime3: 0
-    ctime4: 0
-    ctime5: 0
-    ctime6: 0
-    ctime7: 0
-    atime0: 0
-    atime1: 65535
-    atime2: 0
-    atime3: 0
-    atime4: 0
-    atime5: 0
-    atime6: 0
-    atime7: 0
-    m_Mode: 0
-    m_ColorSpace: -1
-    m_NumColorKeys: 2
-    m_NumAlphaKeys: 2
-  reflectionGradientSet: 1
-  reflectionMapSize: 2048
+  reflectionMapSize: 4096
   glowStrength: 0.58
   glowKeepColour: 1
   glowFacing: 0.21
@@ -134,6 +154,7 @@ MonoBehaviour:
         m_NumColorKeys: 2
         m_NumAlphaKeys: 3
       overlayOpacity: 0.717
+      horizonLock: 1
       grainSize: 0.06
       grainAmount: 0.26
       scrollSpeed: 0.01
@@ -206,6 +227,7 @@ MonoBehaviour:
         m_NumColorKeys: 2
         m_NumAlphaKeys: 2
       overlayOpacity: 1
+      horizonLock: 1
       grainSize: 0.001
       grainAmount: 0.31
       scrollSpeed: 0.01
@@ -247,3 +269,4 @@ MonoBehaviour:
     risingGrainAmount: 1.66
     risingScrollSpeed: 0.26
     fadeSky: 1
+    horizonCatchUp: 0

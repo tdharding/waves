@@ -26,6 +26,8 @@ public class LevelSelectBoatToShaders : MonoBehaviour
     static readonly int BoatCentreId      = Shader.PropertyToID("_BoatWorldCenter");
     static readonly int DistantFadeCentreId = Shader.PropertyToID("_DistantFadeCentre");
     static readonly int BoatLightCentreId = Shader.PropertyToID("_LevelSelectBoatPosition");
+    static readonly int SoulLightId       = Shader.PropertyToID("_LevelSelectBoatLightCentre");
+    static readonly int BoatForwardId     = Shader.PropertyToID("_LevelSelectBoatForward");
 
     private bool _warned;
 
@@ -74,11 +76,13 @@ public class LevelSelectBoatToShaders : MonoBehaviour
             ? boatControl.MeshTransform
             : boatControl.BoatTransform;
 
-        Push(visual);
+        Push(visual, boatControl.BoatTransform);
     }
 
     /// <summary>The same write for a boat found without its LevelSelectBoatControl.</summary>
-    public static void Push(Transform visual)
+    public static void Push(Transform visual) => Push(visual, visual);
+
+    static void Push(Transform visual, Transform boat)
     {
         if (visual == null) return;
 
@@ -91,5 +95,29 @@ public class LevelSelectBoatToShaders : MonoBehaviour
         // And once more for the boat light (LevelSelectBoatLight.hlsl), which RiverRunShading.hlsl
         // includes — for the same reason.
         Shader.SetGlobalVector(BoatLightCentreId, visual.position);
+
+        // Which way the boat is heading, flat — for the bands' disturbance triangle behind it
+        // (RiverEdgeRipples.hlsl). From the body, not the hull: the hull leans and pitches.
+        Vector3 fwd = (boat != null ? boat : visual).forward;
+        fwd.y = 0f;
+        fwd = fwd.sqrMagnitude > 1e-6f ? fwd.normalized : Vector3.zero;
+        Shader.SetGlobalVector(BoatForwardId, new Vector4(fwd.x, 0f, fwd.z, 0f));
+
+        // The boat light itself is the soul's light: centred on the middle of the soul fish's head
+        // and lit as much as the soul's own light is (BoatDesignModel.SoulLightShare) — so it follows
+        // the soul off the boat when it is knocked off, goes out as it sinks and comes back on with
+        // it. A boat with no soul fish on top keeps the light on the hull, fully lit, as before.
+        // Only the light: the bands' wobble, the grain and the distance softening stay on the hull.
+        var model = boat != null ? boat.GetComponentInChildren<BoatDesignModel>() : null;
+        if (model == null) model = visual.GetComponentInChildren<BoatDesignModel>();
+        Shader.SetGlobalVector(SoulLightId, SoulLight(model, visual.position));
+    }
+
+    /// <summary>xyz where the boat light is centred, w how lit it is (0 to 1).</summary>
+    public static Vector4 SoulLight(BoatDesignModel model, Vector3 hull)
+    {
+        if (model == null || !model.HasSoulFish) return new Vector4(hull.x, hull.y, hull.z, 1f);
+        Vector3 soul = model.InstLightPosition;
+        return new Vector4(soul.x, soul.y, soul.z, Mathf.Clamp01(model.SoulLightShare));
     }
 }

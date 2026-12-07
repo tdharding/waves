@@ -21,8 +21,16 @@ public class LevelSelectLightingPreset : ScriptableObject
     [Min(0f)] public float boatLightSoftness = 0.5f;
     [Range(0f, 4f)] public float boatLightStrength = 0.3f;
     [Range(0f, 4f)] public float boatLightFacing = 0.3f;
+    [Min(0f)] public float boatSoftLightRadius = 3f;
+    [Range(0f, 4f)] public float boatSoftLightStrength = 0f;
     public Color boatLightColour = Color.white;
     [Range(0f, 4f)] public float boatLightWaterLines = 0f;
+    [Range(0f, 1f)] public float boatLightReflectionFill = 0f;
+    [Min(0f)] public float boatLightBumpStrength = 0.1f;
+    public AnimationCurve boatLightBumpShape = RiverEdgeRippleSettings.DefaultBumpShape();
+    // False for a preset saved before the bump moved here (2026-12-06): loading it leaves the
+    // light's bump — taken off the water preset — as it is.
+    [HideInInspector] public bool hasBoatLightBump;
 
     [Header("Shadows")]
     [Range(0f, 1f)] public float shadowDarkness = 0.5f;
@@ -56,8 +64,14 @@ public class LevelSelectLightingPreset : ScriptableObject
         boatLightSoftness   = light.boatLightSoftness;
         boatLightStrength   = light.boatLightStrength;
         boatLightFacing     = light.boatLightFacing;
+        boatSoftLightRadius   = light.boatSoftLightRadius;
+        boatSoftLightStrength = light.boatSoftLightStrength;
         boatLightColour     = light.boatLightColour;
         boatLightWaterLines = light.boatLightWaterLines;
+        boatLightReflectionFill = light.boatLightReflectionFill;
+        boatLightBumpStrength = light.boatLightBumpStrength;
+        boatLightBumpShape  = LevelSelectLight.CopyCurve(light.boatLightBumpShape);
+        hasBoatLightBump    = true;
         shadowDarkness      = light.shadowDarkness;
         shadowEdgeSoftness  = light.shadowEdgeSoftness;
         shadowMapSize       = light.shadowMapSize;
@@ -72,6 +86,37 @@ public class LevelSelectLightingPreset : ScriptableObject
         (distantFade ??= new DistantFadeSettings()).CopyFrom(light.distantFade);
     }
 
+    /// <summary>Takes every saved value off another preset — the Lighting window's working copy.</summary>
+    public void CopyFrom(LevelSelectLightingPreset from)
+    {
+        position            = from.position;
+        strength            = from.strength;
+        boatLightRadius     = from.boatLightRadius;
+        boatLightSoftness   = from.boatLightSoftness;
+        boatLightStrength   = from.boatLightStrength;
+        boatLightFacing     = from.boatLightFacing;
+        boatSoftLightRadius   = from.boatSoftLightRadius;
+        boatSoftLightStrength = from.boatSoftLightStrength;
+        boatLightColour     = from.boatLightColour;
+        boatLightWaterLines = from.boatLightWaterLines;
+        boatLightReflectionFill = from.boatLightReflectionFill;
+        boatLightBumpStrength = from.boatLightBumpStrength;
+        boatLightBumpShape  = LevelSelectLight.CopyCurve(from.boatLightBumpShape);
+        hasBoatLightBump    = from.hasBoatLightBump;
+        shadowDarkness      = from.shadowDarkness;
+        shadowEdgeSoftness  = from.shadowEdgeSoftness;
+        shadowMapSize       = from.shadowMapSize;
+        reflectionMapSize   = from.reflectionMapSize;
+        glowStrength        = from.glowStrength;
+        glowKeepColour      = from.glowKeepColour;
+        glowFacing          = from.glowFacing;
+        glowReach           = from.glowReach;
+        riverGlowResolution = from.riverGlowResolution;
+        soulGlowResolution  = from.soulGlowResolution;
+        soulPoolGlowStrength = from.soulPoolGlowStrength;
+        (distantFade ??= new DistantFadeSettings()).CopyFrom(from.distantFade);
+    }
+
     /// <summary>Puts every saved value on <paramref name="light"/>.</summary>
     public void ApplyTo(LevelSelectLight light)
     {
@@ -81,8 +126,17 @@ public class LevelSelectLightingPreset : ScriptableObject
         light.boatLightSoftness   = boatLightSoftness;
         light.boatLightStrength   = boatLightStrength;
         light.boatLightFacing     = boatLightFacing;
+        light.boatSoftLightRadius   = boatSoftLightRadius;
+        light.boatSoftLightStrength = boatSoftLightStrength;
         light.boatLightColour     = boatLightColour;
         light.boatLightWaterLines = boatLightWaterLines;
+        light.boatLightReflectionFill = boatLightReflectionFill;
+        if (hasBoatLightBump)
+        {
+            light.boatLightBumpStrength       = boatLightBumpStrength;
+            light.boatLightBumpShape          = LevelSelectLight.CopyCurve(boatLightBumpShape);
+            light.boatLightBumpTakenFromWater = true;
+        }
         light.shadowDarkness      = shadowDarkness;
         light.shadowEdgeSoftness  = shadowEdgeSoftness;
         light.shadowMapSize       = shadowMapSize;

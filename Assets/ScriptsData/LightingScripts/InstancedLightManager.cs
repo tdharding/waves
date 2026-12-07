@@ -9,6 +9,7 @@ public interface IInstancedLight
 {
     Vector3 InstLightPosition { get; }   // world position of the light
     float   InstLightRadius   { get; }   // illumination radius (world units)
+    float   InstLightBrightness { get; } // this point's own brightness, 1 = normal (× the manager's Intensity)
     bool    InstLightActive   { get; }   // only active lights contribute (e.g. a lit street light)
 }
 
@@ -35,12 +36,14 @@ public class InstancedLightManager : MonoBehaviour
     [Range(0f, 1f)] [SerializeField] float innerFalloff = 0.3f;
 
     static readonly int PositionsId = Shader.PropertyToID("_InstLightPositions");
+    static readonly int BrightnessId = Shader.PropertyToID("_InstLightBrightness");
     static readonly int CountId     = Shader.PropertyToID("_InstLightCount");
     static readonly int IntensityId = Shader.PropertyToID("_InstLightIntensity");
     static readonly int FalloffId   = Shader.PropertyToID("_InstLightFalloff");
 
     static readonly List<IInstancedLight> _lights = new List<IInstancedLight>();
     static readonly Vector4[] _buffer = new Vector4[MAX];
+    static readonly float[]   _brightness = new float[MAX];
     static InstancedLightManager _instance;
     static bool _budgetWarned;
 
@@ -121,6 +124,7 @@ public class InstancedLightManager : MonoBehaviour
 
             Vector3 p = l.InstLightPosition;
             _buffer[count] = new Vector4(p.x, p.y, p.z, Mathf.Max(l.InstLightRadius, 0.0001f));
+            _brightness[count] = Mathf.Max(0f, l.InstLightBrightness);
             _pushed.Add(l);
             count++;
         }
@@ -128,9 +132,13 @@ public class InstancedLightManager : MonoBehaviour
 
         // Park unused slots far away with a zero radius so they never contribute.
         for (int i = count; i < MAX; i++)
-            _buffer[i] = new Vector4(99999f, 99999f, 99999f, 0.0001f);
+        {
+            _buffer[i]     = new Vector4(99999f, 99999f, 99999f, 0.0001f);
+            _brightness[i] = 0f;
+        }
 
         Shader.SetGlobalVectorArray(PositionsId, _buffer);
+        Shader.SetGlobalFloatArray(BrightnessId, _brightness);
         Shader.SetGlobalFloat(CountId, count);
         Shader.SetGlobalFloat(IntensityId, intensity);
         Shader.SetGlobalFloat(FalloffId, innerFalloff);

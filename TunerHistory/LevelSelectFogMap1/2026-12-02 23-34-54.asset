@@ -1,0 +1,175 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62a877791e9312444a218bdc460321c9, type: 3}
+  m_Name: LevelSelectFogMap1
+  m_EditorClassIdentifier: Assembly-CSharp::FogMap
+  obstacleRange: 28.2
+  repelLimit: 59
+  maskLimit: 128
+  heightWindowBelow: 1.11
+  heightWindowAbove: 87.6
+  properties:
+    spineBend1: -0.099
+    spineBend2: 0.36
+    spineStiffness: 0.302
+    limbification: 1
+    limbCount: 5
+    limbLength: 2
+    limbLengthSpread: 0.558
+    limbAngle: 5
+    limbDroop: 1
+    sideBias: 0.5
+    spineThicknessRoot: 0.045
+    spineThicknessTip: 0.259
+    limbThicknessRoot: 0.09
+    limbThicknessTip: 0.05
+    squashRoot: 0.55
+    squashTip: 0.25
+    ellipseStretch: 3
+    radiusVariation: 0.22
+    heightUndulation: 0.25
+    heightUndulationScale: 2
+  blobCount: 53
+  spacing: 5.79
+  blobScaleMin: 2.1
+  blobScaleMax: 2.9
+  fogOpacity: 1
+  screenCircleOcclusion: 1
+  screenCircleRadiusMin: 0.1
+  screenCircleRadiusMax: 0.2
+  maskRadius: 36
+  maskFeather: 0.34
+  windAngle: 257
+  windSpeed: 2.71
+  unitsPerTexel: 0.3
+  maxGridResolution: 256
+  heightMapQuality: 0
+  heaviness: 0.98
+  blurRadius: 0.002
+  heightBlurRadius: 2
+  spawnRadius: 28.8
+  cullRadius: 31.5
+  globalRepelStrength: 1
+  rocksRepel: 1
+  rockRepelRadius: 1.27
+  rockRepelStrength: 3.17
+  rockMaskRadius: 1.48
+  rockMaskFeather: 0.84
+  rockRescanInterval: 2
+  lampClearFraction: 0.35
+  lampRepelRadius: 0.34
+  lampRepelStrength: 1
+  lampMaskRadius: 0.34
+  lampMaskFeather: 0.2
+  runsRepel: 1
+  naturalRunsRepel: 0
+  runChainSpacing: 2.1
+  runRepelRadius: 0.63
+  runRepelStrength: 2.95
+  runMaskRadius: 1.18
+  runMaskFeather: 0.6
+  poolsRepel: 1
+  poolRepelRadius: 1.65
+  poolRepelStrength: 4
+  poolMaskRadius: 1.28
+  poolMaskFeather: 0.6
+  arenasRepel: 1
+  arenaRepelRadius: 0.73
+  arenaRepelStrength: 4
+  arenaMaskRadius: 0.27
+  arenaMaskFeather: 0.6
+  boatRepelRadius: 0.13
+  boatRepelStrength: 4
+  boatMaskRadius: 0
+  boatMaskFeather: 0.4
+  fogMaterial: {fileID: 2100000, guid: 46e2e25193da1f44e8078d278e21e7f9, type: 2}
+  overrideLook: 1
+  threshold: 0.155
+  edgeSoftness: 0.125
+  undulationAmount: 0
+  undulationScale: 0.05
+  lipWidth: 0.132
+  lipLighting: 1.92
+  lipCurvature: 0.55
+  heightScale: 0.1
+  fogColour: {r: 0.66816485, g: 0.7264151, b: 0.7264151, a: 1}
+  litColour: {r: 1, g: 1, b: 1, a: 1}
+  ambient: 1
+  interiorFill: 1
+  transparencyFalloff: 0.02
+  grainAmount: 0.19
+  grainScale: 1.1
+  grainColour: {r: 0.20799218, g: 0.3584906, b: 0.35105088, a: 1}
+  edgeShadowWidth: 0.27
+  edgeShadowStrength: 0.44
+  shadowGradient:
+    serializedVersion: 2
+    key0: {r: 0.16158374, g: 0.2112429, b: 0.23899364, a: 1}
+    key1: {r: 0.16470589, g: 0.21176471, b: 0.23921569, a: 1}
+    key2: {r: 0, g: 0, b: 0, a: 0}
+    key3: {r: 0, g: 0, b: 0, a: 0}
+    key4: {r: 0, g: 0, b: 0, a: 0}
+    key5: {r: 0, g: 0, b: 0, a: 0}
+    key6: {r: 0, g: 0, b: 0, a: 0}
+    key7: {r: 0, g: 0, b: 0, a: 0}
+    ctime0: 28033
+    ctime1: 38250
+    ctime2: 0
+    ctime3: 0
+    ctime4: 0
+    ctime5: 0
+    ctime6: 0
+    ctime7: 0
+    atime0: 0
+    atime1: 65535
+    atime2: 0
+    atime3: 0
+    atime4: 0
+    atime5: 0
+    atime6: 0
+    atime7: 0
+    m_Mode: 0
+    m_ColorSpace: 0
+    m_NumColorKeys: 2
+    m_NumAlphaKeys: 2
+  shadowGradientSet: 1
+  lightGradient:
+    serializedVersion: 2
+    key0: {r: 0.16470589, g: 0.21176471, b: 0.23921569, a: 1}
+    key1: {r: 0.35370433, g: 0.40042132, b: 0.42767292, a: 1}
+    key2: {r: 0.52525604, g: 0.583695, b: 0.61635214, a: 0}
+    key3: {r: 0, g: 0, b: 0, a: 0}
+    key4: {r: 0, g: 0, b: 0, a: 0}
+    key5: {r: 0, g: 0, b: 0, a: 0}
+    key6: {r: 0, g: 0, b: 0, a: 0}
+    key7: {r: 0, g: 0, b: 0, a: 0}
+    ctime0: 3987
+    ctime1: 18273
+    ctime2: 31397
+    ctime3: 0
+    ctime4: 0
+    ctime5: 0
+    ctime6: 0
+    ctime7: 0
+    atime0: 0
+    atime1: 65535
+    atime2: 0
+    atime3: 0
+    atime4: 0
+    atime5: 0
+    atime6: 0
+    atime7: 0
+    m_Mode: 0
+    m_ColorSpace: 0
+    m_NumColorKeys: 3
+    m_NumAlphaKeys: 2
+  lightGradientSet: 1

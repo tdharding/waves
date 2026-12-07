@@ -132,7 +132,7 @@ Material:
     - _ShadowIntensity2_1: -7
     - _Smoothness: 0
     - _SmoothnessTextureChannel: 0
-    - _SonarRadius: 0
+    - _SonarRadius: 0.5
     - _SpecularHighlights: 0
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1

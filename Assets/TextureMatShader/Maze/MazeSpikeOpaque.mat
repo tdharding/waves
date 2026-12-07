@@ -138,7 +138,7 @@ Material:
     - _ShadowIntensity2_1: -7
     - _Smoothness: 0
     - _SmoothnessTextureChannel: 0
-    - _SonarRadius: 0
+    - _SonarRadius: 0.5
     - _SpecularHighlights: 0
     - _SpikeGrainABBalance: 0.52
     - _SpikeGrainBlendFactor: 0.59
@@ -172,7 +172,7 @@ Material:
     - _InMinMax1: {r: -1.33, g: -1.01, b: 0, a: 0}
     - _LightAngle1: {r: -4.7, g: 35.7, b: 41.8, a: 0}
     - _LightAngle2: {r: -4.7, g: 19.62, b: 465.8, a: 0}
-    - _SonarCenter: {r: 0.5001032, g: 0.32834962, b: 0, a: 0}
+    - _SonarCenter: {r: 0.5000007, g: 0.31279987, b: 0, a: 0}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
     - _Tiling: {r: 0.64, g: 1.03, b: 0, a: 0}
     - _Tiling_1: {r: 1, g: 1, b: 0, a: 0}

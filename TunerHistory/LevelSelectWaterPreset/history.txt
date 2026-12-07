@@ -61,3 +61,284 @@ Previous file kept as: 2026-11-29 23-29-24.asset
   • Reflections › Angle Fade: 1 → 0.022
   • Reflections › Shore Fade: 3.11 → 0.65
 
+=== 2026-12-04 19:09:37  ·  LevelSelectRiverTuner  ·  unsaved-changes prompt on close
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 19-09-37.asset
+4 changes (old → new):
+  • Reflections › Strength: 0.651 → 0.717
+  • Reflections › Light Facing: 0.402 → 0.473
+  • Reflections › Shadow Darkness: 0.221 → 0.586
+  • Reflections › Angle Fade: 0.022 → 0.846
+
+=== 2026-12-04 19:53:42  ·  LevelSelectRiverTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 19-53-41.asset
+9 changes (old → new):
+  • Reflections › Strength: 0.717 → 1
+  • Reflections › Fade Distance: 31 → 50
+  • Reflections › Fade Curve: 1.5 → 0.25
+  • Reflections › Blur: 0 → 2
+  • Reflections › Wave Wobble: 0.98 → 3.82
+  • Reflections › Light Facing: 0.473 → 1
+  • Reflections › Shadow Darkness: 0.586 → 1
+  • Reflections › Angle Fade: 0.846 → 0.739
+  • Reflections › Shore Fade: 0.65 → 1.45
+
+=== 2026-12-04 20:41:12  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 20-41-11.asset
+3 changes (old → new):
+  • Reflections › Strength: 1 → 0.439
+  • Reflections › Blur: 2 → 6
+  • Reflections › Wave Band Cover: 0 → 0.761
+
+=== 2026-12-04 20:47:58  ·  LevelSelectRiverTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 20-47-57.asset
+1 change (old → new):
+  • Reflections › Strength: 0.439 → 1
+
+=== 2026-12-04 21:00:45  ·  LevelSelectRiverTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 21-00-44.asset
+2 changes (old → new):
+  • Reflections › Blur: 6 → 2.43
+  • Reflections › Wave Band Cover: 0.761 → 0.74
+
+=== 2026-12-04 21:22:15  ·  LevelSelectRiverTuner  ·  unsaved-changes prompt on close
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 21-22-15.asset
+1 change (old → new):
+  • Reflections › Wave Band Bend: 0 → 0.01
+
+=== 2026-12-04 21:36:43  ·  LevelSelectRiverTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 21-36-43.asset
+4 changes (old → new):
+  • Reflections › Blur: 2.43 → 2
+  • Reflections › Edge Softness: 0 → 0.88
+  • Reflections › Wave Band Cover: 0.74 → 0.882
+  • Reflections › Wave Band Bend: 0.01 → 0
+
+=== 2026-12-04 22:32:20  ·  LevelSelectRiverTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 22-32-20.asset
+7 changes (old → new):
+  • Reflections › Blur: 2 → 0.31
+  • Reflections › Steps: 64 → 60
+  • Reflections › Edge Softness: 0.88 → 0
+  • Reflections › Light Facing: 1 → 0
+  • Reflections › Shadow Darkness: 1 → 0
+  • Reflections › Wave Band Cover: 0.882 → 0.291
+  • Reflections › Wave Band Cover Outer: 0 → 0.558
+
+=== 2026-12-04 22:41:45  ·  LevelSelectRiverTuner  ·  unsaved-changes prompt on close
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 22-41-45.asset
+2 changes (old → new):
+  • Reflections › Fade Distance: 50 → 39.7
+  • Reflections › Shadow Darkness: 0 → 1
+
+=== 2026-12-04 23:31:58  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 23-31-57.asset
+9 changes (old → new):
+  • Reflections › Fade Curve: 0.25 → 0.47
+  • Reflections › Blur: 0.31 → 0
+  • Reflections › Edge Softness: 0 → 0.54
+  • Reflections › Light Facing: 0 → 1
+  • Reflections › Shadow Darkness: 1 → 0.292
+  • Reflections › Angle Fade: 0.739 → 1
+  • Reflections › Wave Band Cover: 0.291 → 0.33
+  • Reflections › Wave Band Cover Outer: 0.558 → 0.645
+  • Reflections › Wave Band Bend: 0 → 0.2
+
+=== 2026-12-04 23:49:35  ·  LevelSelectRiverTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 23-49-35.asset
+No changes listed.
+
+=== 2026-12-04 23:57:22  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-04 23-57-21.asset
+4 changes (old → new):
+  • Reflections › Fade Distance: 39.7 → 50
+  • Reflections › Edge Softness: 0.54 → 0
+  • Reflections › Light Facing: 1 → 0
+  • Reflections › Shadow Darkness: 0.292 → 0
+
+=== 2026-12-05 00:10:13  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-05 00-10-13.asset
+1 change (old → new):
+  • Reflections › Wave Band Bend: 0.2 → 2
+
+=== 2026-12-05 00:13:46  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-05 00-13-45.asset
+3 changes (old → new):
+  • Edge Ripples › Distance Soften Radius: 4.39 → 13.48
+  • Edge Ripples › Distance Soften Feather: 7.3 → 12.45
+  • Reflections › Wave Band Cover: 0.33 → 0.32
+
+=== 2026-12-05 00:19:57  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-05 00-19-56.asset
+1 change (old → new):
+  • Edge Ripples › Overall Softness: 1.213 → 1.22
+
+=== 2026-12-06 00:05:13  ·  LevelSelectRiverTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 00-05-13.asset
+3 changes (old → new):
+  • Reflections › Fade Distance: 50 → 40.5
+  • Reflections › Fade Curve: 0.47 → 0.25
+  • Reflections › Wave Band Bend: 2 → 0
+
+=== 2026-12-06 00:11:13  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 00-11-13.asset
+5 changes (old → new):
+  • Reflections › Wave Band Bend: 0 → 2
+  • Reflections › Wave Band Bend Shape: edited
+  • Reflections › Wave Band Bend Limit: 0 → 1.056
+  • Reflections › Wave Band Bend Steps: 0 → 1
+  • Reflections › Wave Band Bend Step Softness: 0 → 0.664
+
+=== 2026-12-06 00:28:55  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 00-28-54.asset
+4 changes (old → new):
+  • Edge Ripples › Overall Softness: 1.22 → 5
+  • Reflections › Blur: 0 → 1.3
+  • Reflections › Wave Band Bend Shape: edited
+  • Reflections › Wave Band Bend Limit: 1.056 → 0.492
+
+=== 2026-12-06 00:33:35  ·  LevelSelectRiverTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 00-33-35.asset
+2 changes (old → new):
+  • Edge Ripples › Wave Band Grain Strength: 0.24 → 0.61
+  • Edge Ripples › Wave Band Grain Size: 0.02 → 0.03
+
+=== 2026-12-06 00:36:06  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 00-36-06.asset
+2 changes (old → new):
+  • Reflections › Wave Band Bend Limit: 0.492 → 0.527
+  • Reflections › Wave Band Bend Grain: 0 → 0.97
+
+=== 2026-12-06 00:40:30  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 00-40-30.asset
+8 changes (old → new):
+  • Edge Ripples › Wave Band Disturb Strength: 0 → 0.31
+  • Edge Ripples › Wave Band Disturb Scale: 3.29 → 4.12
+  • Reflections › Blur: 1.3 → 2.56
+  • Reflections › Colour Boost: 0 → 1.463
+  • Reflections › Wave Band Cover: 0.32 → 0.706
+  • Reflections › Wave Band Cover Outer: 0.645 → 0
+  • Reflections › Wave Band Bend Limit: 0.527 → 2
+  • Reflections › Wave Band Bend Grain: 0.97 → 1
+
+=== 2026-12-06 00:44:58  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 00-44-57.asset
+9 changes (old → new):
+  • Depth › Depth Colour: (0.297, 0.354, 0.377) → grey 0
+  • Depth › Depth Opacity: 1 → 0.565
+  • Reflections › Fade Distance: 40.5 → 30.8
+  • Reflections › Fade Curve: 0.25 → 0.641
+  • Reflections › Blur: 2.56 → 2.45
+  • Reflections › Edge Softness: 0 → 3
+  • Reflections › Colour Boost: 1.463 → 1.018
+  • Reflections › Wave Band Cover: 0.706 → 0.561
+  • Reflections › Wave Band Cover Outer: 0 → 0.187
+
+=== 2026-12-06 00:58:01  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 00-58-00.asset
+11 changes (old → new):
+  • Edge Ripples › Wave Band Grain Strength: 0.61 → 3.03
+  • Edge Ripples › Wave Band Grain Size: 0.03 → 0.07
+  • Edge Ripples › Wave Band Boat Distort: 0.91 → 4.3
+  • Edge Ripples › Wave Band Boat Reach: 0.91 → 1.46
+  • Edge Ripples › Wave Band Disturb Strength: 0.31 → 0.5
+  • Edge Ripples › Wave Band Disturb Scale: 4.12 → 4.04
+  • Depth › Light Gradient: edited
+  • Reflections › Wave Band Cover: 0.561 → 0
+  • Reflections › Wave Band Cover Outer: 0.187 → 0.498
+  • Reflections › Wave Band Bend Limit: 2 → 0.117
+  • Reflections › Wave Band Bend Grain: 1 → 0.615
+
+=== 2026-12-06 00:59:47  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 00-59-47.asset
+2 changes (old → new):
+  • Edge Ripples › Ripple Area Up Brightness: 0.33 → 0.99
+  • Edge Ripples › Ripple Area Down Brightness: 0.15 → 0.58
+
+=== 2026-12-06 01:04:49  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 01-04-49.asset
+6 changes (old → new):
+  • Edge Ripples › Grain Ripple Rock: 0 → 0.24
+  • Edge Ripples › Grain Ripple Carry: 0 → 0.29
+  • Edge Ripples › Grain Ripple Carry Cycle: 1 → 1.38
+  • Edge Ripples › Wave Band Ripple Rock: 0 → 0.32
+  • Edge Ripples › Wave Band Ripple Carry: 0 → 0.22
+  • Edge Ripples › Wave Band Ripple Carry Cycle: 1 → 0.4
+
+=== 2026-12-06 01:20:57  ·  LevelSelectRiverTuner  ·  Save button
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 01-20-57.asset
+12 changes (old → new):
+  • Edge Ripples › Strength: 2.34 → 6
+  • Edge Ripples › Softness: 7.23 → 1.73
+  • Edge Ripples › Wave Band Strength: 0.35 → 0.22
+  • Edge Ripples › Wave Band Softness: 1 → 0.179
+  • Edge Ripples › Wave Band Meander Strength: 4 → 4.8
+  • Edge Ripples › Wave Band Grain Strength: 3.03 → 2.3
+  • Edge Ripples › Wave Band Grain Size: 0.07 → 0.33
+  • Edge Ripples › Ripple Area Up Brightness: 0.99 → 1.6
+  • Depth › Water Colour: (0.531, 0.619, 0.708) → (0.158, 0.309, 0.453)
+  • Depth › Shadow Gradient: edited
+  • Reflections › Fade Distance: 30.8 → 30.2
+  • Reflections › Colour Boost: 1.018 → 0.843
+
+=== 2026-12-06 14:17:34  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 14-17-34.asset
+2 changes (old → new):
+  • Boat Trail › Shadow Amount: 1 → 0.381
+  • Reflections › Sky: 0 → 0.025
+
+=== 2026-12-06 14:32:13  ·  LevelSelectRiverTuner  ·  10-minute reminder
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 14-32-13.asset
+2 changes (old → new):
+  • Reflections › Fade Distance: 30.2 → 50
+  • Reflections › Sky: 0.025 → 0.236
+
+=== 2026-12-06 14:35:01  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 14-35-00.asset
+2 changes (old → new):
+  • Reflections › Fade Distance: 50 → 84.8
+  • Reflections › Sky: 0.236 → 0.161
+
+=== 2026-12-06 14:39:19  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 14-39-19.asset
+3 changes (old → new):
+  • Edge Ripples › Wave Band Ripple Rock: 0.32 → 0.41
+  • Edge Ripples › Distance Soften Radius: 13.48 → 0
+  • Edge Ripples › Distance Soften Feather: 12.45 → 75.8
+
+=== 2026-12-06 14:41:24  ·  LevelSelectRiverTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/LevelPresets/Water/LevelSelectWaterPreset.asset
+Previous file kept as: 2026-12-06 14-41-24.asset
+2 changes (old → new):
+  • Depth › Shadow Gradient: edited
+  • Reflections › Colour Boost: 0.843 → 0.308
+

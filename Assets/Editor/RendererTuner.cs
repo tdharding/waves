@@ -257,6 +257,7 @@ public class RendererTuner : EditorWindow, ITunerFreshLoad
                         Rel(e, nameof(RendererPresetEntry.material),         "Material");
                         Rel(e, nameof(RendererPresetEntry.glowLayer),        "Angel Glow Layer");
                         Rel(e, nameof(RendererPresetEntry.boatGlowLayer),    "Boat Glow Layer");
+                        Rel(e, nameof(RendererPresetEntry.soulFishGlowLayer), "Soul Fish Glow Layer");
                         Rel(e, nameof(RendererPresetEntry.silhouetteShader), "Silhouette Shader");
                         break;
                     default:

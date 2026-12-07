@@ -57,7 +57,7 @@ public partial class LevelDesigner
     // Pieces moved with an island, stood on the ground again once nothing is being dragged.
     private readonly HashSet<IIslandPiece> _islandPiecesToPlace = new();
 
-    // How far inside the lake's shoreline an island's edge is held.
+    // How far inside the lake's shoreline an island's middle is held (its edge may cross the shore).
     private const float IslandLakeMargin = 0.05f;
 
     private bool IsDraggingIsland => _dragWholeIsland || _presetDragIslandId != null;
@@ -202,15 +202,22 @@ public partial class LevelDesigner
         return found;
     }
 
-    /// <summary>True when the island's whole shoreline, as it would stand, is inside its lake.</summary>
+    /// <summary>
+    /// The ground under a piece on an island: the island's, in its lake; where the island's edge runs
+    /// out over the land, whichever is higher — the island's ground or the landscape.
+    /// </summary>
+    private float IslandGroundOverLand(Vector2 xz, float islandY)
+        => _data.LakeAt(new Vector3(xz.x, 0f, xz.y)) != null ? islandY : Mathf.Max(islandY, LandscapeSurfaceY()(xz));
+
+    /// <summary>
+    /// True when the island's middle is inside its lake. Its edge may run out over the lake's shore
+    /// and onto the land round it, for a more natural look.
+    /// </summary>
     private bool IslandFitsLake(LevelSelectDesignerData.DesignerLake lake, LevelSelectDesignerData.DesignerLakeIsland island)
     {
         var shore = lake.outline.Count >= 3 ? _data.LakeOutlineXZ(lake, CanvasLakeSpacing) : null;
         if (shore == null || shore.Count < 3) return true;
-        var outline = LevelSelectDesignerData.IslandOutlineXZ(island, CanvasLakeSpacing);
-        foreach (var p in outline)
-            if (LakeShape.DepthInside(shore, p) < IslandLakeMargin) return false;
-        return true;
+        return LakeShape.DepthInside(shore, island.positionXZ) >= IslandLakeMargin;
     }
 
     // ══════════════════════════════════════════════════════════════

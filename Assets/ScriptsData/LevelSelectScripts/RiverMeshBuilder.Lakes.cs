@@ -591,7 +591,7 @@ public static partial class RiverMeshBuilder
     /// The lake's banks for the boat: a wall wherever its stone comes
     /// up through the water, traced off the faces themselves as a pool's are, each looking out
     /// over the water it holds in. Open across each river's mouth, where that river's own banks
-    /// carry on.
+    /// carry on, with the small step between the two closed.
     /// </summary>
     public static Mesh BuildLakeBanks(LakeSettings s)
     {
@@ -602,12 +602,19 @@ public static partial class RiverMeshBuilder
         foreach (var m in s.mouths) if (m.profile != null) botY = Mathf.Min(botY, -m.profile.riverDepth);
         float topY = 0.05f;
 
-        Vector2 mid = Vector2.zero;
-        foreach (var p in s.outline) mid += p;
-        if (s.outline.Count > 0) mid /= s.outline.Count;
-
-        foreach (var piece in stone.Shoreline(-s.waterLevel, new Vector3(mid.x, 0f, mid.y)))
+        // Found from the deepest point of the stone, not the outline's middle: a bent lake's
+        // middle can sit out on the rim's rounded outer edge, and the walls were then traced round
+        // the outside of the rim — open at each river's corners.
+        var shore = stone.Shoreline(-s.waterLevel, stone.DeepestWater());
+        foreach (var piece in shore)
             Wall(walls, piece.a, piece.c, botY, topY, piece.water);
+
+        // The step where each river's banks end against the corridor's shore, closed as a pool's
+        // is. The pool's mouth points back out up the river; the lake's points in.
+        foreach (var m in s.mouths)
+            RiverBankStep(walls, shore,
+                          new PoolMouth { centre = m.centre, direction = -m.direction, profile = m.profile },
+                          s.waterLevel, botY, topY);
 
         return walls.ToMesh("LakeBanks");
     }

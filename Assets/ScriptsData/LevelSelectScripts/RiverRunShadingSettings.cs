@@ -579,6 +579,34 @@ public class RiverRunShadingSettings
     /// <summary>A, B, C and D: every world has these, and they cannot be removed.</summary>
     public const int FixedStoneTypes = 4;
 
+    /// <summary>
+    /// The last slot of the shader's stone arrays belongs to the procedural boat: its Boat Material
+    /// preset's own stone (<see cref="BoatStone"/>) is pushed there, and a boat wearing one bakes
+    /// its faces as this slot. So a world holds one stone type fewer than the arrays.
+    /// </summary>
+    public const int BoatStoneSlot = MaxStoneTypes - 1;
+
+    /// <summary>The most stone types a world's own list can hold — one short of the arrays.</summary>
+    public const int MaxWorldStoneTypes = BoatStoneSlot;
+
+    /// <summary>
+    /// The boat's own stone, from its Boat Material preset (the Boat Material Tuner's working copy
+    /// while that is live). Set every frame by BoatDesignModel; null when no boat wears a preset,
+    /// which leaves the slot as any other empty one.
+    /// </summary>
+    public static StoneType BoatStone;
+
+    // The stone type pushed into slot i: the boat's own in its slot, the world's otherwise. Null
+    // past the world's last.
+    private StoneType SlotType(int i)
+        => i == BoatStoneSlot && BoatStone != null ? BoatStone
+         : i < stoneTypes.Count ? stoneTypes[i] : null;
+
+    // The same, with A standing in for a slot past the world's last.
+    private StoneType SlotTypeOrA(int i)
+        => i == BoatStoneSlot && BoatStone != null ? BoatStone
+         : stoneTypes[i < stoneTypes.Count ? i : 0];
+
     [Header("Stone Types — every piece")]
     [Tooltip("A, B, C, D and any added after them. Every part of every piece picks one.")]
     public List<StoneType> stoneTypes = new List<StoneType>();
@@ -1154,6 +1182,10 @@ public class RiverRunShadingSettings
 
     [Tooltip("The square ends of each stretch of wall, and where a pool's wall opens for a river.")]
     public StoneFaceKind rimWallEnds = StoneFaceKind.Auto;
+
+    [Tooltip("Inside the round holes cut straight across the wall (its Rim Wall Preset's portholes).")]
+    [PartName("Porthole")]
+    public StoneFaceKind rimWallPortholes = StoneFaceKind.D;
 
     [Header("Pool Doorways — needs rebuild")]
     [Tooltip("Inside the keyhole cut through a pool's rim wall where a doorway closes a river's " +
@@ -2416,7 +2448,7 @@ public class RiverRunShadingSettings
         // to a vector — 1 wherever it takes nothing, so no slot is ever left reading 0.
         for (int i = 0; i < MaxStoneTypes; i++)
         {
-            var type  = i < stoneTypes.Count ? stoneTypes[i] : null;
+            var type  = SlotType(i);
             int mask  = 0;
 
             for (int g = 0; g < MaxDecalGroups; g++)
@@ -2513,7 +2545,7 @@ public class RiverRunShadingSettings
         // Which normal map groups each stone takes: one bit per group, by its place in the list.
         for (int i = 0; i < MaxStoneTypes; i++)
         {
-            var type = i < stoneTypes.Count ? stoneTypes[i] : null;
+            var type = SlotType(i);
             int mask = 0;
 
             if (type != null && type.normalDecalGroups != null && normalDecalGroups != null)
@@ -2578,7 +2610,7 @@ public class RiverRunShadingSettings
 
         for (int i = 0; i < MaxStoneTypes; i++)
         {
-            var type = stoneTypes[i < stoneTypes.Count ? i : 0] ?? new StoneType();
+            var type = SlotTypeOrA(i) ?? new StoneType();
 
             // Alpha is not a colour here. There is no property block behind a bare global, so a
             // shader reimport leaves every channel at zero, and the shader reads an alpha of
@@ -2607,7 +2639,7 @@ public class RiverRunShadingSettings
         // A's, as its look does above.
         for (int i = 0; i < MaxStoneTypes; i++)
         {
-            var type = stoneTypes[i < stoneTypes.Count ? i : 0];
+            var type = SlotTypeOrA(i);
             ShadowGradientRows[i] = type != null ? type.shadowGradient : null;
             LightGradientRows[i]  = type != null ? type.lightGradient  : null;
         }
@@ -2669,9 +2701,9 @@ public class RiverRunShadingSettings
     private Texture2D GradientSheet()
     {
         int hash = 17;
-        for (int i = 0; i < stoneTypes.Count && i < MaxStoneTypes; i++)
+        for (int i = 0; i < MaxStoneTypes; i++)
         {
-            var type = stoneTypes[i];
+            var type = SlotType(i);
             if (type == null || !type.useGradient || type.gradient == null) continue;
 
             hash = hash * 31 + i;
@@ -2697,7 +2729,7 @@ public class RiverRunShadingSettings
         var pixels = new Color32[GradientWidth * MaxStoneTypes];
         for (int row = 0; row < MaxStoneTypes; row++)
         {
-            var type = row < stoneTypes.Count ? stoneTypes[row] : null;
+            var type = SlotType(row);
             for (int x = 0; x < GradientWidth; x++)
             {
                 Color c = type != null && type.gradient != null
@@ -2855,6 +2887,7 @@ public class RiverRunShadingSettings
         rimWallRiverFace  = other.rimWallRiverFace;
         rimWallOuterFace  = other.rimWallOuterFace;
         rimWallEnds       = other.rimWallEnds;
+        rimWallPortholes  = other.rimWallPortholes;
         poolDoorway       = other.poolDoorway;
         riverPortholes    = other.riverPortholes;
 

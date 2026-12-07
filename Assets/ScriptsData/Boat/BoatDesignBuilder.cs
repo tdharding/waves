@@ -108,11 +108,15 @@ public static class BoatDesignBuilder
     /// itself so they go with it as it moves. The soul fish is the Boat Soul Fish Designation
     /// instead, and takes its Head, Body and Tail stone from <paramref name="shading"/> — the
     /// NomKabar Structure Material Tuner's (its defaults when there is none).
+    /// A boat with a Boat Material Preset wears its own stone instead of the Boat Stone Type: its
+    /// faces are baked as the boat's stone slot, which that preset's stone is pushed into. Every part
+    /// but the soul fish also carries the soul's light, baked (<see cref="BakeSoulLight"/>).
     /// </summary>
     public static Dictionary<Part, Mesh> Build(BoatDesign design, RiverRunShadingSettings shading = null)
     {
         var   d      = design ?? new BoatDesign();
-        float stone  = (float)d.boatStoneType;
+        float stone  = d.boatMaterialPreset != null ? RiverRunShadingSettings.BoatStoneSlot + 1
+                                                    : (float)d.boatStoneType;
         float pass   = StonePassScale / Mathf.Max(0.001f, d.boatOverallScale);
         var   fishBy = shading ?? new RiverRunShadingSettings();
         var   fish   = new[] { (float)fishBy.boatSoulFishHead, (float)fishBy.boatSoulFishBody, (float)fishBy.boatSoulFishTail };
@@ -130,9 +134,39 @@ public static class BoatDesignBuilder
                                                                            : StoneDesignation.Boat,
                                                        followsObject: true);
             BackToBoatSize(shaded, pass);
+            if (!isFish) BakeSoulLight(shaded, d);
             meshes[pair.Key] = shaded;
         }
         return meshes;
+    }
+
+    /// <summary>
+    /// The soul fish's light, baked into a part's corners as UV4 for LevelSelectBoatShader: xyz the
+    /// way from the corner to the middle of the soul fish's head, in the part's own space and the
+    /// boat's own size; w 1 where baked. Being a straight line from the corner, it comes across each
+    /// face exact, so the shader has the true distance and direction at every pixel — and lights the
+    /// face by its normal map's bent normal, as the scene's lights do. The head stands on the mast's
+    /// line, so the Shoulder turning never moves it. A boat with no soul fish on top bakes all
+    /// zeros — no light. Always written: a channel a mesh hasn't got doesn't read as zero.
+    /// </summary>
+    public static void BakeSoulLight(Mesh mesh, BoatDesign design)
+    {
+        var  d    = design ?? new BoatDesign();
+        bool soul = d.boatMastTop == BoatTop.SoulFish;
+        var  head = SoulFishHeadCentre(d);
+
+        var verts = new List<Vector3>();
+        mesh.GetVertices(verts);
+
+        var light = new List<Vector4>(verts.Count);
+        for (int i = 0; i < verts.Count; i++)
+        {
+            if (!soul) { light.Add(Vector4.zero); continue; }
+
+            Vector3 to = head - verts[i];
+            light.Add(new Vector4(to.x, to.y, to.z, 1f));
+        }
+        mesh.SetUVs(4, light);
     }
 
     // Brings a part shaded <paramref name="pass"/> times bigger back to the boat's size: its corners,
@@ -460,21 +494,8 @@ public static class BoatDesignBuilder
     // triangle is marked Head, Body or Tail (faceBits), for the stone each takes.
     static void BuildSoulFish(Piece pc, BoatDesign d, float shoulderTop, int sides)
     {
-        float headR = Mathf.Max(0.0005f, d.soulFishHeadRadius);
-        float neckR = Mathf.Min(Mathf.Max(0.0005f, d.soulFishNeckRadius), 0.98f * headR);
-        float tailR = Mathf.Max(0.0005f, d.soulFishTailRadius);
-        float body  = Mathf.Max(0f, d.soulFishBodyLength);
-
-        Ball(pc, new Vector3(0f, SoulFishHeadAboveTail(d), 0f), headR, d);
-        MarkBits(pc, SoulFishBit.Head);
-        if (body > 0f)
-        {
-            Lathe(pc, Vector3.zero, Vector3.up, Vector3.right, sides,
-                  new[] { new Vector2(neckR, body), new Vector2(tailR, 0f) });
-            MarkBits(pc, SoulFishBit.Body);
-            AddCap(pc, Vector3.zero, Vector3.up, Vector3.right, tailR, sides, facingAxis: false);
-            MarkBits(pc, SoulFishBit.Tail);
-        }
+        SoulFishShape(pc, d.soulFishHeadRadius, d.soulFishNeckRadius, d.soulFishBodyLength,
+                      d.soulFishTailRadius, sides, d.ballSides, d.ballRings);
 
         // Turned round Y by hand (as Quaternion.Euler would), so the geometry still builds outside Unity.
         float   a    = d.soulFishFacing * Mathf.Deg2Rad;
@@ -500,11 +521,43 @@ public static class BoatDesignBuilder
     // How far the middle of the soul fish's head sits above its flat tail end. The body meets the
     // head where the head is as wide as the neck — no ledge, no gap.
     static float SoulFishHeadAboveTail(BoatDesign d)
+        => SoulFishHeadAboveTail(d.soulFishHeadRadius, d.soulFishNeckRadius, d.soulFishBodyLength);
+
+    /// <summary>How far the middle of a soul fish's head sits above its flat tail end.</summary>
+    public static float SoulFishHeadAboveTail(float headRadius, float neckRadius, float bodyLength)
     {
-        float headR = Mathf.Max(0.0005f, d.soulFishHeadRadius);
-        float neckR = Mathf.Min(Mathf.Max(0.0005f, d.soulFishNeckRadius), 0.98f * headR);
-        float body  = Mathf.Max(0f, d.soulFishBodyLength);
+        float headR = Mathf.Max(0.0005f, headRadius);
+        float neckR = Mathf.Min(Mathf.Max(0.0005f, neckRadius), 0.98f * headR);
+        float body  = Mathf.Max(0f, bodyLength);
         return body + Mathf.Sqrt(Mathf.Max(0f, headR * headR - neckR * neckR));
+    }
+
+    /// <summary>
+    /// A soul fish's shape, added to <paramref name="pc"/>: its flat round tail end at the origin,
+    /// facing down; a cone body narrowing up from it; a ball head on top (its middle
+    /// <see cref="SoulFishHeadAboveTail(float, float, float)"/> up). Each triangle is marked Head,
+    /// Body or Tail (faceBits). The boat's soul fish and a Soul Fish Figure are both built from this.
+    /// </summary>
+    public static void SoulFishShape(Piece pc, float headRadius, float neckRadius, float bodyLength,
+                                     float tailRadius, int sides, int ballSides, int ballRings)
+    {
+        float headR = Mathf.Max(0.0005f, headRadius);
+        float neckR = Mathf.Min(Mathf.Max(0.0005f, neckRadius), 0.98f * headR);
+        float tailR = Mathf.Max(0.0005f, tailRadius);
+        float body  = Mathf.Max(0f, bodyLength);
+        sides = Mathf.Max(3, sides);
+
+        Ball(pc, new Vector3(0f, SoulFishHeadAboveTail(headR, neckR, body), 0f), headR,
+             ballSides, ballRings, Vector3.up, Vector3.right);
+        MarkBits(pc, SoulFishBit.Head);
+        if (body > 0f)
+        {
+            Lathe(pc, Vector3.zero, Vector3.up, Vector3.right, sides,
+                  new[] { new Vector2(neckR, body), new Vector2(tailR, 0f) });
+            MarkBits(pc, SoulFishBit.Body);
+            AddCap(pc, Vector3.zero, Vector3.up, Vector3.right, tailR, sides, facingAxis: false);
+            MarkBits(pc, SoulFishBit.Tail);
+        }
     }
 
     /// <summary>
@@ -599,9 +652,12 @@ public static class BoatDesignBuilder
 
     // A ball with its poles along <paramref name="axis"/>.
     static void Ball(Piece pc, Vector3 centre, float radius, BoatDesign d, Vector3 axis, Vector3 across)
+        => Ball(pc, centre, radius, d.ballSides, d.ballRings, axis, across);
+
+    static void Ball(Piece pc, Vector3 centre, float radius, int sides, int rings, Vector3 axis, Vector3 across)
     {
-        int sides = Mathf.Max(3, d.ballSides);
-        int rings = Mathf.Max(2, d.ballRings);
+        sides = Mathf.Max(3, sides);
+        rings = Mathf.Max(2, rings);
         var profile = new Vector2[rings + 1];
         for (int k = 0; k <= rings; k++)
         {

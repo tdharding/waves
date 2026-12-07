@@ -123,6 +123,12 @@ public class RendererPresetEntry
     public RenderingLayerMask glowLayer = 1u << 8;
     [Tooltip("Renderers on this rendering layer get the boat's outer glow.")]
     public RenderingLayerMask boatGlowLayer = 1u << 9;
+    [Tooltip("Renderers on this rendering layer get the soul fish's outer glow. The Level Select boat " +
+             "puts its soul fish on it.")]
+    public RenderingLayerMask soulFishGlowLayer = SoulFishGlowLayerDefault;
+
+    /// <summary>The eleventh rendering layer, "Soul Fish Glow" — the boat's soul fish is put on it.</summary>
+    public const uint SoulFishGlowLayerDefault = 1u << 10;
     [Tooltip("Draws the glowing renderers' silhouette. Hidden/AngelGlowSilhouette when empty.")]
     public Shader silhouetteShader;
 

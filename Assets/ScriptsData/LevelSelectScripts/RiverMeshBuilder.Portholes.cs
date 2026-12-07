@@ -41,6 +41,7 @@ public static partial class RiverMeshBuilder
         public Vector3 r;        // flat, across it — the way the bore runs
         public float   cy;       // height of the bore's centre
         public float   radius;
+        public int     index;    // which of the profile's porthole keys it was placed from
 
         // How far along the run the stretch the hole can touch reaches — two rings just clear of
         // it either side, so every wall face it cuts is between them.
@@ -174,8 +175,9 @@ public static partial class RiverMeshBuilder
 
         float last = grid.arc[grid.Rings - 1];
 
-        foreach (var key in profile.portholes)
+        for (int k = 0; k < profile.portholes.Length; k++)
         {
+            var key = profile.portholes[k];
             if (!PortholeFit(grid.profile, key.radius, key.height, out float radius, out float height))
                 continue;
 
@@ -194,6 +196,7 @@ public static partial class RiverMeshBuilder
                 r      = across,
                 cy     = st.c.y - grid.profile.depth + height,
                 radius = radius,
+                index  = k,
             };
 
             float reach = Mathf.Max(key.reach, st.halfOuter);
@@ -522,6 +525,32 @@ public static partial class RiverMeshBuilder
         foreach (var hole in holes)
             if (j >= hole.ringLo && j < hole.ringHi) return true;
         return false;
+    }
+
+    /// <summary>A porthole as a run was built with it, in the run's own space — for what stands at the hole (its light rays).</summary>
+    public struct BuiltPorthole
+    {
+        public string  nodeId;   // the node it is set on
+        public Vector3 centre;   // the middle of the hole: where the bore crosses the centreline, at its centre height
+        public Vector3 across;   // flat, the way the bore runs
+        public float   radius;   // as built — kept to what fits
+    }
+
+    // What the run was built with, handed out to whoever asked.
+    private static void ReportPortholes(RiverProfile profile, List<RunPorthole> holes, List<BuiltPorthole> into)
+    {
+        if (into == null || holes == null || profile?.portholes == null) return;
+        foreach (var hole in holes)
+        {
+            if (hole.index < 0 || hole.index >= profile.portholes.Length) continue;
+            into.Add(new BuiltPorthole
+            {
+                nodeId = profile.portholes[hole.index].nodeId,
+                centre = new Vector3(hole.o.x, hole.cy, hole.o.z),
+                across = hole.r,
+                radius = hole.radius,
+            });
+        }
     }
 
     /// <summary>Both of the run's outer walls across a porthole's stretch, with the hole cut out, and the tube between them.</summary>

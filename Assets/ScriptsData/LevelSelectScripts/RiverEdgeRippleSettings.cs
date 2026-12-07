@@ -222,6 +222,24 @@ public class RiverEdgeRippleSettings : ISerializationCallbackReceiver
         grainAlphaInnerSet = true;
     }
 
+    [TunerSection("Grain — Ripple Movement")]
+
+    [Tooltip("How far, in metres, the lake's Ripple Areas rock the grain: pushed forward on a crest " +
+             "and back in a trough, the way each area's waves travel — out from the middle on a " +
+             "Radial area, along its Angle on a Linear one, turned round where its Speed is " +
+             "negative. It stays where it was overall. 0 = off.")]
+    public float grainRippleRock = 0f;
+
+    [Tooltip("How fast, in metres per second, the Ripple Areas carry the grain along the way their " +
+             "waves travel, full inside an area's Fade Radius and easing off to nothing at its " +
+             "Radius. Negative carries it against them. 0 = off.")]
+    public float grainRippleCarry = 0f;
+
+    [Tooltip("Seconds before the carried grain starts over. It can't travel for ever without " +
+             "stretching, so two copies take turns, each fading in and out as the other starts " +
+             "over. Shorter shows less of the two copies at once but starts over more often.")]
+    [Min(0.05f)] public float grainRippleCarryCycle = 1f;
+
     [TunerSection("Wave Bands")]
 
     [Tooltip("How white a band gets at its brightest. The bands are the interior water's Wave " +
@@ -276,9 +294,17 @@ public class RiverEdgeRippleSettings : ISerializationCallbackReceiver
              "settle again behind. 0 turns it off.")]
     public float waveBandBoatDistort = 3.87f;
 
-    [Tooltip("How far from the boat the wobble reaches, in metres. The world is small — the boat " +
-             "is about 0.4 across — so keep this small too.")]
+    [Tooltip("How far back the wobble reaches, in metres — the length of the triangle behind the " +
+             "boat, from its point to its open end. The world is small — the boat is about 0.4 " +
+             "across — so keep this small too.")]
     [Min(0f)] public float waveBandBoatReach = 0.55f;
+
+    [Tooltip("How wide the triangle behind the boat opens, in degrees, from one side to the other.")]
+    [Range(1f, 179f)] public float waveBandBoatSpread = 40f;
+
+    [Tooltip("How far ahead of the boat's middle the triangle's point sits, in metres. About 0.2 " +
+             "puts it on the bow; 0 on the middle of the boat.")]
+    public float waveBandBoatAhead = 0.25f;
 
     [Tooltip("0 = the wobble eases away so you can't see where it stops; 1 = it holds most of the " +
              "way out, then stops on a visible crease.")]
@@ -287,22 +313,41 @@ public class RiverEdgeRippleSettings : ISerializationCallbackReceiver
     [Tooltip("How fine the boat's wobble is. Its own, separate from Wave Band Meander Scale.")]
     public float waveBandBoatScale = 3.29f;
 
-    [TunerSection("Wave Bands — Boat Light Bump")]
+    [TunerSection("Wave Bands — Overall Disturbance")]
 
-    [Tooltip("How raised the bands are for the boat's light, as a ridge height in band spacings. " +
-             "Inside the boat light's pool the side of a band facing the boat comes out lighter and " +
-             "the side away from it darker; flat water between the bands is left as it was. How " +
-             "strong the light and dark are is the boat light's Facing Strength (Lighting window). " +
+    [Tooltip("The boat's wobble, but over all the water instead of round the boat: the bands wobble " +
+             "as they run, without parting. In band-widths. Adds to the boat's where they overlap. " +
              "0 turns it off.")]
-    [Min(0f)] public float waveBandBumpStrength = 0.1f;
+    public float waveBandDisturbStrength = 0f;
 
-    [Tooltip("The bump's height across one band, drawn as a curve — the shape the light and dark " +
-             "are read off. Left of the graph is the band's back edge, right its front (the way it " +
-             "travels with a positive Speed); up is higher. Steep parts of the curve light and " +
-             "shade hard, flat parts not at all. The water between bands stays flat, so a curve " +
-             "that ends above 0 gives a hard step at the band's edge. Height is scaled by Bump " +
-             "Strength. The default rises smoothly to the band's middle and back down.")]
-    public AnimationCurve waveBandBumpShape = DefaultBumpShape();
+    [Tooltip("How fine the overall wobble is. Its own, separate from the boat's and from Wave Band " +
+             "Meander Scale. The world is small, so this wants larger numbers than you'd expect.")]
+    public float waveBandDisturbScale = 3.29f;
+
+    [TunerSection("Wave Bands — Ripple Movement")]
+
+    [Tooltip("How far, in metres, the lake's Ripple Areas rock the bands (and the bands' grain): " +
+             "pushed forward on a crest and back in a trough, the way each area's waves travel — " +
+             "out from the middle on a Radial area, along its Angle on a Linear one, turned round " +
+             "where its Speed is negative. They stay where they were overall. 0 = off.")]
+    public float waveBandRippleRock = 0f;
+
+    [Tooltip("How fast, in metres per second, the Ripple Areas carry the bands along the way their " +
+             "waves travel, full inside an area's Fade Radius and easing off to nothing at its " +
+             "Radius. Negative carries them against them. 0 = off.")]
+    public float waveBandRippleCarry = 0f;
+
+    [Tooltip("Seconds before the carried bands start over. They can't travel for ever without " +
+             "stretching, so two copies take turns, each fading in and out as the other starts " +
+             "over. Shorter shows less of the two copies at once but starts over more often.")]
+    [Min(0.05f)] public float waveBandRippleCarryCycle = 1f;
+
+    // Wave Bands — Boat Light Bump: MOVED to the Lighting window's Boat Light (LevelSelectLight
+    // .boatLightBumpStrength / boatLightBumpShape) on 2026-12-06. Kept, hidden, only so a light
+    // from before then can take them once (LevelSelectLight.TakeBumpFromWaterOnce); nothing pushes
+    // them from here.
+    [HideInInspector] [Min(0f)] public float waveBandBumpStrength = 0.1f;
+    [HideInInspector] public AnimationCurve waveBandBumpShape = DefaultBumpShape();
 
     // How the lakes' Ripple Areas move is on each area's own RippleAreaPreset, picked in the
     // Level Designer. How they're lit — below — is here, the same for every area
@@ -461,18 +506,24 @@ public class RiverEdgeRippleSettings : ISerializationCallbackReceiver
     private static readonly int WaveBandBoatReachId       = Shader.PropertyToID("_RiverWaveBandBoatReach");
     private static readonly int WaveBandBoatBevelId       = Shader.PropertyToID("_RiverWaveBandBoatBevel");
     private static readonly int WaveBandBoatScaleId       = Shader.PropertyToID("_RiverWaveBandBoatScale");
-    private static readonly int WaveBandBumpStrengthId    = Shader.PropertyToID("_RiverWaveBandBumpStrength");
-    private static readonly int WaveBandBumpShapeId       = Shader.PropertyToID("_RiverWaveBandBumpShape");
+    private static readonly int WaveBandBoatSpreadId      = Shader.PropertyToID("_RiverWaveBandBoatSpread");
+    private static readonly int WaveBandBoatAheadId       = Shader.PropertyToID("_RiverWaveBandBoatAhead");
+    private static readonly int WaveBandDisturbStrengthId = Shader.PropertyToID("_RiverWaveBandDisturbStrength");
+    private static readonly int WaveBandDisturbScaleId    = Shader.PropertyToID("_RiverWaveBandDisturbScale");
+    private static readonly int GrainRippleRockId         = Shader.PropertyToID("_RiverEdgeRippleGrainRippleRock");
+    private static readonly int GrainRippleCarryId        = Shader.PropertyToID("_RiverEdgeRippleGrainRippleCarry");
+    private static readonly int GrainRippleCarryCycleId   = Shader.PropertyToID("_RiverEdgeRippleGrainRippleCarryCycle");
+    private static readonly int WaveBandRippleRockId      = Shader.PropertyToID("_RiverWaveBandRippleRock");
+    private static readonly int WaveBandRippleCarryId     = Shader.PropertyToID("_RiverWaveBandRippleCarry");
+    private static readonly int WaveBandRippleCarryCycleId = Shader.PropertyToID("_RiverWaveBandRippleCarryCycle");
 
     /// <summary>
     /// How many points of the Bump Shape curve go to the shader, evenly across one band. Must match
     /// RIVER_WAVE_BAND_BUMP_SHAPE_SAMPLES in RiverEdgeRipples.hlsl — a global array's length is
-    /// fixed by its first push, so it is always sent at exactly this length.
+    /// fixed by its first push, so it is always sent at exactly this length. Pushed by
+    /// LevelSelectLight since the bump moved there.
     /// </summary>
     public const int BumpShapeSamples = 128;
-
-    // Refilled on every push rather than allocated, since the push runs every frame.
-    private static readonly float[] BumpShapeBuffer = new float[BumpShapeSamples];
 
     /// <summary>
     /// A smooth rise to the band's middle and back down. Flat tangents on all three keys make
@@ -591,14 +642,17 @@ public class RiverEdgeRippleSettings : ISerializationCallbackReceiver
         Shader.SetGlobalFloat(WaveBandBoatReachId,       waveBandBoatReach);
         Shader.SetGlobalFloat(WaveBandBoatBevelId,       waveBandBoatBevel);
         Shader.SetGlobalFloat(WaveBandBoatScaleId,       waveBandBoatScale);
-        Shader.SetGlobalFloat(WaveBandBumpStrengthId,    waveBandBumpStrength);
-        // The curve as evenly spaced heights across one band, first point on the back edge, last on
-        // the front. No curve reads as flat — no bump — rather than a stand-in shape.
-        for (int i = 0; i < BumpShapeSamples; i++)
-            BumpShapeBuffer[i] = waveBandBumpShape != null
-                ? waveBandBumpShape.Evaluate(i / (float)(BumpShapeSamples - 1))
-                : 0f;
-        Shader.SetGlobalFloatArray(WaveBandBumpShapeId, BumpShapeBuffer);
+        Shader.SetGlobalFloat(WaveBandBoatSpreadId,      waveBandBoatSpread);
+        Shader.SetGlobalFloat(WaveBandBoatAheadId,       waveBandBoatAhead);
+        Shader.SetGlobalFloat(WaveBandDisturbStrengthId, waveBandDisturbStrength);
+        Shader.SetGlobalFloat(WaveBandDisturbScaleId,    waveBandDisturbScale);
+        Shader.SetGlobalFloat(GrainRippleRockId,          grainRippleRock);
+        Shader.SetGlobalFloat(GrainRippleCarryId,         grainRippleCarry);
+        Shader.SetGlobalFloat(GrainRippleCarryCycleId,    grainRippleCarryCycle);
+        Shader.SetGlobalFloat(WaveBandRippleRockId,       waveBandRippleRock);
+        Shader.SetGlobalFloat(WaveBandRippleCarryId,      waveBandRippleCarry);
+        Shader.SetGlobalFloat(WaveBandRippleCarryCycleId, waveBandRippleCarryCycle);
+        // The Boat Light Bump is pushed by LevelSelectLight now (moved 2026-12-06).
 
         Shader.SetGlobalFloat(DistanceSoftenAmountId,  distanceSoftenAmount);
         Shader.SetGlobalFloat(DistanceSoftenRadiusId,  distanceSoftenRadius);
@@ -687,6 +741,16 @@ public class RiverEdgeRippleSettings : ISerializationCallbackReceiver
         waveBandBoatReach       = other.waveBandBoatReach;
         waveBandBoatBevel       = other.waveBandBoatBevel;
         waveBandBoatScale       = other.waveBandBoatScale;
+        waveBandBoatSpread      = other.waveBandBoatSpread;
+        waveBandBoatAhead       = other.waveBandBoatAhead;
+        waveBandDisturbStrength = other.waveBandDisturbStrength;
+        waveBandDisturbScale    = other.waveBandDisturbScale;
+        grainRippleRock          = other.grainRippleRock;
+        grainRippleCarry         = other.grainRippleCarry;
+        grainRippleCarryCycle    = other.grainRippleCarryCycle;
+        waveBandRippleRock       = other.waveBandRippleRock;
+        waveBandRippleCarry      = other.waveBandRippleCarry;
+        waveBandRippleCarryCycle = other.waveBandRippleCarryCycle;
         waveBandBumpStrength    = other.waveBandBumpStrength;
         // A copy, not the same curve: shared, editing the tuner's would edit the preset's on disk.
         waveBandBumpShape       = CopyCurve(other.waveBandBumpShape);

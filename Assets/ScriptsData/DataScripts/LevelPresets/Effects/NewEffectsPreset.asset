@@ -13,3 +13,31 @@ MonoBehaviour:
   m_Name: NewEffectsPreset
   m_EditorClassIdentifier: Assembly-CSharp::EffectsPreset
   drawDistance: 158.2
+  angelGlow:
+    opacity: 1
+    worldSize: 0.037
+    fadeStart: 12.6
+    fadeEnd: 33.6
+    size: 0.059
+    strength: 0.82
+    blend: 1
+    saturation: 3
+  boatGlow:
+    opacity: 0.686
+    worldSize: 0.13
+    fadeStart: 15.1
+    fadeEnd: 30
+    size: 0.0297
+    strength: 0.88
+    blend: 1
+    saturation: 2.424
+  soulFishGlow:
+    opacity: 0.19
+    worldSize: 0.05
+    fadeStart: 15
+    fadeEnd: 40
+    size: 0.02
+    strength: 1.5
+    blend: 0
+    saturation: 1
+  angelLightPointRadius: 3.85

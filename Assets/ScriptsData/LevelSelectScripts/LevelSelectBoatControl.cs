@@ -41,6 +41,10 @@ public class LevelSelectBoatControl : MonoBehaviour
     /// <summary>The preset in this boat control's Preset slot (may be empty).</summary>
     public LevelSelectBoatControlPreset Preset => preset;
 
+    /// <summary>The values the boat is running on right now (see <see cref="Tune"/>) — read by the
+    /// boat's <see cref="BoatKnockOff"/> for its Collision settings.</summary>
+    public LevelSelectBoatControlPreset Settings => Tune;
+
     [Header("Debug")]
     [SerializeField] private bool debugMovement = false;
 
@@ -182,6 +186,12 @@ public class LevelSelectBoatControl : MonoBehaviour
 
         PrepareBody();
         SnapToSurface();
+
+        // The soul being knocked off by a bump is heard by the body that hits things, so the
+        // knock-off sits on the boat itself. Added here rather than by the Player Boat deploy, so
+        // a boat built before it existed has it too.
+        if (_boatTransform != null && !_boatTransform.TryGetComponent<BoatKnockOff>(out _))
+            _boatTransform.gameObject.AddComponent<BoatKnockOff>().Wire(this);
     }
 
     /// <summary>

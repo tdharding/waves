@@ -84,7 +84,7 @@ Material:
     - _ArenMask: {r: 0, g: 0, b: 0, a: 0}
     - _ArenaMask: {r: 0, g: 0, b: 0, a: 0}
     - _GridOffset: {r: -1.1216216, g: 2.6324322, b: 0, a: 0}
-    - _MouthWorldPos: {r: 3.3945692, g: -0.052393764, b: -9.364165, a: 0}
+    - _MouthWorldPos: {r: -6.770958, g: 0.017182827, b: 11.632844, a: 0}
     - _PulseOrigin: {r: -5.58, g: -47.5, b: 2.3, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

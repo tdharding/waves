@@ -50,7 +50,7 @@ MonoBehaviour:
       viewTarget: {fileID: 0}
       viewTargetPath: SCRIPTS2/CameraSequence/SoulWellEncounter1/Shot 1 View Target
       viewTargetPoint: 1
-      viewTargetPointAt: {x: 11.982616, y: 15.004747, z: 39.412277}
+      viewTargetPointAt: {x: -3.9230957, y: 15.004747, z: 43.215805}
       viewTargetHeight: 13.495252
       focusViewTarget: 0
       focusTrackBoat: 0
@@ -86,7 +86,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 28.583279, y: 28.5, z: 52.687256}
+    position: {x: 12.677567, y: 28.5, z: 56.490784}
     rotation: {x: -0.1336161, y: 0.85295606, z: -0.26566613, w: -0.4289921}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -105,7 +105,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 11.413158, y: 22.38063, z: 49.826553}
+    position: {x: -4.4925537, y: 22.38063, z: 53.63008}
     rotation: {x: 0.008191563, y: -0.9391938, z: 0.34309685, w: 0.011515735}
     localScale: {x: 1, y: 1, z: 1}
     components:
@@ -118,7 +118,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 11.982616, y: 15.004748, z: 39.412277}
+    position: {x: -3.9230957, y: 15.004748, z: 43.215805}
     rotation: {x: -0, y: -0, z: -0, w: 1}
     localScale: {x: 1, y: 1, z: 1}
     components: []

@@ -147,7 +147,7 @@ Material:
     - _BoatRippleSpeed: 0.2
     - _BoatRipplesFrequency: 10
     - _BoatSonarPosition: 0
-    - _BoatSpeed01: 0.3332303
+    - _BoatSpeed01: 0.18388486
     - _BoatTrailWidth: 40
     - _BowAmplitude: -2.43
     - _BowFrontWaveClamp: 1
@@ -225,7 +225,7 @@ Material:
     - _SonarGDimensionMultiply: 0.5
     - _SonarRDimensionMultiply: 1.3
     - _SonarRadius: 1.87
-    - _Sonar_Radius: 0
+    - _Sonar_Radius: 1
     - _Sonar_Radius_Softness: 0
     - _SoulFishBrightness1: 2.78
     - _SoulFishDistortion1: 10.82
@@ -298,12 +298,12 @@ Material:
     m_Colors:
     - _ArenaMask: {r: 0, g: 0, b: 0, a: 0}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _BoatCenter: {r: 3.3869538, g: 0, b: -9.365985, a: 0}
-    - _BoatForward: {r: 0.75442547, g: 0.00028342847, b: -0.65638626, a: 0}
-    - _BoatForwardLocal: {r: 0.75442547, g: -0.6563863, b: 0, a: 0}
-    - _BoatPosition: {r: 3.4623964, g: -0.04993902, b: -9.4316225, a: 0}
-    - _BoatRight: {r: -0.65636325, g: -0.008060833, b: -0.75440246, a: 0}
-    - _BoatSonarPosition: {r: 3.3873448, g: -2.3191142e-10, b: -9.365535, a: 0}
+    - _BoatCenter: {r: -6.7787313, g: 0, b: 11.633558, a: 0}
+    - _BoatForward: {r: 0.50146157, g: -0.013567569, b: -0.86507356, a: 0}
+    - _BoatForwardLocal: {r: 0.50146157, g: -0.8650737, b: 0, a: 0}
+    - _BoatPosition: {r: -6.7285852, g: 0.019702682, b: 11.5470495, a: 0}
+    - _BoatRight: {r: -0.86517966, g: -0.0070363777, b: -0.5014127, a: 0}
+    - _BoatSonarPosition: {r: -6.7782164, g: 0, b: 11.633856, a: 0}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _DeepColour: {r: 1, g: 0, b: 0, a: 1}
     - _DepthColour: {r: 1, g: 1, b: 1, a: 0}

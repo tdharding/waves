@@ -1,0 +1,31 @@
+=== 2026-12-02 22:50:39  ·  LevelSelectSonarTuner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/ScriptsData/DataScripts/SonarPresets/NewSonarPreset.asset
+No changes listed.
+
+=== 2026-12-02 22:53:11  ·  LevelSelectSonarTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/SonarPresets/NewSonarPreset.asset
+Previous file kept as: 2026-12-02 22-53-10.asset
+2 changes (old → new):
+  • Radius: 0.5 → 1.72
+  • Edge Width: 0.1 → 0.26
+
+=== 2026-12-02 23:05:59  ·  LevelSelectSonarTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/SonarPresets/NewSonarPreset.asset
+Previous file kept as: 2026-12-02 23-05-59.asset
+2 changes (old → new):
+  • Depth Gradient: edited
+  • Max Depth: 0.1 → 4.64
+
+=== 2026-12-02 23:09:34  ·  LevelSelectSonarTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/SonarPresets/NewSonarPreset.asset
+Previous file kept as: 2026-12-02 23-09-34.asset
+2 changes (old → new):
+  • Depth Gradient: edited
+  • Max Depth: 4.64 → 16.1
+
+=== 2026-12-02 23:11:12  ·  LevelSelectSonarTuner  ·  Save button, during play mode
+Preset: Assets/ScriptsData/DataScripts/SonarPresets/NewSonarPreset.asset
+Previous file kept as: 2026-12-02 23-11-12.asset
+1 change (old → new):
+  • Depth Gradient: edited
+

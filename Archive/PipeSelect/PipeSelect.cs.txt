@@ -1,0 +1,70 @@
+// Archived 2026-11-30 — verbatim slices of the Pipe Select tool, retired when plain Select took over
+// dragging whole pipes by their line. Not compiled (outside Assets/).
+
+// ── Assets/Editor/DesignerCore/SelectCoreModule.cs ──
+    };
+
+    /// <summary>Pipe Select — the same in every designer that has pipes.</summary>
+    protected SelectVariant PipeSelectVariant(Action letGoOfOthers = null) => new SelectVariant
+    {
+        Label   = "Pipe Select",
+        Tooltip = "pick and move whole pipes",
+        Hint    = "Click a pipe to select it — Shift+click to add or remove pipes — drag to move the selected pipes together — Delete removes — D duplicates",
+        Kinds   = new[] { PipeSelectKind(true, letGoOfOthers) },
+    };
+
+    /// <summary>The left panel while Pipe Select is on — just the picked pipes.</summary>
+    protected void DrawPipeSelectList()
+    {
+        var picked = PickedIds(PipeKind);
+        var pipes  = DesignerPipes;
+
+        EditorGUILayout.Space(6);
+        SelectionHeading($"Selected Pipes ({picked.Count})");
+
+        if (picked.Count == 0 || pipes == null)
+        {
+            EditorGUILayout.LabelField("None — click a pipe on the canvas.", EditorStyles.miniLabel);
+            return;
+        }
+
+        foreach (string pipeId in picked)
+        {
+            int index = pipes.FindIndex(p => p != null && p.pipeId == pipeId);
+            if (index < 0) continue;
+            var pipe = pipes[index];
+            EditorGUILayout.LabelField($"Pipe {index + 1}  —  {pipe.nodes.Count} nodes, {PipeSupportCount(pipe)} supports");
+        }
+    }
+
+// ── Assets/Editor/LevelDesigner.Select.cs ──
+    // The Select tools under the Select button, in its menu's order.
+    private static readonly DesignerMode[] SelectModes =
+        { DesignerMode.Select, DesignerMode.RiverSelect, DesignerMode.PipeSelect };
+        return new List<SelectVariant> { select, river, PipeSelectVariant(others) };
+
+// ── Assets/Editor/LevelDesigner.cs (left panel) ──
+        // Pipe Select shows only the pipes it has picked.
+        if (_mode == DesignerMode.PipeSelect)
+        {
+            DrawPipeSelectList();
+            EndSelectionScroll(_leftScroll);
+            EditorGUILayout.EndVertical();
+            return;
+        }
+
+// ── Assets/Editor/InternalEnvironmentDesigner.Select.cs ──
+        PipeSelectVariant(),
+    };
+
+    protected override int ActiveSelectVariant
+        => _tool == Tool.Select ? 0 : _tool == Tool.PipeSelect ? 1 : -1;
+
+    protected override void UseSelectVariant(int index) => SetTool(index == 1 ? Tool.PipeSelect : Tool.Select);
+
+// ── Assets/Editor/InternalEnvironmentDesigner.cs ──
+    private enum Tool { Select, PipeSelect, Walls, Pipes, Structure, Outpost, Whirlpool, FishBowl, BoatStart }
+        if (_tool == Tool.PipeSelect) DrawPipeSelectList();   // Pipe Select shows only the pipes it has picked
+        else                          DrawSelectedPanel();
+            case Tool.Select:
+            case Tool.PipeSelect: HandleSelectTool(e);    break;   // the designers' shared Select tool

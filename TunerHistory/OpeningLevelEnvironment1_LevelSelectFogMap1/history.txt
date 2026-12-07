@@ -1,0 +1,4 @@
+=== 2026-12-04 19:55:02  ·  LevelDesigner  ·  Save as New — preset created from the tuner's values
+Preset: Assets/Resources/FogMaps/OpeningLevelEnvironment1_LevelSelectFogMap1.asset
+No changes listed.
+

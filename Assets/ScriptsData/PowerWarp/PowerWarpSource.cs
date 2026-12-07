@@ -103,6 +103,8 @@ public class PowerWarpSource : MonoBehaviour
             }
         }
 
+        public float InstLightBrightness => 1f;
+
         public bool InstLightActive
         {
             get

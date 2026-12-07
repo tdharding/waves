@@ -90,6 +90,7 @@ public partial class LevelDesigner
 
             keys.Add(new RiverProfile.PortholeKey
             {
+                nodeId      = nodeIds[i],
                 at          = positions[i],
                 radius      = hole.radius,
                 height      = hole.height,
@@ -108,6 +109,31 @@ public partial class LevelDesigner
         if (record?.pathNodes == null) { profile.portholes = null; return; }
         StampRunPortholes(profile, path, record.pathNodes.Select(p => p.nodeId).ToList(),
                           record.pathNodes.Select(p => p.position).ToList());
+    }
+
+    // ─────────────────────────────────────────────
+    // LIGHT RAYS
+    // ─────────────────────────────────────────────
+
+    // What a river porthole's built beam is found by.
+    private static string RiverPortholeRayKey(string nodeId) => "RiverPorthole|" + nodeId;
+
+    /// <summary>
+    /// A beam at every porthole the run was just built with whose Porthole Light Rays is ticked,
+    /// standing at the middle of the hole — cleared and built afresh with the run.
+    /// </summary>
+    private void RefreshRiverPortholeLightRays(GameObject runGO, List<RiverMeshBuilder.BuiltPorthole> holes)
+    {
+        ClearPortholeLightRays(runGO);
+        if (runGO == null || holes == null) return;
+
+        foreach (var hole in holes)
+        {
+            var data = _data.RiverPortholeAt(hole.nodeId);
+            if (data == null || !data.enabled || !data.lightRays) continue;
+            PlacePortholeLightRay(runGO, "LightRays_" + hole.nodeId, RiverPortholeRayKey(hole.nodeId),
+                                  hole.centre, hole.radius, data.lightRaysPreset);
+        }
     }
 
     // ─────────────────────────────────────────────
@@ -146,6 +172,11 @@ public partial class LevelDesigner
         float height = hole?.height ?? profile.depth - profile.riverDepth - radius * 2f;
         float offset = hole?.offsetAlong ?? 0f;
 
+        // Porthole Light Rays: their own change check (see DrawPortholeLightRaysTick).
+        bool rays       = hole?.lightRays ?? false;
+        var  raysPreset = hole?.lightRaysPreset;
+        bool raysEdited = false;
+
         if (on)
         {
             EditorGUI.indentLevel++;
@@ -173,10 +204,13 @@ public partial class LevelDesigner
             if (_data.RimNodeAt(_selectedNodeId) != null)
                 EditorGUILayout.LabelField("The rim node on this node stands in the porthole's way.",
                                            EditorStyles.wordWrappedMiniLabel);
+
+            raysEdited = DrawPortholeLightRaysTick(RiverPortholeRayKey(_selectedNodeId), ref rays, ref raysPreset);
             EditorGUI.indentLevel--;
         }
 
-        if (!EditorGUI.EndChangeCheck()) return;
+        bool edited = EditorGUI.EndChangeCheck();
+        if (!edited && !raysEdited) return;
 
         Undo.RecordObject(_data, "Edit Porthole");
         _data.riverPortholes ??= new List<LevelSelectDesignerData.DesignerRiverPorthole>();
@@ -190,9 +224,18 @@ public partial class LevelDesigner
         hole.height      = height;
         hole.offsetAlong = offset;
 
+        // The tick builds or takes away the beam; the preset alone goes straight to the built one.
+        bool raysTickChanged = rays != hole.lightRays;
+        hole.lightRays       = rays;
+        hole.lightRaysPreset = raysPreset;
+
         MarkDirty();
-        string riverName = path.riverName;
-        RebuildAfterTowerEdit("Porthole:" + path.pathId, () => RebuildRunMeshes(riverName));
+        if (edited || raysTickChanged)
+        {
+            string riverName = path.riverName;
+            RebuildAfterTowerEdit("Porthole:" + path.pathId, () => RebuildRunMeshes(riverName));
+        }
+        else ApplyPortholeLightRaysLive(RiverPortholeRayKey(_selectedNodeId), raysPreset);
         Repaint();
     }
 

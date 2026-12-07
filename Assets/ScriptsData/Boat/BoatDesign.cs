@@ -124,14 +124,22 @@ public class BoatDesign
     public float soulFishFacing = 0f;
 
     [Header("Soul Fish Material + Light")]
-    [Tooltip("The material the soul fish wears, in place of the Boat Design Model's Material the rest of the boat " +
-             "wears — its own, so other fish can wear it too. Empty = the boat's Material.")]
-    public Material soulFishMaterial;
+    [Tooltip("How the soul fish looks — its colour, normal map, crease glow and face — tuned in the Soul Fish " +
+             "Material Tuner. Empty = that tuner's defaults.")]
+    public SoulFishPreset soulFishPreset;
+
+    // The material carrying SoulFishShader, which the Soul Fish Preset's values are written onto.
+    // Not drawn: the Soul Fish Preset row took its place. Empty = the boat's Material.
+    [HideInInspector] public Material soulFishMaterial;
 
     [Tooltip("Radius of the light the soul fish gives off from the middle of its head, in metres in the world " +
              "(the Overall Scale doesn't change it). It is one of the instanced lights, like a street light: " +
              "it lights the boat and the stone, landscape and fog round it. 0 = no light. Only when the Top is Soul Fish.")]
     [Min(0f)] public float soulFishLightRadius = 1.5f;
+
+    [Tooltip("Which soul the boat's soul fish is. Picking one claims it, as a pool's soul slots do, so no " +
+             "level or pool is handed it too; the soul it replaces is freed.")]
+    public SoulData soulFishSoul;
 
     [Header("Stone")]
     [Tooltip("Which of the NomKabar Structure Material Tuner's stone types the boat wears — every part but the " +
@@ -142,6 +150,11 @@ public class BoatDesign
     [Tooltip("Scale of the stone on the boat — its grain, decals, normal maps and seam widths together. " +
              "1 = the sizes the stone type has; below 1 smaller, above 1 bigger.")]
     [Min(0.01f)] public float boatStoneScale = 1f;
+
+    [Tooltip("The boat's own material, tuned in the Boat Material Tuner: its own stone, in place of the Boat " +
+             "Stone Type, and the soul fish's light baked onto it. The light shows once the Boat Design Model's " +
+             "Material is LevelSelectBoatMat. Empty = the Boat Stone Type and no soul light.")]
+    public BoatMaterialPreset boatMaterialPreset;
 
     [Header("Complexity")]
     [Tooltip("Steps along each side of the hull, the rim and the deck, from the back point to the front point.")]

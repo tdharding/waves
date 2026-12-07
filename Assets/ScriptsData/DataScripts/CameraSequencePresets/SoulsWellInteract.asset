@@ -76,7 +76,7 @@ MonoBehaviour:
     tag: Untagged
     layer: 0
     active: 1
-    position: {x: 16.523716, y: 19.28212, z: 36.423725}
+    position: {x: 0.61800385, y: 19.28212, z: 40.227253}
     rotation: {x: 0.2973333, y: -0.6517652, z: 0.3102499, w: 0.624932}
     localScale: {x: 1, y: 1, z: 1}
     components:

@@ -123,7 +123,7 @@ Material:
     - _Glossiness: 0
     - _GlossyReflections: 0
     - _IntersectionDepth: 22.41
-    - _MaxRingRadius: 0.5
+    - _MaxRingRadius: 2
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
@@ -151,7 +151,7 @@ Material:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _BlackColor: {r: 0, g: 0, b: 0, a: 1}
     - _BoatForward: {r: 0.0077015324, g: -0.105086625, b: 0.9944332, a: 0}
-    - _BoatPosition: {r: 3.379405, g: -0.015997801, b: -9.364285, a: 0}
+    - _BoatPosition: {r: -6.785059, g: 0.055123806, b: 11.637216, a: 0}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _Color1: {r: 1, g: 1, b: 1, a: 1}
     - _Color2: {r: 1, g: 1, b: 1, a: 1}

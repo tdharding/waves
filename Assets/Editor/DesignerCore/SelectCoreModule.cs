@@ -120,6 +120,12 @@ public abstract partial class DesignerCore
         /// <see cref="Hold"/> when that is a point (or a row of points), at the water's height.
         /// </summary>
         public Func<string, Vector3?> At;
+
+        /// <summary>
+        /// Its generated objects in the scene, for the Designer Overlay's white line round what is
+        /// picked (FeatureOverlayCoreModule.cs). Null, or nothing found (not generated yet): no line.
+        /// </summary>
+        public Func<string, IEnumerable<GameObject>> Objects;
     }
 
     /// <summary>One tool under the Select button: what it picks, top-most first.</summary>
@@ -272,6 +278,42 @@ public abstract partial class DesignerCore
         foreach (string key in _pickedDrag.Keys)
             if (key.StartsWith(prefix, StringComparison.Ordinal) && _pickedDrag.TryGetStart(key, out object start))
                 yield return start;
+    }
+
+    /// <summary>
+    /// The scene objects of everything picked and of the one the panel shows (the active Select
+    /// tool's kinds, else plain Select's) — for the Designer Overlay's white line.
+    /// </summary>
+    private void CollectPickedObjects(List<GameObject> into)
+    {
+        var variants = SelectVariants;
+        var tool     = ActiveSelectTool ?? (variants != null && variants.Count > 0 ? variants[0] : null);
+
+        var keys = new List<string>();
+        if (_picked.Count > 0 && PickedStillShown()) keys.AddRange(_picked.Ids);
+        if (ShownPick(tool, out var shownKind, out string shownId)) keys.Add(PickKey(shownKind.Name, shownId));
+
+        foreach (string key in keys)
+        {
+            if (!SplitPickKey(key, out var kind, out string id) || kind.Objects == null) continue;
+            var found = kind.Objects(id);
+            if (found == null) continue;
+            foreach (var go in found)
+                if (go != null && !into.Contains(go)) into.Add(go);
+        }
+    }
+
+    // A wall's or a pipe's generated object, for the white line round it.
+    private static IEnumerable<GameObject> WallObjects(string wallId)
+    {
+        foreach (var record in FindObjectsByType<WallMesh>())
+            if (record != null && record.wallId == wallId) yield return record.gameObject;
+    }
+
+    private static IEnumerable<GameObject> PipeObjects(string pipeId)
+    {
+        foreach (var record in FindObjectsByType<PipeMesh>())
+            if (record != null && record.pipeId == pipeId) yield return record.gameObject;
     }
 
     /// <summary>Picks it alone (the panel isn't told — show it as well).</summary>
@@ -1151,7 +1193,8 @@ public abstract partial class DesignerCore
     /// </summary>
     protected SelectKind WallCentreSelectKind(Action letGoOfOthers = null) => new SelectKind(WallCentreKind)
     {
-        Find  = m => FindWallCentreAtCanvas(m, out string w) ? w : null,
+        Find    = m => FindWallCentreAtCanvas(m, out string w) ? w : null,
+        Objects = WallObjects,
         Shown = () => _wallCentrePicked && _selectedWallId != null && _selectedWallNode < 0 ? _selectedWallId : null,
         Show  = id =>
         {
@@ -1184,8 +1227,9 @@ public abstract partial class DesignerCore
     /// <summary>A whole wall, picked by its line. Shows its panel; Delete removes it.</summary>
     protected SelectKind WallSelectKind(Action letGoOfOthers = null) => new SelectKind(WallKind)
     {
-        Find   = m => FindWallAtCanvas(m, out string w) ? w : null,
-        ByLine = true,
+        Find    = m => FindWallAtCanvas(m, out string w) ? w : null,
+        ByLine  = true,
+        Objects = WallObjects,
         Shown = () => _selectedWallId != null && _selectedWallNode < 0 ? _selectedWallId : null,
         Show  = id =>
         {
@@ -1258,14 +1302,15 @@ public abstract partial class DesignerCore
     };
 
     /// <summary>
-    /// A whole pipe, picked by its line or a node. <paramref name="movable"/>: a drag moves it by all
-    /// its nodes (Pipe Select); otherwise it's only shown (plain Select). Delete removes it; D copies it.
+    /// A whole pipe, picked by its line (between its nodes) — a node itself picks that node. A drag
+    /// moves the pipe by all its nodes, with anything else picked; Delete removes it; D copies it.
     /// </summary>
-    protected SelectKind PipeSelectKind(bool movable, Action letGoOfOthers = null) => new SelectKind(PipeKind)
+    protected SelectKind PipeSelectKind(Action letGoOfOthers = null) => new SelectKind(PipeKind)
     {
         Find = m => FindPipeAtCanvas(m, out string p, out _, out _) ? p
                   : FindPipeNodeAtCanvas(m, out p, out _)            ? p : null,
-        ByLine = true,
+        ByLine  = true,
+        Objects = PipeObjects,
         Shown = () => _selectedPipeId != null && _selectedPipeNode < 0 && _selectedPipeSupport < 0 ? _selectedPipeId : null,
         Show  = id =>
         {
@@ -1274,19 +1319,17 @@ public abstract partial class DesignerCore
             SelectPipe(id, -1, -1);
         },
         At   = id => PipeById(id) is { } pipe ? MiddleOf(pipe.nodes.Select((_, i) => PipeNodeWorld(pipe, i))) : null,
-        Hold = !movable ? null : (Func<string, object>)(id =>
-        {
-            var pipe = PipeById(id);
-            return pipe?.nodes.Select(n => n.positionXZ).ToArray();
-        }),
-        MoveBy = !movable ? null : (Action<string, object, Vector2>)((id, start, offset) =>
+        Hold = id => PipeById(id)?.nodes.Select(n => n.positionXZ).ToArray(),
+        MoveBy = (id, start, offset) =>
         {
             var pipe = PipeById(id);
             var from = (Vector2[])start;
             if (pipe == null) return;
             for (int i = 0; i < pipe.nodes.Count && i < from.Length; i++) pipe.nodes[i].positionXZ = from[i] + offset;
-        }),
-        Moved = !movable ? null : (Action<List<string>>)(ids => { foreach (string id in ids) RebuildPipe(PipeById(id)); }),
+        },
+        Moved  = ids => { foreach (string id in ids) RebuildPipe(PipeById(id)); },
+        // A click picks it; it only moves once the mouse has really been dragged.
+        DragDeadZone = PipeDragDeadZone,
         Data   = id => PipeById(id) is { } pipe ? new object[] { pipe } : null,
         Edited = ids => { foreach (string id in ids) RebuildPipe(PipeById(id)); },
         Delete = id =>
@@ -1298,38 +1341,8 @@ public abstract partial class DesignerCore
         Duplicate = id => DuplicatePipe(PipeById(id)),
     };
 
-    /// <summary>Pipe Select — the same in every designer that has pipes.</summary>
-    protected SelectVariant PipeSelectVariant(Action letGoOfOthers = null) => new SelectVariant
-    {
-        Label   = "Pipe Select",
-        Tooltip = "pick and move whole pipes",
-        Hint    = "Click a pipe to select it — Shift+click to add or remove pipes — drag to move the selected pipes together — Delete removes — D duplicates",
-        Kinds   = new[] { PipeSelectKind(true, letGoOfOthers) },
-    };
-
-    /// <summary>The left panel while Pipe Select is on — just the picked pipes.</summary>
-    protected void DrawPipeSelectList()
-    {
-        var picked = PickedIds(PipeKind);
-        var pipes  = DesignerPipes;
-
-        EditorGUILayout.Space(6);
-        SelectionHeading($"Selected Pipes ({picked.Count})");
-
-        if (picked.Count == 0 || pipes == null)
-        {
-            EditorGUILayout.LabelField("None — click a pipe on the canvas.", EditorStyles.miniLabel);
-            return;
-        }
-
-        foreach (string pipeId in picked)
-        {
-            int index = pipes.FindIndex(p => p != null && p.pipeId == pipeId);
-            if (index < 0) continue;
-            var pipe = pipes[index];
-            EditorGUILayout.LabelField($"Pipe {index + 1}  —  {pipe.nodes.Count} nodes, {PipeSupportCount(pipe)} supports");
-        }
-    }
+    /// Map pixels the mouse must travel from a press on a pipe's line before the pipe moves.
+    private const float PipeDragDeadZone = 8f;
 
     private LevelSelectDesignerData.WallNode WallNodeOf(string nodeRef)
     {

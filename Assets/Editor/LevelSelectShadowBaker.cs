@@ -4,6 +4,7 @@ using Unity.Collections;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
@@ -80,7 +81,11 @@ public static class LevelSelectShadowBaker
         {
             if (System.Array.IndexOf(NotCasterRoots, root.name) >= 0 || !root.activeInHierarchy) continue;
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                // Porthole light rays are light, not stone — the user left them out of the bake.
+                if (r.GetComponent<PortholeLightRay>() != null) continue;
                 yield return (root.name, r);
+            }
         }
     }
 
@@ -127,6 +132,7 @@ public static class LevelSelectShadowBaker
         }
 
         var map = SaveMap(light.gameObject.scene, distances, size);
+        if (map == null) return false;
 
         Undo.RecordObject(light, "Bake Shadows");
         light.shadowMap       = map;
@@ -274,29 +280,72 @@ public static class LevelSelectShadowBaker
         return new Vector3(a, -c, b).normalized;
     }
 
+    /// <summary>
+    /// Writes the map as a 32-bit float EXR and imports it as an RFloat texture. It used to be a
+    /// Texture2D .asset, which this project saves as text: an 8192 map became ~537 MB of text built
+    /// in memory in one piece, and that ran Unity out of memory. Re-baking overwrites the same .exr,
+    /// so its GUID — and the light pointing at it — survives.
+    /// </summary>
     private static Texture2D SaveMap(Scene scene, float[] distances, int size)
     {
         string sceneName = string.IsNullOrEmpty(scene.name) ? "Untitled" : scene.name;
-        string path      = $"{Folder}/LevelSelectShadow_{sceneName}.asset";
+        string path      = $"{Folder}/LevelSelectShadow_{sceneName}.exr";
         Directory.CreateDirectory(Folder);
 
-        // Refill the asset already there, so its GUID — and anything pointing at it — survives a re-bake.
-        var map = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-        bool fresh = map == null || map.width != size || map.height != size || map.format != TextureFormat.RFloat;
-        if (fresh)
+        // Full float, not half: the map holds distances out to 1e20 ("nothing there"), and half
+        // precision would round a 500 m distance to the nearest 0.25 m.
+        byte[] exr = ImageConversion.EncodeArrayToEXR(distances, GraphicsFormat.R32_SFloat,
+                                                      (uint)size, (uint)size, 0,
+                                                      Texture2D.EXRFlags.OutputAsFloat | Texture2D.EXRFlags.CompressZIP);
+        if (exr == null || exr.Length == 0)
         {
-            if (map != null) AssetDatabase.DeleteAsset(path);
-            map = new Texture2D(size, size, TextureFormat.RFloat, false, true) { name = Path.GetFileNameWithoutExtension(path) };
+            Debug.LogError("[LevelSelectShadow] Unity could not write the shadow map as an EXR. No shadow map saved.");
+            return null;
+        }
+        File.WriteAllBytes(path, exr);
+
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+        if (AssetImporter.GetAtPath(path) is TextureImporter importer)
+        {
+            importer.textureType         = TextureImporterType.Default;
+            importer.textureShape        = TextureImporterShape.Texture2D;
+            importer.sRGBTexture         = false;   // distances, not colour
+            importer.mipmapEnabled       = false;
+            importer.npotScale           = TextureImporterNPOTScale.None;
+            importer.alphaSource         = TextureImporterAlphaSource.None;
+            importer.isReadable          = false;
+            importer.filterMode          = FilterMode.Point;
+            importer.wrapMode            = TextureWrapMode.Clamp;
+            importer.maxTextureSize      = 16384;
+            importer.textureCompression  = TextureImporterCompression.Uncompressed;
+
+            foreach (string platform in new[] { "DefaultTexturePlatform", "Standalone" })
+            {
+                var s = importer.GetPlatformTextureSettings(platform);
+                s.overridden         = platform != "DefaultTexturePlatform";
+                s.maxTextureSize     = 16384;
+                s.format             = TextureImporterFormat.RFloat;
+                s.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SetPlatformTextureSettings(s);
+            }
+            importer.SaveAndReimport();
         }
 
-        map.filterMode = FilterMode.Point;
-        map.wrapMode   = TextureWrapMode.Clamp;
-        map.SetPixelData(distances, 0);
-        map.Apply(false, false);
+        var map = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if (map == null)
+        {
+            Debug.LogError($"[LevelSelectShadow] {path} was written but did not import as a texture. No shadow map set.");
+            return null;
+        }
+        if (map.width != size || map.format != TextureFormat.RFloat)
+            Debug.LogWarning($"[LevelSelectShadow] {path} imported as {map.width}×{map.height} {map.format}, " +
+                             $"not {size}×{size} RFloat — the shadows will be wrong. Check its import settings.", map);
 
-        if (fresh) AssetDatabase.CreateAsset(map, path);
-        else       EditorUtility.SetDirty(map);
-        AssetDatabase.SaveAssets();
+        // The old text .asset map of this level is replaced by the .exr: off to the Recycle Bin.
+        string oldPath = $"{Folder}/LevelSelectShadow_{sceneName}.asset";
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(oldPath) != null && AssetDatabase.MoveAssetToTrash(oldPath))
+            Debug.Log($"[LevelSelectShadow] Old text shadow map {oldPath} moved to the Recycle Bin — the .exr replaces it.");
+
         return map;
     }
 }

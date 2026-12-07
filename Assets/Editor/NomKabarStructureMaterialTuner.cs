@@ -765,7 +765,7 @@ public class NomKabarStructureMaterialTuner : EditorWindow, ITunerFollowsLevel
             }
         }
 
-        using (new EditorGUI.DisabledScope(list.arraySize >= RiverRunShadingSettings.MaxStoneTypes))
+        using (new EditorGUI.DisabledScope(list.arraySize >= RiverRunShadingSettings.MaxWorldStoneTypes))
         {
             if (GUILayout.Button("Add Stone " + RiverRunShadingSettings.StoneLetter(list.arraySize)))
                 _stoneListChange = +1;
@@ -1427,15 +1427,19 @@ public class NomKabarStructureMaterialTuner : EditorWindow, ITunerFollowsLevel
 
     /// <summary>A stone type's ticks: one per normal map group, in the groups' order.</summary>
     private void DrawStoneNormalDecalGroups(SerializedProperty ticked)
+        => DrawStoneNormalDecalGroupTicks(ticked, runShading);
+
+    /// <summary>The same ticks for a stone held anywhere — the Boat Material Tuner's — against <paramref name="shading"/>'s groups.</summary>
+    internal static void DrawStoneNormalDecalGroupTicks(SerializedProperty ticked, RiverRunShadingSettings shading)
     {
-        if (runShading.normalDecalGroups.Count == 0)
+        if (shading.normalDecalGroups.Count == 0)
         {
             EditorGUILayout.LabelField("No normal map groups yet — make one in Normal Map Decal " +
                                        "Groups, above.", EditorStyles.wordWrappedMiniLabel);
             return;
         }
 
-        foreach (var group in runShading.normalDecalGroups)
+        foreach (var group in shading.normalDecalGroups)
         {
             if (group == null) continue;
 
@@ -1713,8 +1717,12 @@ public class NomKabarStructureMaterialTuner : EditorWindow, ITunerFollowsLevel
     /// stone's own Intensity for it beside the tick.
     /// </summary>
     private void DrawStoneDecalGroups(SerializedProperty type)
+        => DrawStoneDecalGroupTicks(type, runShading);
+
+    /// <summary>The same ticks for a stone held anywhere — the Boat Material Tuner's — against <paramref name="shading"/>'s groups.</summary>
+    internal static void DrawStoneDecalGroupTicks(SerializedProperty type, RiverRunShadingSettings shading)
     {
-        if (runShading.decalGroups.Count == 0)
+        if (shading.decalGroups.Count == 0)
         {
             EditorGUILayout.LabelField("No decal groups yet — make one in Decal Groups, above.",
                                        EditorStyles.wordWrappedMiniLabel);
@@ -1731,7 +1739,7 @@ public class NomKabarStructureMaterialTuner : EditorWindow, ITunerFollowsLevel
             intensities.GetArrayElementAtIndex(intensities.arraySize - 1).floatValue = 1f;
         }
 
-        foreach (var group in runShading.decalGroups)
+        foreach (var group in shading.decalGroups)
         {
             if (group == null) continue;
 

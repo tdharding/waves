@@ -17,6 +17,7 @@
 #define INST_LIGHT_MAX 16
 
 float4 _InstLightPositions[INST_LIGHT_MAX]; // .xyz = world position, .w = radius
+float  _InstLightBrightness[INST_LIGHT_MAX];// each point's own brightness (1 = normal), × _InstLightIntensity
 float  _InstLightCount;
 float  _InstLightIntensity;                 // global brightness multiplier
 float  _InstLightFalloff;                   // 0..1: fraction of the radius that stays full before fading
@@ -67,8 +68,9 @@ void InstancedLights_float(
         InstancedLightPoint(WorldPos, n, _InstLightPositions[i].xyz, _InstLightPositions[i].w,
                             inner, radial, ndl);
 
-        light += radial * ndl;
-        prox  += radial;
+        float bright = _InstLightBrightness[i];
+        light += radial * ndl * bright;
+        prox  += radial       * bright;
     }
 
     Light     = light * _InstLightIntensity;

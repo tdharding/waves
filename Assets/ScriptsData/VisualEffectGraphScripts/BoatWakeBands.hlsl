@@ -56,6 +56,11 @@ float _BoatBandTailFade;
 float _BoatBandStrength;   // peak whiteness of a line; 0 = the effect is gone
 float _BoatBandCount;      // how many lines fill the family
 
+// How much of the trail is kept OUT of the lighting and shadow: 0 = all of it is lit and shadowed
+// with the water (as it always was), 1 = none of it. The water graph adds the ShadowFree share after
+// its shadow step. Pushed as 1 - the River Tuner's Shadow Amount, so a 0 left in it changes nothing.
+float _BoatBandShadowFree;
+
 // The window: flat-topped, so widening a line changes how much of the cycle is lit without also
 // brightening it. Same construction as WaveBands.
 float _BoatBandLineWidth;  // fraction of its cycle a line fills
@@ -241,6 +246,32 @@ void BoatWakeBands_half(
     float b;
     BoatWakeBands_float(WorldPos, b);
     Bands = (half)b;
+}
+
+// The same trail split in two for a graph that lights and shadows the water after the trail is
+// added (BranchWaterShader): Bands goes in where the trail always did, ShadowFree is added after the
+// shadow. Together they are the whole trail.
+void BoatWakeBandsSplit_float(
+    float3 WorldPos,
+    out float Bands,
+    out float ShadowFree)
+{
+    float b;
+    BoatWakeBands_float(WorldPos, b);
+    float free = saturate(_BoatBandShadowFree);
+    Bands      = b * (1.0 - free);
+    ShadowFree = b * free;
+}
+
+void BoatWakeBandsSplit_half(
+    half3 WorldPos,
+    out half Bands,
+    out half ShadowFree)
+{
+    float b, f;
+    BoatWakeBandsSplit_float(WorldPos, b, f);
+    Bands      = (half)b;
+    ShadowFree = (half)f;
 }
 
 #endif

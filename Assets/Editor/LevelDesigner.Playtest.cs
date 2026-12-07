@@ -110,7 +110,9 @@ public partial class LevelDesigner
             return;
         }
 
-        if (e.type == EventType.MouseDown && !_playtestCanvasRect.Contains(e.mousePosition))
+        // With the map undocked, every click in the designer's own window is off the map.
+        bool mapHere = !MapFloating || DrawingFloatingMap;
+        if (e.type == EventType.MouseDown && !(mapHere && _playtestCanvasRect.Contains(e.mousePosition)))
             CancelPlaytestPick("you clicked off the map");
     }
 
@@ -121,6 +123,7 @@ public partial class LevelDesigner
 
     private void RememberPlaytestCanvasRect()
     {
+        if (MapFloating && !DrawingFloatingMap) return;   // undocked: the map window keeps it
         if (Event.current.type == EventType.Repaint) _playtestCanvasRect = _canvasRect;
     }
 
@@ -191,6 +194,61 @@ public partial class LevelDesigner
 
         // Label under the hull, so it still reads when the start boat stands on the same node.
         DrawBoatMarker(world, forward, LevelSelectDesignerSettings.PlaytestBoatColour, "PLAYTEST", 6f);
+    }
+
+    // ── Live Boat: where the boat is right now, in Play ─────────────────────────
+
+    private static readonly Color LiveBoatColour = new Color(1f, 0.45f, 0.35f);
+    private const double LiveBoatRepaintSeconds = 1.0 / 20.0;
+
+    private Transform _liveBoat;
+    private bool      _liveBoatRepaintQueued;
+    private double    _liveBoatRepaintAt;
+
+    /// <summary>
+    /// In Play only: a third boat on the map, standing where the scene's boat is this moment and
+    /// facing the way it faces. The map redraws itself about 20 times a second while it does.
+    /// </summary>
+    private void DrawLiveBoat()
+    {
+        if (!EditorApplication.isPlaying) { _liveBoat = null; return; }
+        QueueLiveBoatRepaint();
+        if (Event.current.type != EventType.Repaint) return;
+
+        if (_liveBoat == null)
+        {
+            var control = FindAnyObjectByType<LevelSelectBoatControl>();
+            _liveBoat = control != null ? control.BoatTransform : null;
+            if (_liveBoat == null)
+            {
+                var go = FindPlayerBoat();
+                if (go != null) _liveBoat = go.transform;
+            }
+        }
+        if (_liveBoat == null) return;
+
+        Vector3 forward = _liveBoat.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude < 1e-6f) forward = Vector3.forward;
+
+        // Label further down than PLAYTEST's, so the two read apart when the boat sits on that node.
+        DrawBoatMarker(_liveBoat.position, forward.normalized, LiveBoatColour, "LIVE", 16f);
+    }
+
+    private void QueueLiveBoatRepaint()
+    {
+        if (_liveBoatRepaintQueued) return;
+        _liveBoatRepaintQueued = true;
+        _liveBoatRepaintAt     = EditorApplication.timeSinceStartup + LiveBoatRepaintSeconds;
+        EditorApplication.update += LiveBoatRepaintTick;
+    }
+
+    private void LiveBoatRepaintTick()
+    {
+        if (this != null && EditorApplication.timeSinceStartup < _liveBoatRepaintAt) return;
+        EditorApplication.update -= LiveBoatRepaintTick;
+        _liveBoatRepaintQueued = false;
+        if (this != null) Repaint();
     }
 }
 

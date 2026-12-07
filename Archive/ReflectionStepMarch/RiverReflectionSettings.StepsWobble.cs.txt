@@ -1,0 +1,22 @@
+// Slices of Assets/ScriptsData/LevelSelectScripts/RiverReflectionSettings.cs as they were before
+// 2026-12-04, verbatim. See README.md.
+
+    [Tooltip("How much the waves and ripples bend the reflection. 0 is a flat mirror; 1 follows " +
+             "the water's own surface; past 1 exaggerates it.")]
+    [Range(0f, 4f)] public float waveWobble = 1f;
+
+    [Tooltip("How many steps each water pixel takes along its reflected line of sight to find what " +
+             "it meets. More is finer edges and costs more.")]
+    [Range(4, 64)] public int steps = 24;
+
+    // Apply():
+        Shader.SetGlobalVector(ParamsId, new Vector4(strength, fadeDistance, blur, waveWobble));
+        Shader.SetGlobalVector(MarchId,  new Vector4(steps, shadowDarkness, edgeSoftness, 0f));
+
+    // TakeFromLight():
+        waveWobble     = light.reflectionWaveWobble;
+        steps          = light.reflectionSteps;
+
+    // CopyFrom():
+        waveWobble     = other.waveWobble;
+        steps          = other.steps;

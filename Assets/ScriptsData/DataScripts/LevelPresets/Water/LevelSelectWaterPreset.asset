@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: LevelSelectWaterPreset
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelectRiverWaterPreset
   edgeRipples:
-    overallSoftness: 1.213
-    strength: 2.34
+    overallSoftness: 5
+    strength: 6
     width: 0.904
-    softness: 7.23
+    softness: 1.73
     spacing: 0.14
     speed: 0
     reachPercent: 27.4
@@ -45,22 +45,32 @@ MonoBehaviour:
     grainAlphaInner: 0
     grainAlphaRadius: 2.83
     grainAlphaInnerSet: 1
-    waveBandStrength: 0.35
+    grainRippleRock: 0.24
+    grainRippleCarry: 0.29
+    grainRippleCarryCycle: 1.38
+    waveBandStrength: 0.22
     waveBandAngle: 48.3
     waveBandFrequency: 2.03
     waveBandSpeed: 1.174
     waveBandWidth: 0.89
-    waveBandSoftness: 1
+    waveBandSoftness: 0.179
     waveBandWaviness: 2.57
     waveBandWavinessScale: 0.12
-    waveBandMeanderStrength: 4
+    waveBandMeanderStrength: 4.8
     waveBandMeanderScale: 0.4
-    waveBandGrainStrength: 0.24
-    waveBandGrainSize: 0.02
-    waveBandBoatDistort: 0.91
-    waveBandBoatReach: 0.91
+    waveBandGrainStrength: 2.3
+    waveBandGrainSize: 0.33
+    waveBandBoatDistort: 4.3
+    waveBandBoatReach: 1.46
+    waveBandBoatSpread: 40
+    waveBandBoatAhead: 0.25
     waveBandBoatBevel: 1
     waveBandBoatScale: 3.29
+    waveBandDisturbStrength: 0.5
+    waveBandDisturbScale: 4.04
+    waveBandRippleRock: 0.41
+    waveBandRippleCarry: 0.22
+    waveBandRippleCarryCycle: 0.4
     waveBandBumpStrength: 11.87
     waveBandBumpShape:
       serializedVersion: 2
@@ -113,8 +123,8 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    rippleAreaUpBrightness: 0.33
-    rippleAreaDownBrightness: 0.15
+    rippleAreaUpBrightness: 1.6
+    rippleAreaDownBrightness: 0.58
     rippleAreaNormalStrength: 6.4
     rippleAreaNormalSoftness: 1
     rippleAreaShineMask1: {fileID: 2800000, guid: f556c5e981657434eaace5bdbda6a48b, type: 3}
@@ -124,8 +134,8 @@ MonoBehaviour:
     rippleAreaShineStrength: 0
     rippleAreaShineCrestWidth: 0
     distanceSoftenAmount: 1
-    distanceSoftenRadius: 4.39
-    distanceSoftenFeather: 7.3
+    distanceSoftenRadius: 0
+    distanceSoftenFeather: 75.8
     lowResStyle: 0
     blockSize: 0.01
     scatterGrain: 0.01
@@ -152,14 +162,14 @@ MonoBehaviour:
     fishGlowRadius: 0.61
     fishGlowIntensity: 1
   depth:
-    waterColour: {r: 0.5306604, g: 0.6191038, b: 0.7075472, a: 1}
+    waterColour: {r: 0.15806332, g: 0.30872187, b: 0.4528302, a: 1}
     depthStart: 4.18
     depth: 7.35
-    depthColour: {r: 0.29725882, g: 0.35396194, b: 0.3773585, a: 1}
-    depthOpacity: 1
+    depthColour: {r: 0, g: 0, b: 0, a: 1}
+    depthOpacity: 0.565
     shadowGradient:
       serializedVersion: 2
-      key0: {r: 0.036142915, g: 0.040964678, b: 0.0634505, a: 1}
+      key0: {r: 0.03502628, g: 0.07580401, b: 0.14465404, a: 1}
       key1: {r: 0.0627451, g: 0.19607843, b: 0.27058825, a: 1}
       key2: {r: 0, g: 0, b: 0, a: 0}
       key3: {r: 0, g: 0, b: 0, a: 0}
@@ -191,16 +201,16 @@ MonoBehaviour:
     lightGradient:
       serializedVersion: 2
       key0: {r: 0.06378301, g: 0.19641371, b: 0.27044016, a: 1}
-      key1: {r: 0.7329566, g: 0.8584906, b: 0.85723585, a: 1}
-      key2: {r: 0, g: 0, b: 0, a: 0}
+      key1: {r: 0.58621097, g: 0.7200635, b: 0.754717, a: 1}
+      key2: {r: 0.83333325, g: 0.96899223, b: 1, a: 0}
       key3: {r: 0, g: 0, b: 0, a: 0}
       key4: {r: 0, g: 0, b: 0, a: 0}
       key5: {r: 0, g: 0, b: 0, a: 0}
       key6: {r: 0, g: 0, b: 0, a: 0}
       key7: {r: 0, g: 0, b: 0, a: 0}
-      ctime0: 10466
-      ctime1: 36879
-      ctime2: 0
+      ctime0: 12179
+      ctime1: 56090
+      ctime2: 64127
       ctime3: 0
       ctime4: 0
       ctime5: 0
@@ -216,10 +226,12 @@ MonoBehaviour:
       atime7: 0
       m_Mode: 0
       m_ColorSpace: -1
-      m_NumColorKeys: 2
+      m_NumColorKeys: 3
       m_NumAlphaKeys: 2
     lightGradientSet: 1
   boatTrail:
+    overallStrength: 1
+    shadowAmount: 0.381
     capOffset: 0.02
     capWidth: -0.77
     beam: -0.26
@@ -245,14 +257,71 @@ MonoBehaviour:
     waveBandBevel: 1
     waveBandScale: 3.29
   reflections:
-    strength: 0.651
-    fadeDistance: 31
-    fadeCurve: 1.5
-    blur: 0
-    waveWobble: 0.98
-    steps: 64
-    lightFacing: 0.402
-    shadowDarkness: 0.221
-    angleFade: 0.022
-    shoreFade: 0.65
+    strength: 1
+    fadeDistance: 84.8
+    fadeCurve: 0.641
+    blur: 2.45
+    edgeSoftness: 3
+    lightFacing: 0
+    shadowDarkness: 0
+    colourBoost: 0.308
+    sky: 0.161
+    angleFade: 1
+    shoreFade: 1.45
+    waveBandCover: 0
+    waveBandCoverOuter: 0.498
+    waveBandBend: 2
+    waveBandBendShape:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 4.5951614
+        outSlope: 4.5951614
+        tangentMode: 34
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.09547405
+        value: 0.43871868
+        inSlope: 4.5951614
+        outSlope: -0.2951684
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.20230561
+        value: 0.40718538
+        inSlope: -0.2951684
+        outSlope: -0.4288517
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.60593206
+        value: 0.2340895
+        inSlope: -0.4288517
+        outSlope: 0.9822999
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.9590454
+        value: 0.5809527
+        inSlope: 0.9822999
+        outSlope: 0
+        tangentMode: 5
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    waveBandBendLimit: 0.117
+    waveBandBendGrain: 0.615
     takenFromLight: 1

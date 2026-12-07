@@ -193,8 +193,14 @@ public static class PresetEditing
                                                          p => RendererTuner.Open((RendererPreset)p)),
             [typeof(LevelSelectBoatControlPreset)]    = ("in the Boat Control Tuner",
                                                          p => LevelSelectBoatControlTuner.Open((LevelSelectBoatControlPreset)p)),
+            [typeof(LevelSelectSonarPreset)]          = ("in the Sonar Tuner",
+                                                         p => LevelSelectSonarTuner.Open((LevelSelectSonarPreset)p)),
             [typeof(FogMap)]                          = ("in the Fog Map window",
                                                          p => FogMapWindow.Open((FogMap)p)),
+            [typeof(SoulFishPreset)]                  = ("in the Soul Fish Material Tuner",
+                                                         p => SoulFishMaterialTuner.Open((SoulFishPreset)p)),
+            [typeof(BoatMaterialPreset)]              = ("in the Boat Material Tuner",
+                                                         p => BoatMaterialTuner.Open((BoatMaterialPreset)p)),
         };
 
     /// <summary>True when some window edits presets of this kind.</summary>

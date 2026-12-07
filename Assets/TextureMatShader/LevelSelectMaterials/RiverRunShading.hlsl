@@ -1447,10 +1447,17 @@ float RiverRunHalfLambert(float3 n, float3 worldPos, float3 lightPos, float stre
 
 // How the stone is shaped by light: by the made-up light (LevelSelectLight), with the street
 // lights added on the faces turned to them.
+// A shader that includes this file can light the stone by its own lamps instead, by defining
+// RIVER_RUN_LAMPS(worldPos, n, lamps) first — the boat does, to leave out its soul fish's own
+// lamp (LevelSelectBoatShading.hlsl).
 float RiverRunLight(float3 n, float3 worldPos)
 {
     float lamps, lampsNear;
+#ifdef RIVER_RUN_LAMPS
+    RIVER_RUN_LAMPS(worldPos, n, lamps);
+#else
     InstancedLights_float(worldPos, n, lamps, lampsNear);
+#endif
     return RiverRunHalfLambert(n, worldPos, _LevelSelectLightPosition.xyz, _LevelSelectLightStrength)
          + lamps * _RiverRunLampLight;
 }
@@ -1465,8 +1472,11 @@ float RiverRunAboveWater(float4 seamData, float3 worldPos)
     return seamData.w + _RiverRunWaterDepth;
 }
 
-// The stone before the boat's light is added — everything RiverRunShading_float hands back.
-void RiverRunShadeStone(
+// The stone before the boat's light is added — everything RiverRunShading_float hands back, and
+// Unlit: Colour as it would be with the light at a flat 1 (the decals, seams, waterline and grain,
+// with no light on them) — for a light of its own laid on after the shadow (the boat's soul light,
+// LevelSelectBoatShading.hlsl).
+void RiverRunShadeStoneWithUnlit(
     float4 SeamData,
     float3 WorldNormal,
     float3 WorldPos,
@@ -1483,7 +1493,8 @@ void RiverRunShadeStone(
     out float4 DecalsAbove,
     out float3 DecalsAboveKeep,
     out float3 Normal,
-    out float  UnderWater)
+    out float  UnderWater,
+    out float3 Unlit)
 {
     // Up here, before the early way out a piece with no seam data takes: such a piece does not know
     // where the water is, so it counts as above it.
@@ -1583,6 +1594,7 @@ void RiverRunShadeStone(
     float seamMask = RiverRunSeamMask(patternPos, patternN, toSeam, seamExtent);
 
     Colour    = stone * Light * grain;
+    Unlit     = stone * grain;
     Tint      = seams.rgb;
     Blend     = 0.0;
     Seam      = 0.0;
@@ -1635,6 +1647,7 @@ void RiverRunShadeStone(
     float3 waterTint = _RiverRunWaterlineColour.rgb;
     Colour = lerp(RiverRunDecalBlendOnto(stone * Light, seamLayer, seamMode), waterTint, Waterline)
            * grain;
+    Unlit  = lerp(RiverRunDecalBlendOnto(stone, seamLayer, seamMode), waterTint, Waterline) * grain;
 
     // The same lines over the decals above the lighting, on only what the decals take the place
     // of, 1 - keep: the lit stone under them already carries the lines — and a seam crossing half
@@ -1653,6 +1666,7 @@ void RiverRunShadeStone(
     if (_RiverRunSeamsAboveLight > 0.5)
     {
         Colour      = lerp(stone * Light, waterTint, Waterline) * grain;
+        Unlit       = lerp(stone, waterTint, Waterline) * grain;
         DecalsAbove = float4(lerp(decalsAbove.rgb, waterTint * aboveShare, Waterline) * grain,
                              decalsAbove.a);
 
@@ -1664,6 +1678,32 @@ void RiverRunShadeStone(
                                  seamOver + DecalsAbove.a * (1.0 - seamOver));
         DecalsAboveKeep = aboveKeep * seamKeep;
     }
+}
+
+// The stone before the boat's light is added — everything RiverRunShading_float hands back.
+void RiverRunShadeStone(
+    float4 SeamData,
+    float3 WorldNormal,
+    float3 WorldPos,
+    float3 BaseColour,
+    float2 GrainUV,
+    float4 FaceData,
+    float4 GradientData,
+    out float3 Colour,
+    out float3 Tint,
+    out float  Blend,
+    out float  Seam,
+    out float  Waterline,
+    out float  Light,
+    out float4 DecalsAbove,
+    out float3 DecalsAboveKeep,
+    out float3 Normal,
+    out float  UnderWater)
+{
+    float3 unlit;
+    RiverRunShadeStoneWithUnlit(SeamData, WorldNormal, WorldPos, BaseColour, GrainUV, FaceData, GradientData,
+                                Colour, Tint, Blend, Seam, Waterline, Light, DecalsAbove, DecalsAboveKeep,
+                                Normal, UnderWater, unlit);
 }
 
 // Light     : 1 square on to the light, 0 turned right away from it, and flat 1 when the light is

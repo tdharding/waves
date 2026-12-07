@@ -269,6 +269,7 @@ public class GizmoManagerWindow : EditorWindow
         bool newDesignerOverlay = GUILayout.Toggle(LevelSelectDesignerOverlay.Shown, new GUIContent("Designer Overlay",
             "Select a piece the Level Designer generated to see the name of each of its bits " +
             "written on it. A piece generated before this existed shows nothing until it is generated again. " +
+            "Whatever is picked on a designer's map with the Select tool gets a white line round it. " +
             "Also shows the Lighting window's Lit Areas — their circles and lines to the light — and, for whatever " +
             "is selected in a designer, where the features on it will go before GENERATE: a wall node's archway, " +
             "porthole, Destruction hole, column, tower base, face and carving (all of a selected wall's nodes), " +
@@ -280,6 +281,29 @@ public class GizmoManagerWindow : EditorWindow
             "Environment Designer is drawn brighter, with its label."),
             EditorStyles.toolbarButton, GUILayout.Width(104));
         if (newInfluence != SceneViewCameraInfluenceGizmos.Shown) SceneViewCameraInfluenceGizmos.Shown = newInfluence;
+        // TEMP — Show Fill (2026-12-06): the boat light's Reflection Fill on the water, red where it
+        // is laid on, blue the pool; logs [ReflFill]. Remove once Reflection Fill shows.
+        bool newShowFill = GUILayout.Toggle(RiverReflectionSettings.ShowFill, new GUIContent("Show Fill",
+            "TEMP — paints the water by the boat light's Reflection Fill: red where it is laid on, blue the " +
+            "pool it would fill. Logs [ReflFill] every 2 s while on."),
+            EditorStyles.toolbarButton, GUILayout.Width(62));
+        if (newShowFill != RiverReflectionSettings.ShowFill)
+        {
+            RiverReflectionSettings.ShowFill = newShowFill;
+            RiverReflectionSettings.PushDebug();
+            SceneView.RepaintAll();
+        }
+        // TEMP — Boat Light view (2026-12-06): what the LS boat's stone gets of the scene's light.
+        // Remove once the boat's missing scene lighting is found.
+        int newBoatView = EditorGUILayout.Popup(BoatMaterialPreset.DebugView,
+            new[] { "Boat View: Off", "Boat View: Baked Shadow", "Boat View: Stone", "Boat View: Light" },
+            EditorStyles.toolbarDropDown, GUILayout.Width(150));
+        if (newBoatView != BoatMaterialPreset.DebugView)
+        {
+            BoatMaterialPreset.DebugView = newBoatView;
+            BoatMaterialPreset.PushDebugView();
+            SceneView.RepaintAll();
+        }
         if (GUILayout.Button("Refresh", EditorStyles.toolbarButton, GUILayout.Width(55))) Refresh();
         EditorGUILayout.EndHorizontal();
 

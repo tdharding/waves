@@ -130,8 +130,34 @@ public class BoatWakeBandsController : MonoBehaviour
     bool    _hasPrev;
     float   _curvature;
 
+    // TEMP [WakeTrail] — why the trail doesn't show on the map. Remove once found.
+    float _wakeLogNext;
+    void WakeTrailLog(BoatTrailSettings t)
+    {
+        if (Time.realtimeSinceStartup < _wakeLogNext) return;
+        _wakeLogNext = Time.realtimeSinceStartup + 1f;
+
+        string under = "none";
+        if (boat != null && Physics.Raycast(boat.position + Vector3.up * 2f, Vector3.down, out var hit, 10f,
+                                            ~0, QueryTriggerInteraction.Collide))
+        {
+            var r = hit.collider.GetComponent<Renderer>();
+            under = $"'{hit.collider.name}' mat={(r != null && r.sharedMaterial != null ? r.sharedMaterial.name + " shader=" + r.sharedMaterial.shader.name : "-")}";
+        }
+        string src = t == null ? "own fields" : t == BoatTrailSettings.Live ? "tuner Live" : "world preset";
+        float speed01 = boatMovement != null ? boatMovement.Speed01 : levelSelectBoat != null ? levelSelectBoat.Speed01 : -1f;
+        Debug.Log($"[WakeTrail] obj='{name}' enabled={enabled} waterMat={(waterMaterial != null ? waterMaterial.name : "NULL")} " +
+                  $"boat={(boat != null ? boat.name : "NULL")} levelSelectBoat={(levelSelectBoat != null)} src={src} " +
+                  $"strength={(t != null ? t.strength : strength)} overall={(t != null ? t.overallStrength : 1f)} shadowAmount={(t != null ? t.shadowAmount : 1f)} count={(t != null ? t.count : count)} " +
+                  $"lineWidth={(t != null ? t.lineWidth : lineWidth)} wakeWidth={(t != null ? t.wakeWidth : wakeWidth)} " +
+                  $"len={(t != null ? t.minLength : minLength)}..{(t != null ? t.maxLength : maxLength)} speed01={speed01:F2} " +
+                  $"globalStrength={Shader.GetGlobalFloat("_BoatBandStrength")} globalLen={Shader.GetGlobalFloat("_BoatBandLength")} " +
+                  $"origin={Shader.GetGlobalVector("_BoatBandOrigin")} under={under}", this);
+    }
+
     void LateUpdate()
     {
+        WakeTrailLog(BoatTrailSettings.Current);   // TEMP [WakeTrail]
         if (waterMaterial == null || boat == null)
             return;
 
@@ -147,7 +173,11 @@ public class BoatWakeBandsController : MonoBehaviour
         float tMaxLength = t != null ? t.maxLength : maxLength;
         float tNoseFade  = t != null ? t.noseFade  : noseFade;
         float tTailFade  = t != null ? t.tailFade  : tailFade;
-        float tStrength  = t != null ? t.strength  : strength;
+        // Overall Strength scales the line's strength; Shadow Amount is the map's only (the water
+        // graph adds the shadow-free share after its shadow step) — inside a level it stays 0, so
+        // the whole trail goes in where it always did.
+        float tStrength  = t != null ? t.strength * t.overallStrength : strength;
+        float tShadowFree = t != null ? 1f - Mathf.Clamp01(t.shadowAmount) : 0f;
         float tCount     = t != null ? t.count     : count;
         float tLineWidth = t != null ? t.lineWidth : lineWidth;
         float tSoftness  = t != null ? t.softness  : softness;
@@ -203,6 +233,7 @@ public class BoatWakeBandsController : MonoBehaviour
 
         // Wave pattern
         Set("_BoatBandStrength",        tStrength);
+        Set("_BoatBandShadowFree",      tShadowFree);
         Set("_BoatBandCount",           tCount);
         Set("_BoatBandLineWidth",       tLineWidth);
         Set("_BoatBandSoftness",        tSoftness);

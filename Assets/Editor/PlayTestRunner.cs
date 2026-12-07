@@ -11,6 +11,7 @@ using Unity.Profiling.LowLevel.Unsafe;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Debug = UnityEngine.Debug;
 
 /// <summary>
@@ -29,7 +30,7 @@ using Debug = UnityEngine.Debug;
 static class PlayTestRunner
 {
     // ── The steps ────────────────────────────────────────────────────────────
-    struct Step { public string Name, Cue; public int Seconds; public Type Disable; }
+    struct Step { public string Name, Cue; public int Seconds; public Type Disable; public Action Off, On; }
 
     static readonly Step[] StandardSteps =
     {
@@ -52,11 +53,30 @@ static class PlayTestRunner
     /// the one whose absence takes the LateUpdate time away names itself. Switched off in play
     /// mode only, and switched back on after its step — exiting play mode would revert it anyway.
     /// </summary>
-    public static bool HuntMode
+    public static bool HuntMode => Mode == 1;
+
+    /// <summary>
+    /// Graphics hunt: sit still while each water part (reflections, Ripple Areas, bands, grain), the
+    /// water itself, post-processing and each renderer feature is switched off in turn, so the frame
+    /// rate each one costs shows. Water parts are switched off by overriding their shader globals
+    /// just before each camera draws; everything is put back after its step.
+    /// </summary>
+    public static bool GraphicsHunt => Mode == 2;
+
+    /// <summary>0 standard test, 1 LateUpdate hunt, 2 graphics hunt.</summary>
+    public static int Mode
     {
-        get => SessionState.GetBool("PlayTest.Hunt", false);
-        set => SessionState.SetBool("PlayTest.Hunt", value);
+        get => SessionState.GetInt("PlayTest.Mode", SessionState.GetBool("PlayTest.Hunt", false) ? 1 : 0);
+        set => SessionState.SetInt("PlayTest.Mode", Mathf.Clamp(value, 0, 2));
     }
+
+    static bool AnyHunt => Mode != 0;
+
+    // The graphics hunt runs uncapped: at a 60 fps cap every cheap enough step reads the same.
+    static int _savedVSync = -1, _savedTargetFps;
+    const int GraphicsSeconds = 10;
+    static Action _restoreStep;    // puts back what the current graphics step switched off
+    static Action _everyCamera;    // re-applies its shader global overrides before each camera draws
 
     static readonly Dictionary<Type, List<Behaviour>> _huntTargets = new();
     static readonly List<Behaviour> _disabled = new();
@@ -116,8 +136,26 @@ static class PlayTestRunner
         ("Editor",            "EditorLoop"),
     };
 
+    // A renderer feature is an asset, so a run cut short (a recompile mid-step) would leave it off.
+    // Its name is kept here while it is off, and switched back on after the reload.
+    const string KeyFeatureOff = "PlayTest.FeatureOff";
+
+    static void PutBackFeatureLeftOff()
+    {
+        string name = SessionState.GetString(KeyFeatureOff, "");
+        if (name.Length == 0) return;
+        foreach (var f in AllRendererFeatures())
+            if (f.name == name && !f.isActive)
+            {
+                f.SetActive(true);
+                Debug.Log($"[PlayTest] {name} was left off by a cut-short graphics hunt - switched back on.");
+            }
+        SessionState.EraseString(KeyFeatureOff);
+    }
+
     static PlayTestRunner()
     {
+        EditorApplication.delayCall += PutBackFeatureLeftOff;
         EditorApplication.update += Tick;
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
     }
@@ -161,7 +199,7 @@ static class PlayTestRunner
         _nextSample = now + 1.0;
 
         double t = now - _runStart;
-        if (HuntMode && Steps.Count == 0 && t >= SettleSeconds) BuildHuntSteps();
+        if (AnyHunt && Steps.Count == 0 && t >= SettleSeconds) { if (GraphicsHunt) BuildGraphicsSteps(); else BuildHuntSteps(); }
 
         int step = StepAt(t, out int remaining, out bool transition, out bool done);
 
@@ -180,7 +218,9 @@ static class PlayTestRunner
         }
 
         if (t < SettleSeconds)
-            CurrentCue = HuntMode
+            CurrentCue = GraphicsHunt
+                ? $"Get ready - the hunt starts in {remaining}s. Sit the boat ON the ripple waves, hide the Scene view, hands off."
+                : HuntMode
                 ? $"Get ready - the hunt starts in {remaining}s. Stop the boat and keep your hands off for the whole test."
                 : $"Get ready - the test starts in {remaining}s. Get the boat on the water.";
         else if (transition)
@@ -253,6 +293,12 @@ static class PlayTestRunner
     {
         RestoreDisabled();
         _appliedStep = step;
+        if (step >= 0 && step < Steps.Count && Steps[step].Off != null)
+        {
+            Steps[step].Off();
+            _restoreStep = Steps[step].On;
+            return;
+        }
         if (step < 0 || step >= Steps.Count || Steps[step].Disable == null) return;
         if (!_huntTargets.TryGetValue(Steps[step].Disable, out var list)) return;
         foreach (var b in list)
@@ -263,6 +309,219 @@ static class PlayTestRunner
     {
         foreach (var b in _disabled) if (b != null) b.enabled = true;
         _disabled.Clear();
+        var restore = _restoreStep;
+        _restoreStep = null;
+        _everyCamera = null;
+        try { restore?.Invoke(); }
+        catch (Exception e) { Debug.LogWarning($"[PlayTest] Putting a graphics step back failed: {e.Message}"); }
+    }
+
+    // ── Graphics hunt ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Shader globals held at "off" while a step runs. The water's settings push their globals every
+    /// frame, so the hold is re-applied just before each camera draws; the values found when the step
+    /// began are written back after it, in case something only pushes now and then.
+    /// </summary>
+    sealed class GlobalHold
+    {
+        readonly List<(int id, float v)> _floats = new();
+        readonly List<(int id, int c, float v)> _vectors = new();
+        readonly List<(int id, int c, float v)> _arrays = new();
+        readonly List<(int id, int c, float k)> _scales = new();
+        readonly Dictionary<int, float> _savedF = new();
+        readonly Dictionary<int, Vector4> _savedV = new();
+        readonly Dictionary<int, Vector4[]> _savedA = new();
+
+        public GlobalHold Float(string name, float v) { _floats.Add((Shader.PropertyToID(name), v)); return this; }
+        public GlobalHold Vector(string name, int c, float v) { _vectors.Add((Shader.PropertyToID(name), c, v)); return this; }
+        /// <summary>Component <paramref name="c"/> of every entry of a global vector array.</summary>
+        public GlobalHold Array(string name, int c, float v) { _arrays.Add((Shader.PropertyToID(name), c, v)); return this; }
+        /// <summary>Component <paramref name="c"/> of a global vector times <paramref name="k"/>, from its value when the step began.</summary>
+        public GlobalHold Scale(string name, int c, float k) { _scales.Add((Shader.PropertyToID(name), c, k)); return this; }
+        public GlobalHold And(GlobalHold o)
+        {
+            _floats.AddRange(o._floats); _vectors.AddRange(o._vectors); _arrays.AddRange(o._arrays); _scales.AddRange(o._scales);
+            return this;
+        }
+
+        public void Save()
+        {
+            foreach (var (id, _) in _floats) _savedF[id] = Shader.GetGlobalFloat(id);
+            foreach (var (id, _, _) in _vectors) _savedV[id] = Shader.GetGlobalVector(id);
+            foreach (var (id, _, _) in _scales) _savedV[id] = Shader.GetGlobalVector(id);
+            foreach (var (id, _, _) in _arrays)
+            {
+                var a = Shader.GetGlobalVectorArray(id);
+                if (a != null) _savedA[id] = (Vector4[])a.Clone();
+            }
+        }
+
+        public void Apply()
+        {
+            foreach (var (id, v) in _floats) Shader.SetGlobalFloat(id, v);
+            foreach (var (id, c, v) in _vectors)
+            {
+                var x = Shader.GetGlobalVector(id);
+                x[c] = v;
+                Shader.SetGlobalVector(id, x);
+            }
+            foreach (var (id, c, k) in _scales)
+            {
+                var x = Shader.GetGlobalVector(id);
+                x[c] = _savedV[id][c] * k;
+                Shader.SetGlobalVector(id, x);
+            }
+            foreach (var (id, c, v) in _arrays)
+            {
+                var a = Shader.GetGlobalVectorArray(id);
+                if (a == null) continue;
+                for (int i = 0; i < a.Length; i++) { var x = a[i]; x[c] = v; a[i] = x; }
+                Shader.SetGlobalVectorArray(id, a);   // same length as pushed: the length locks on first publish
+            }
+        }
+
+        public void Restore()
+        {
+            foreach (var kv in _savedF) Shader.SetGlobalFloat(kv.Key, kv.Value);
+            foreach (var kv in _savedV) Shader.SetGlobalVector(kv.Key, kv.Value);
+            foreach (var kv in _savedA) Shader.SetGlobalVectorArray(kv.Key, kv.Value);
+        }
+    }
+
+    static GlobalHold Reflections()   => new GlobalHold().Vector("_LevelSelectReflectionParams", 0, 0f)   // Strength
+                                                         .Vector("_LevelSelectReflectionSky", 0, 0f);     // Sky amount
+    static GlobalHold RippleSoftness() => new GlobalHold().Array("_RiverRippleAreaB", 3, 0f);           // Normal Softness
+    static GlobalHold RippleAreas()   => new GlobalHold().Float("_RiverRippleAreaCount", 0f);
+    static GlobalHold RippleMovement() => new GlobalHold().Float("_RiverEdgeRippleGrainRippleRock", 0f)
+                                                          .Float("_RiverEdgeRippleGrainRippleCarry", 0f)
+                                                          .Float("_RiverWaveBandRippleRock", 0f)
+                                                          .Float("_RiverWaveBandRippleCarry", 0f);
+    static GlobalHold WaveBands()     => new GlobalHold().Float("_RiverWaveBandStrength", 0f);
+    static GlobalHold WaterGrain()    => new GlobalHold().Float("_RiverEdgeRippleGrainStrength", 0f);
+
+    static Step HoldStep(string name, GlobalHold hold) => new Step
+    {
+        Name = name, Seconds = HuntSeconds, Cue = $"Graphics hunt - hands off. {name}.",
+        Off = () => { hold.Save(); hold.Apply(); _everyCamera = hold.Apply; },
+        On  = hold.Restore,
+    };
+
+    static readonly string[] WaterShaderNames = { "BranchWaterShader", "Circular Wave Displacement" };
+
+    /// <summary>
+    /// The off steps, each between two baselines: anything that drifts over the run (the card's clock
+    /// rising, the camera settling) then shows in the baselines instead of in a step's saving.
+    /// </summary>
+    static void BuildGraphicsSteps()
+    {
+        var offSteps = new List<Step>();
+        AddGraphicsOffSteps(offSteps);
+        Step Baseline() => new Step { Name = "Baseline", Seconds = GraphicsSeconds,
+                                      Cue = "Graphics hunt - hands off. Baseline, everything on." };
+        Steps.Add(Baseline());
+        foreach (var off in offSteps)
+        {
+            var o = off;
+            o.Seconds = GraphicsSeconds;
+            Steps.Add(o);
+            Steps.Add(Baseline());
+        }
+    }
+
+    /// <summary>Graphics hunt over the reflection's own parts only.</summary>
+    public static bool ReflectionsOnly
+    {
+        get => SessionState.GetBool("PlayTest.ReflOnly", false);
+        set => SessionState.SetBool("PlayTest.ReflOnly", value);
+    }
+
+    static void AddReflectionOffSteps(List<Step> Steps)
+    {
+        Steps.Add(HoldStep("Reflections + reflected sky off", Reflections()));
+        Steps.Add(HoldStep("Reflected sky off", new GlobalHold().Vector("_LevelSelectReflectionSky", 0, 0f)));
+        Steps.Add(HoldStep("Edge Softness off", new GlobalHold().Vector("_LevelSelectReflectionMarch", 2, 0f)));
+        Steps.Add(HoldStep("Side pictures off", new GlobalHold().Vector("_LevelSelectReflectionSideParams", 3, 0f)));
+        Steps.Add(HoldStep("Wave Band Cover/Bend/Grain off", new GlobalHold()
+            .Vector("_LevelSelectReflectionWaveBands", 0, 0f).Vector("_LevelSelectReflectionWaveBands", 1, 0f)
+            .Vector("_LevelSelectReflectionWaveBands", 2, 0f).Vector("_LevelSelectReflectionBend", 1, 0f)));
+        Steps.Add(HoldStep("Fade Distance halved", new GlobalHold().Scale("_LevelSelectReflectionParams", 1, 0.5f)));
+        Steps.Add(HoldStep("Fade Distance quartered", new GlobalHold().Scale("_LevelSelectReflectionParams", 1, 0.25f)));
+    }
+
+    static void AddGraphicsOffSteps(List<Step> Steps)
+    {
+        if (ReflectionsOnly) { AddReflectionOffSteps(Steps); return; }
+
+        Steps.Add(HoldStep("Reflections + reflected sky off", Reflections()));
+        Steps.Add(HoldStep("Ripple Areas Normal Softness off", RippleSoftness()));
+        Steps.Add(HoldStep("Ripple Areas off", RippleAreas()));
+        Steps.Add(HoldStep("Ripple Movement off", RippleMovement()));
+        Steps.Add(HoldStep("Wave Bands off", WaveBands()));
+        Steps.Add(HoldStep("Water grain off", WaterGrain()));
+        Steps.Add(HoldStep("All of the above off", Reflections().And(RippleAreas()).And(RippleMovement())
+                                                                .And(WaveBands()).And(WaterGrain())));
+
+        // The water itself: every renderer drawn with a water shader.
+        var water = new List<Renderer>();
+        Steps.Add(new Step
+        {
+            Name = "Water hidden", Seconds = HuntSeconds, Cue = "Graphics hunt - hands off. Water hidden.",
+            Off = () =>
+            {
+                water.Clear();
+                foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                    if (r.enabled && r.sharedMaterials.Any(m => m != null && m.shader != null &&
+                                                                WaterShaderNames.Any(n => m.shader.name.Contains(n))))
+                    { r.enabled = false; water.Add(r); }
+                Debug.Log($"[PlayTest] Water hidden: {water.Count} renderers");
+            },
+            On = () => { foreach (var r in water) if (r != null) r.enabled = true; water.Clear(); },
+        });
+
+        // Post-processing on the main camera (depth of field, bloom, colour grading...).
+        Steps.Add(new Step
+        {
+            Name = "Post-processing off (main camera)", Seconds = HuntSeconds,
+            Cue = "Graphics hunt - hands off. Post-processing off.",
+            Off = () => { var d = MainCameraData(); if (d != null) d.renderPostProcessing = false; },
+            On  = () => { var d = MainCameraData(); if (d != null) d.renderPostProcessing = true; },
+        });
+
+        // Each renderer feature that is on, on every renderer the pipeline asset lists.
+        foreach (var f in ActiveRendererFeatures())
+        {
+            var feature = f;
+            Steps.Add(new Step
+            {
+                Name = $"Renderer feature off: {feature.name}", Seconds = HuntSeconds,
+                Cue = $"Graphics hunt - hands off. {feature.name} off.",
+                Off = () => { SessionState.SetString(KeyFeatureOff, feature.name); feature.SetActive(false); },
+                On  = () => { feature.SetActive(true); SessionState.EraseString(KeyFeatureOff); },
+            });
+        }
+
+    }
+
+    static UniversalAdditionalCameraData MainCameraData()
+    {
+        var cam = Camera.main;
+        return cam != null ? cam.GetComponent<UniversalAdditionalCameraData>() : null;
+    }
+
+    static List<ScriptableRendererFeature> ActiveRendererFeatures() => AllRendererFeatures().Where(f => f.isActive).ToList();
+
+    static List<ScriptableRendererFeature> AllRendererFeatures()
+    {
+        var result = new List<ScriptableRendererFeature>();
+        if (GraphicsSettings.currentRenderPipeline is not UniversalRenderPipelineAsset urp) return result;
+        var field = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field?.GetValue(urp) is not ScriptableRendererData[] list) return result;
+        foreach (var data in list)
+            if (data != null)
+                foreach (var f in data.rendererFeatures)
+                    if (f != null && !result.Contains(f)) result.Add(f);
+        return result;
     }
 
     static int TotalSeconds =>SettleSeconds + Steps.Sum(s => s.Seconds) + TransitionSeconds * (Steps.Count - 1);
@@ -283,16 +542,24 @@ static class PlayTestRunner
         _totals.Clear(); _renders.Clear(); _stepOfTime.Clear();
         DisposeRecorders();
         _recordersStarted = false;
-        Steps = HuntMode ? new List<Step>() : StandardSteps.ToList();
+        Steps = AnyHunt ? new List<Step>() : StandardSteps.ToList();
         _huntTargets.Clear(); _disabled.Clear(); _appliedStep = -1;
+        _restoreStep = null; _everyCamera = null;
 
         File.WriteAllText(_csvPath,
             "time,step,fps,frameMs," + string.Join(",", EngineMarkers.Select(m => m.label)) +
             ",sceneRenders,gameRenders,previewRenders,otherRenders\n");
 
         RenderPipelineManager.beginCameraRendering += OnCamera;
+        if (GraphicsHunt)
+        {
+            _savedVSync = QualitySettings.vSyncCount;
+            _savedTargetFps = Application.targetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+        }
         // The hunt's length is not known until its scripts are found; the logger is stopped at Finish.
-        StartGpuLogger(HuntMode ? 900 : TotalSeconds + 15);
+        StartGpuLogger(AnyHunt ? 900 : TotalSeconds + 15);
     }
 
     static void StartRecorders()
@@ -344,6 +611,7 @@ static class PlayTestRunner
         };
         _renders.TryGetValue(kind, out int n);
         _renders[kind] = n + 1;
+        _everyCamera?.Invoke();
     }
 
     static double SumMs(ProfilerRecorder r, out int count)
@@ -373,7 +641,8 @@ static class PlayTestRunner
         }
 
         string time = DateTime.Now.ToString("HH:mm:ss");
-        string stepName = step < 0 ? "settle" : excluded ? "transition" : Steps[step].Name;
+        // No commas: the name is a column of the CSV.
+        string stepName = step < 0 ? "settle" : excluded ? "transition" : Steps[step].Name.Replace(',', ';');
         _stepOfTime[time] = excluded || step < 0 ? -1 : step;
 
         var inv = CultureInfo.InvariantCulture;
@@ -407,7 +676,8 @@ static class PlayTestRunner
     // ── Graphics chip, from Windows ─────────────────────────────────────────
     const string GpuScript = @"param($unityPid, $out, $seconds)
 $cores = [Environment]::ProcessorCount
-'time,cpuPct,gpuPct' | Out-File $out -Encoding ascii
+'time,cpuPct,gpuPct,gpuMHz,gpuWatts,gpuC' | Out-File $out -Encoding ascii
+$smi = (Get-Command nvidia-smi -ErrorAction SilentlyContinue)
 $end = (Get-Date).AddSeconds([int]$seconds)
 while ((Get-Date) -lt $end) {
   $p = Get-Process -Id $unityPid -ErrorAction SilentlyContinue
@@ -417,7 +687,14 @@ while ((Get-Date) -lt $end) {
   $p.Refresh()
   $cpu = ($p.TotalProcessorTime.TotalMilliseconds - $t0) / ((Get-Date) - $w0).TotalMilliseconds / $cores * 100
   $g = 0; foreach ($x in $s) { $g += $x.CookedValue }
-  [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0},{1:0.0},{2:0.0}', (Get-Date -Format 'HH:mm:ss'), $cpu, $g) | Out-File $out -Append -Encoding ascii
+  $mhz = -1; $watts = -1; $temp = -1
+  if ($smi) {
+    $q = (& nvidia-smi --query-gpu=clocks.gr,power.draw,temperature.gpu --format=csv,noheader,nounits 2>$null | Select-Object -First 1)
+    if ($q) { $v = $q.Split(','); [double]::TryParse($v[0].Trim(), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$mhz) | Out-Null
+              if ($v.Length -gt 1) { [double]::TryParse($v[1].Trim(), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$watts) | Out-Null }
+              if ($v.Length -gt 2) { [double]::TryParse($v[2].Trim(), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$temp) | Out-Null } }
+  }
+  [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0},{1:0.0},{2:0.0},{3:0},{4:0.0},{5:0}', (Get-Date -Format 'HH:mm:ss'), $cpu, $g, $mhz, $watts, $temp) | Out-File $out -Append -Encoding ascii
 }";
 
     static void StartGpuLogger(int seconds)
@@ -454,6 +731,25 @@ while ((Get-Date) -lt $end) {
         return result;
     }
 
+    /// <summary>The graphics card's clock (MHz) and power (W) per step, from nvidia-smi; none when it isn't there.</summary>
+    static Dictionary<int, (double mhz, double watts, double temp, int n)> ReadClockPerStep()
+    {
+        var result = new Dictionary<int, (double, double, double, int)>();
+        if (!File.Exists(_gpuPath)) return result;
+        foreach (var line in File.ReadAllLines(_gpuPath).Skip(1))
+        {
+            var parts = line.Trim().Split(',');
+            if (parts.Length < 5 || !_stepOfTime.TryGetValue(parts[0], out int step) || step < 0) continue;
+            if (!double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double mhz) || mhz < 0) continue;
+            double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double watts);
+            double temp = 0;
+            if (parts.Length > 5) double.TryParse(parts[5], NumberStyles.Float, CultureInfo.InvariantCulture, out temp);
+            result.TryGetValue(step, out var acc);
+            result[step] = (acc.Item1 + mhz, acc.Item2 + watts, acc.Item3 + temp, acc.Item4 + 1);
+        }
+        return result;
+    }
+
     // ── Finish ───────────────────────────────────────────────────────────────
     static void Finish(string how)
     {
@@ -461,6 +757,12 @@ while ((Get-Date) -lt $end) {
         SessionState.SetBool(KeyArmed, false);
         RenderPipelineManager.beginCameraRendering -= OnCamera;
         RestoreDisabled();
+        if (_savedVSync >= 0)
+        {
+            QualitySettings.vSyncCount = _savedVSync;
+            Application.targetFrameRate = _savedTargetFps;
+            _savedVSync = -1;
+        }
 
         try { if (_gpuProcess != null && !_gpuProcess.HasExited) _gpuProcess.Kill(); } catch { }
         _gpuProcess = null;
@@ -470,6 +772,7 @@ while ((Get-Date) -lt $end) {
         var sb = new StringBuilder();
         sb.AppendLine($"PLAY MODE TEST  {_stamp}  ({how})");
         sb.AppendLine($"per-second log: {Path.GetFileName(_csvPath)}   graphics chip: {Path.GetFileName(_gpuPath)}");
+        sb.AppendLine($"game view {Screen.width}x{Screen.height}   graphics: {SystemInfo.graphicsDeviceName}");
         int scriptRecs = _recs.Count(r => r.Script);
         sb.AppendLine(scriptRecs > 0
             ? $"individual scripts watched: {scriptRecs}"
@@ -477,6 +780,7 @@ while ((Get-Date) -lt $end) {
         sb.AppendLine();
 
         if (HuntMode) AppendHuntTable(sb, gpu);
+        if (GraphicsHunt) AppendGraphicsTable(sb, gpu, ReadClockPerStep());
 
         for (int i = 0; i < Steps.Count; i++)
         {
@@ -561,6 +865,43 @@ while ((Get-Date) -lt $end) {
         sb.AppendLine();
     }
 
+    /// <summary>
+    /// One line per graphics step: frame rate, frame time, and how many ms per frame switching that
+    /// part off saved against the two baselines. When the graphics chip is the limit, frame time is
+    /// the chip's time, so "saved" is what that part costs on the chip.
+    /// </summary>
+    static void AppendGraphicsTable(StringBuilder sb, Dictionary<int, (double cpu, double gpu, int n)> gpu,
+                                    Dictionary<int, (double mhz, double watts, double temp, int n)> clock)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        double Ms(int i) => i >= 0 && i < Steps.Count && _totals.TryGetValue(i, out var t) && t.Frames > 0
+            ? 1000.0 * t.Seconds / t.Frames : double.NaN;
+
+        sb.AppendLine("GRAPHICS HUNT  (sitting still, uncapped; frame time from the frame rate)");
+        sb.AppendLine("  saved = the two baselines either side, averaged, minus the step");
+        sb.AppendLine($"  {"step",-52} {"fps",6} {"ms",7} {"saved",7} {"chip %",7} {"MHz",6} {"W",6} {"°C",4}");
+        for (int i = 0; i < Steps.Count; i++)
+        {
+            double ms = Ms(i);
+            if (double.IsNaN(ms)) { sb.AppendLine($"  {Steps[i].Name,-52} not reached"); continue; }
+            var t = _totals[i];
+            string saved = "";
+            if (Steps[i].Off != null)
+            {
+                var near = new[] { Ms(i - 1), Ms(i + 1) }.Where(x => !double.IsNaN(x)).ToList();
+                if (near.Count > 0) saved = (near.Average() - ms).ToString("0.0", inv);
+            }
+            string chip = gpu.TryGetValue(i, out var g) && g.n > 0 ? (g.gpu / g.n).ToString("0", inv) : "-";
+            string mhz  = clock.TryGetValue(i, out var c) && c.n > 0 ? (c.mhz / c.n).ToString("0", inv) : "-";
+            string w    = clock.TryGetValue(i, out var c2) && c2.n > 0 ? (c2.watts / c2.n).ToString("0.0", inv) : "-";
+            string temp = clock.TryGetValue(i, out var c3) && c3.n > 0 ? (c3.temp / c3.n).ToString("0", inv) : "-";
+            string name = Steps[i].Off == null ? "  baseline" : Steps[i].Name;
+            sb.AppendLine($"  {name,-52} {((double)t.Frames / t.Seconds).ToString("0.0", inv),6} " +
+                          $"{ms.ToString("0.0", inv),7} {saved,7} {chip,7} {mhz,6} {w,6} {temp,4}");
+        }
+        sb.AppendLine();
+    }
+
     // ── Cues ─────────────────────────────────────────────────────────────────
     static void Cue(string text)
     {
@@ -584,10 +925,21 @@ public class PlayTestWindow : EditorWindow
     {
         EditorGUILayout.LabelField("Play mode performance test", EditorStyles.boldLabel);
         using (new EditorGUI.DisabledScope(PlayTestRunner.Armed))
-            PlayTestRunner.HuntMode = GUILayout.Toolbar(PlayTestRunner.HuntMode ? 1 : 0,
-                                                        new[] { "Standard test", "LateUpdate hunt" }) == 1;
+            PlayTestRunner.Mode = GUILayout.Toolbar(PlayTestRunner.Mode,
+                                                    new[] { "Standard test", "LateUpdate hunt", "Graphics hunt" });
+        if (PlayTestRunner.GraphicsHunt)
+            using (new EditorGUI.DisabledScope(PlayTestRunner.Armed))
+                PlayTestRunner.ReflectionsOnly = EditorGUILayout.ToggleLeft(
+                    new GUIContent("Reflections only", "Sky, Edge Softness, side pictures, Wave Band Cover/Bend and a shorter Fade Distance, each in turn."),
+                    PlayTestRunner.ReflectionsOnly);
 
-        EditorGUILayout.HelpBox(PlayTestRunner.HuntMode
+        EditorGUILayout.HelpBox(PlayTestRunner.GraphicsHunt
+            ? "Press Start, enter play mode, sit the boat on the ripple waves, hide the Scene view and " +
+              "keep your hands off. Reflections, Ripple Areas, Wave Bands, grain, the whole water, " +
+              "post-processing and each renderer feature are switched off for 10s in turn, each between " +
+              "two baselines, with the frame rate uncapped; the summary shows how many ms each one " +
+              "costs and the card's clock. Everything is put back after its step."
+            : PlayTestRunner.HuntMode
             ? "Press Start, then enter play mode, stop the boat and keep your hands off. Every script " +
               "with a LateUpdate is switched off for 15s in turn, between two baselines, and the " +
               "summary names which one takes the LateUpdate time away. Switched back on after each " +

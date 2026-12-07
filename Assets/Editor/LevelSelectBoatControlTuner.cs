@@ -76,6 +76,7 @@ public class LevelSelectBoatControlTuner : EditorWindow, ITunerFollowsLevel
         _so = new SerializedObject(working);
         Undo.undoRedoPerformed += OnUndoRedo;
         EditorApplication.update += RemindToSave;
+        EditorApplication.update += RepaintSpeed;
         TakeOver();
     }
 
@@ -83,6 +84,7 @@ public class LevelSelectBoatControlTuner : EditorWindow, ITunerFollowsLevel
     {
         Undo.undoRedoPerformed -= OnUndoRedo;
         EditorApplication.update -= RemindToSave;
+        EditorApplication.update -= RepaintSpeed;
         HandBack();
     }
 
@@ -123,6 +125,31 @@ public class LevelSelectBoatControlTuner : EditorWindow, ITunerFollowsLevel
         }
     }
 
+    // In play mode the speed readout at the top is redrawn ~10 times a second.
+    private double _nextSpeedRepaint;
+    private LevelSelectBoatControl _speedBoat;
+
+    private void RepaintSpeed()
+    {
+        if (!EditorApplication.isPlaying) return;
+        double now = EditorApplication.timeSinceStartup;
+        if (now < _nextSpeedRepaint) return;
+        _nextSpeedRepaint = now + 0.1;
+        Repaint();
+    }
+
+    // The boat's current speed, shown at the top while the game runs.
+    private void DrawCurrentSpeed()
+    {
+        if (!EditorApplication.isPlaying) { _speedBoat = null; return; }
+        if (_speedBoat == null) _speedBoat = FindAnyObjectByType<LevelSelectBoatControl>();
+
+        string text = _speedBoat != null
+            ? $"Current Speed   {_speedBoat.CurrentSpeed:F2}"
+            : "Current Speed   no boat in play";
+        EditorGUILayout.LabelField(text, EditorStyles.boldLabel);
+    }
+
     private void OnUndoRedo()
     {
         _so?.Update();
@@ -152,6 +179,7 @@ public class LevelSelectBoatControlTuner : EditorWindow, ITunerFollowsLevel
                                          EditorStyles.toolbarButton, GUILayout.Width(80));
         }
 
+        DrawCurrentSpeed();
         DrawPresetRow();
 
         if (_so == null || _so.targetObject != working) _so = new SerializedObject(working);
@@ -196,6 +224,10 @@ public class LevelSelectBoatControlTuner : EditorWindow, ITunerFollowsLevel
         Section("Turn Lean", null);
         Field(nameof(LevelSelectBoatControlPreset.turnLeanAngle), "Turn Lean Angle");
         Field(nameof(LevelSelectBoatControlPreset.turnLeanTime),  "Turn Lean Time");
+
+        Section("Collision", null);
+        Field(nameof(LevelSelectBoatControlPreset.knockOffSpeed),  "Knock Off Speed");
+        Field(nameof(LevelSelectBoatControlPreset.knockOffChance), "Knock Off Chance (%)");
 
         EditorGUILayout.EndScrollView();
 

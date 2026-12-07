@@ -1,0 +1,20 @@
+// Slice of Assets/Editor/LevelSelectReflectionBaker.cs (CastRays) as it was before 2026-12-04,
+// verbatim. Any air closed below by the same mesh it opened from was taken for a hollow and filled.
+// See README.md.
+
+                        else if (inAir[i])
+                        {
+                            float gap      = exitHit[i].point.y - hit.point.y;
+                            bool  enclosed = hit.collider == exitHit[i].collider;
+                            if (gap >= MinGap && !enclosed)
+                            {
+                                hasGap[i]   = true;
+                                hasBelow[i] = true;
+                                underHit[i] = exitHit[i];
+                                belowHit[i] = hit;
+                                walking[i]  = false;
+                                continue;
+                            }
+                            inAir[i] = false;   // the inside of a hollow, or things touching: still the first thing
+                            depth[i] = 1;
+                        }

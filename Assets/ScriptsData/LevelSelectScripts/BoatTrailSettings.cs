@@ -17,6 +17,17 @@ using UnityEngine;
 [Serializable]
 public class BoatTrailSettings
 {
+    [TunerSection("Trail")]
+
+    [Tooltip("How strong the whole trail is — everything below scaled together. 1 = as set below; " +
+             "0 = no trail.")]
+    [Min(0f)] public float overallStrength = 1f;
+
+    [Tooltip("How much the lighting and shadows darken the trail. 1 = the trail is lit and shadowed " +
+             "with the water, as it always was, so in shadow it goes dark; 0 = it stays white " +
+             "whatever the light.")]
+    [Range(0f, 1f)] public float shadowAmount = 1f;
+
     [TunerSection("Mask Shape")]
 
     [Tooltip("Slides the cap's front edge along the boat's forward axis. Positive is toward the bow.")]
@@ -152,6 +163,9 @@ public class BoatTrailSettings
         maxLength = other.maxLength;
         noseFade  = other.noseFade;
         tailFade  = other.tailFade;
+
+        overallStrength = other.overallStrength;
+        shadowAmount    = other.shadowAmount;
 
         strength        = other.strength;
         count           = other.count;

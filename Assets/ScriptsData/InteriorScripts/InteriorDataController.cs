@@ -89,6 +89,7 @@ public class InteriorDataController : MonoBehaviour, ILevelScene
     }
 
     static readonly int BoatLightCentreId = Shader.PropertyToID("_LevelSelectBoatPosition");
+    static readonly int BoatLightSoulId   = Shader.PropertyToID("_LevelSelectBoatLightCentre");
 
     /// <summary>
     /// Where the boat's light on the stone is centred — the job LevelSelectBoatToShaders does on the
@@ -98,7 +99,12 @@ public class InteriorDataController : MonoBehaviour, ILevelScene
     private void LateUpdate()
     {
         if (gameplayBoat != null && gameplayBoat.activeInHierarchy)
-            Shader.SetGlobalVector(BoatLightCentreId, gameplayBoat.transform.position);
+        {
+            Vector3 at = gameplayBoat.transform.position;
+            Shader.SetGlobalVector(BoatLightCentreId, at);
+            // The light's own centre (on the map, the soul's) — here simply the boat, fully lit.
+            Shader.SetGlobalVector(BoatLightSoulId, new Vector4(at.x, at.y, at.z, 1f));
+        }
     }
 
     /// <summary>

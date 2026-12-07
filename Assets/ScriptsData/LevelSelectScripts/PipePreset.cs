@@ -1,17 +1,13 @@
 using UnityEngine;
 
 /// <summary>
-/// A pipe's settings as one — its height, thicknesses, ring and whether it is a Soul Juice Pipe —
-/// the part a pipe preset saves. Each node's own height, thickness, hub and socket link stay on
-/// the pipe, as do Occlusion and where it runs.
+/// A pipe's settings as one — its thicknesses, ring and whether it is a Soul Juice Pipe — the part
+/// a pipe preset saves. The pipe's Height, each node's own height, thickness, hub and socket link
+/// stay on the pipe, as do Occlusion and where it runs.
 /// </summary>
 [System.Serializable]
 public class PipeSettings
 {
-    [Tooltip("How far the pipe's centre line stands above the ground under each node that doesn't " +
-             "override it. Below 0 sinks it.")]
-    public float height = 0.5f;
-
     [Tooltip("Ticked, Height counts up from the ground under each node, so the pipe rises and falls " +
              "with the landscape. Unticked, Height counts up from the flat water surface everywhere, so " +
              "the pipe runs level and can go straight through hills and mountains.")]
@@ -47,7 +43,6 @@ public class PipeSettings
     /// <summary>The pipe's own settings, as a copy — nothing is shared with it.</summary>
     public static PipeSettings Of(LevelSelectDesignerData.DesignerPipe pipe) => new PipeSettings
     {
-        height              = pipe.height,
         followLandscape     = pipe.followLandscape,
         useHeightAboveWater = pipe.useHeightAboveWater,
         heightAboveWater    = pipe.heightAboveWater,
@@ -61,7 +56,6 @@ public class PipeSettings
     /// <summary>Puts these settings on the pipe — nothing is shared with it.</summary>
     public void ApplyTo(LevelSelectDesignerData.DesignerPipe pipe)
     {
-        pipe.height              = height;
         pipe.followLandscape     = followLandscape;
         pipe.useHeightAboveWater = useHeightAboveWater;
         pipe.heightAboveWater    = heightAboveWater;

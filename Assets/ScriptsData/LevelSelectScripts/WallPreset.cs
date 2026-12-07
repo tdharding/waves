@@ -1,14 +1,12 @@
 using UnityEngine;
 
 /// <summary>
-/// A wall's settings as one — its height, thickness and lip — the part a wall preset saves.
+/// A wall's settings as one — its thickness and lip — the part a wall preset saves. Height stays
+/// on each wall.
 /// </summary>
 [System.Serializable]
 public class WallSettings
 {
-    [Tooltip("How far the wall's top stands above the water, at every node that doesn't override it.")]
-    [Min(0f)] public float height = 0.3f;
-
     [Tooltip("The wall's thickness, across.")]
     [Min(0.001f)] public float thickness = 0.09f;
 
@@ -28,7 +26,6 @@ public class WallSettings
     /// <summary>The wall's own settings, as a copy — nothing is shared with it.</summary>
     public static WallSettings Of(LevelSelectDesignerData.DesignerWall wall) => new WallSettings
     {
-        height    = wall.height,
         thickness = wall.thickness,
         hasLip    = wall.hasLip,
         lip       = (wall.lip ?? new WallLip()).Clone(),
@@ -37,7 +34,6 @@ public class WallSettings
     /// <summary>Puts these settings on the wall, as a copy — nothing is shared with it.</summary>
     public void ApplyTo(LevelSelectDesignerData.DesignerWall wall)
     {
-        wall.height    = height;
         wall.thickness = thickness;
         wall.hasLip    = hasLip;
         wall.lip       = (lip ?? new WallLip()).Clone();
@@ -45,7 +41,7 @@ public class WallSettings
 }
 
 /// <summary>
-/// A wall's height, thickness and lip, saved so they can be put on another wall from the dropdown
+/// A wall's thickness and lip, saved so they can be put on another wall from the dropdown
 /// in the Level Select Designer. Walls linked to it change with it.
 /// </summary>
 [CreateAssetMenu(menuName = "Waves/Wall Preset")]
